@@ -1,0 +1,572 @@
+{
+  "judul": "Lampiran Kode Program Aplikasi NPR",
+  "bagian": [
+    {
+      "id": "A",
+      "judul": "Database",
+      "gambar": [
+        {
+          "id": "L01",
+          "nama": "L01-struktur-tabel",
+          "judul": "Struktur tabel database awal",
+          "blok": [
+            {
+              "berkas": "schema.sql",
+              "rentang": [[1, 15]]
+            }
+          ],
+          "keterangan": [
+            "Berkas schema.sql membuat tabel utama aplikasi: users, sessions, login_attempts, customers, remotes, nprs, tickets, actions, gamas, gamas_sites, dan gamas_actions.",
+            "Aturan data dijaga oleh database sendiri. UNIQUE mencegah nomor dokumen dan Site ID kembar, REFERENCES menjaga hubungan antartabel, dan CHECK membatasi nilai tertentu: jarkom hanya VSAT atau M2M, instruksi TT hanya Maintenance atau Preventive Maintenance. Kolom npr_id di tabel tickets bersifat UNIQUE, jadi satu NPR paling banyak punya satu TT.",
+            "Kolom created_by di berkas ini kemudian diganti user_id oleh migrasi pada Gambar L.2."
+          ]
+        },
+        {
+          "id": "L02",
+          "nama": "L02-migrasi-akun-per-orang",
+          "judul": "Migrasi akun per orang",
+          "blok": [
+            {
+              "berkas": "migrations/0002_pengguna.sql",
+              "rentang": [[1, 37]]
+            }
+          ],
+          "keterangan": [
+            "Migrasi ini mengubah akun bersama menjadi akun per orang. Tabel users mendapat kolom peran (admin atau helpdesk) dan aktif.",
+            "Nama pencatat lama yang tidak cocok dengan akun mana pun disimpan sebagai akun arsip yang nonaktif. Password akun arsip diisi '!', yang tidak akan pernah cocok dengan hash mana pun, jadi akun itu tidak bisa dipakai login.",
+            "Kolom teks created_by lalu diganti user_id yang menunjuk ke tabel users. Sejak itu setiap NPR, tindakan, dan TT Gamas tercatat atas nama akun yang membuatnya."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B",
+      "judul": "API dan logika aplikasi (folder worker/ dan shared/)",
+      "gambar": [
+        {
+          "id": "L03",
+          "nama": "L03-rute-api-dan-sesi",
+          "judul": "Pemeriksaan asal permintaan, sesi, dan pembagian rute API",
+          "blok": [
+            {
+              "berkas": "worker/index.ts",
+              "rentang": [
+                [15, 24],
+                [52, 61],
+                [210, 236]
+              ]
+            }
+          ],
+          "keterangan": [
+            "Semua permintaan ke /api/ masuk lewat fungsi fetch ini. Permintaan yang mengubah data (selain GET, HEAD, dan OPTIONS) ditolak bila header Origin bukan alamat aplikasi sendiri. Ini mencegah situs lain mengirim perintah atas nama pengguna yang sedang login (CSRF).",
+            "Untuk rute selain login, logout, dan cek sesi, cookie npr_session dicocokkan dengan tabel sessions. Sesi yang kedaluwarsa dan akun yang dinonaktifkan dianggap tidak login (kode 401).",
+            "Permintaan lalu diteruskan ke modul pengguna (akun dan password) atau domain (NPR, TT, TT Gamas, data master, dan SLA). Galat diubah menjadi pesan berbahasa Indonesia dengan kode HTTP yang sesuai, misalnya 409 bila data kembar."
+          ]
+        },
+        {
+          "id": "L04",
+          "nama": "L04-proses-login",
+          "judul": "Proses login dan pembuatan sesi",
+          "blok": [
+            {
+              "berkas": "worker/index.ts",
+              "rentang": [
+                [118, 145],
+                [154, 175]
+              ]
+            }
+          ],
+          "keterangan": [
+            "Username dicari dalam huruf kecil. Password yang diketik di-hash dengan salt milik akun itu, lalu dibandingkan dengan hash yang tersimpan. Hashing tetap dijalankan walaupun username tidak ditemukan, supaya lama respons tidak membocorkan username mana yang terdaftar.",
+            "Bila cocok dan akun masih aktif, catatan percobaan login dihapus, lalu dibuat sesi baru dengan ID acak (crypto.randomUUID) yang berlaku 8 jam dan disimpan di tabel sessions.",
+            "ID sesi dikirim sebagai cookie HttpOnly dan SameSite=Lax, sehingga tidak bisa dibaca oleh JavaScript di halaman."
+          ]
+        },
+        {
+          "id": "L05",
+          "nama": "L05-cookie-dan-batas-login",
+          "judul": "Cookie sesi dan batas percobaan login",
+          "blok": [
+            {
+              "berkas": "worker/index.ts",
+              "rentang": [
+                [36, 50],
+                [87, 116]
+              ]
+            }
+          ],
+          "keterangan": [
+            "sessionCookie menyusun cookie sesi. Atribut Secure ditambahkan bila aplikasi dibuka lewat HTTPS. getSessionId membaca ID sesi dari header Cookie.",
+            "Sebelum login diperiksa, sesi dan catatan percobaan login yang kedaluwarsa dibersihkan supaya kedua tabel itu tidak terus membesar.",
+            "Setiap percobaan login dicatat per alamat IP di tabel login_attempts. Lebih dari 20 percobaan dalam 15 menit ditolak dengan kode 429. Ini memperlambat orang yang mencoba menebak password."
+          ]
+        },
+        {
+          "id": "L06",
+          "nama": "L06-hash-password",
+          "judul": "Hash password dengan PBKDF2",
+          "blok": [
+            {
+              "berkas": "worker/sandi.ts",
+              "rentang": [[1, 47]]
+            }
+          ],
+          "keterangan": [
+            "Password tidak pernah disimpan apa adanya. hashPassword mengolahnya dengan PBKDF2-SHA-256 sebanyak 100.000 putaran memakai Web Crypto API. Setiap akun punya salt acak 16 byte dari buatSalt, jadi dua akun dengan password yang sama tetap punya hash yang berbeda.",
+            "hashesMatch membandingkan dua hash huruf demi huruf tanpa berhenti di perbedaan pertama. Lama proses selalu sama, sehingga tidak memberi petunjuk kepada penyerang."
+          ]
+        },
+        {
+          "id": "L07",
+          "nama": "L07-nomor-dokumen-dan-npr-baru",
+          "judul": "Nomor dokumen dan pembuatan NPR",
+          "blok": [
+            {
+              "berkas": "worker/domain.ts",
+              "rentang": [
+                [73, 90],
+                [179, 204]
+              ]
+            }
+          ],
+          "keterangan": [
+            "nomorBaru membuat nomor berurutan per jenis dokumen dan per bulan WIB, misalnya NPR/2026/11/0001. Penghitung di tabel penghitung_nomor dinaikkan dalam batch yang sama dengan penyimpanan datanya. Batch berjalan sebagai satu transaksi, jadi dua helpdesk yang menyimpan pada saat bersamaan tidak akan mendapat nomor yang sama.",
+            "NPR baru langsung berkategori Pending TM, dan catatan pertama \"Create NPR\" ikut disimpan sebagai awal riwayat NPR itu."
+          ]
+        },
+        {
+          "id": "L08",
+          "nama": "L08-tindakan-dan-eskalasi",
+          "judul": "Tindakan NPR: pemeriksaan isian dan Eskalasi Service",
+          "blok": [
+            {
+              "berkas": "worker/domain.ts",
+              "rentang": [
+                [205, 231],
+                [257, 277]
+              ]
+            }
+          ],
+          "keterangan": [
+            "Tindakan yang sah hanya Problem, Eskalasi Service, Report Teknisi, dan Close. NPR yang sudah Closed tidak bisa diubah, kategori pending hanya TM atau Customer, dan waktu tindakan tidak boleh mendahului riwayat terakhir.",
+            "Eskalasi Service membuat Trouble Ticket (TT) dengan nomor sendiri dan instruksi Maintenance atau Preventive Maintenance. NPR yang sudah punya TT ditolak dengan kode 409."
+          ]
+        },
+        {
+          "id": "L09",
+          "nama": "L09-close-dan-status-npr",
+          "judul": "Close NPR dan perubahan status",
+          "blok": [
+            {
+              "berkas": "worker/domain.ts",
+              "rentang": [
+                [289, 310],
+                [324, 343]
+              ]
+            }
+          ],
+          "keterangan": [
+            "NPR yang punya TT baru bisa ditutup setelah report teknisi diisi. Waktu kembali online harus berada di antara awal gangguan dan waktu Close.",
+            "Status baru ditentukan dari jenis tindakan: Close menjadi CLOSED, Eskalasi Service (atau NPR yang sudah punya TT) menjadi ESKALASI, selain itu PENDING.",
+            "Catatan tindakan dan perubahan data NPR disimpan dalam satu batch. Syarat status<>'CLOSED' di setiap perintah mencegah NPR yang baru saja ditutup oleh pengguna lain ikut berubah."
+          ]
+        },
+        {
+          "id": "L10",
+          "nama": "L10-tt-gamas-baru",
+          "judul": "Pembuatan TT Gamas",
+          "blok": [
+            {
+              "berkas": "worker/domain.ts",
+              "rentang": [[344, 382]]
+            }
+          ],
+          "keterangan": [
+            "TT Gamas mencatat satu gangguan yang mengenai banyak site sekaligus. Jumlah site dibatasi 1 sampai 200 (BATAS.siteGamas), ID yang kembar dibuang dengan Set, dan setiap site diperiksa keberadaannya.",
+            "Nomor GAMAS, data Gamas, daftar site terdampak (gamas_sites), dan catatan perkembangan pertama disimpan dalam satu batch."
+          ]
+        },
+        {
+          "id": "L11",
+          "nama": "L11-sla-waktu-gangguan",
+          "judul": "Laporan SLA (1): periode dan waktu gangguan yang dihitung",
+          "blok": [
+            {
+              "berkas": "worker/domain.ts",
+              "rentang": [
+                [439, 448],
+                [469, 482],
+                [494, 518]
+              ]
+            }
+          ],
+          "keterangan": [
+            "SLA dihitung per bulan kalender WIB. Bulan yang sedang berjalan dihitung sampai saat laporan dibuka.",
+            "Hanya NPR yang punya TT Maintenance yang dihitung, karena TT itu menandakan gangguan jaringan yang sudah dikonfirmasi. Riwayat tindakan setiap NPR dibaca berurutan: waktu dihitung sebagai gangguan hanya selama NPR berstatus Pending TM, dan berhenti saat NPR dipindah ke Pending Customer.",
+            "Fungsi add memotong setiap rentang waktu supaya tidak keluar dari bulan yang dilaporkan, lalu menyimpannya per site (remote)."
+          ]
+        },
+        {
+          "id": "L12",
+          "nama": "L12-sla-persentase",
+          "judul": "Laporan SLA (2): TT Gamas, penggabungan rentang, dan persentase",
+          "blok": [
+            {
+              "berkas": "worker/domain.ts",
+              "rentang": [[519, 554]]
+            }
+          ],
+          "keterangan": [
+            "Gangguan dari TT Gamas dihitung penuh, dari awal gangguan sampai kembali online, untuk setiap site terdampak.",
+            "Rentang gangguan pada satu site bisa tumpang tindih, misalnya NPR dan TT Gamas pada jam yang sama. Rentang diurutkan, lalu yang bertumpuk digabung supaya waktu yang sama tidak terhitung dua kali.",
+            "SLA = (total menit dalam periode − menit gangguan) ÷ total menit × 100%, dengan target 99,5%."
+          ]
+        },
+        {
+          "id": "L13",
+          "nama": "L13-daftar-npr-di-server",
+          "judul": "Daftar NPR: filter, urutan, dan halaman di server",
+          "blok": [
+            {
+              "berkas": "worker/baca.ts",
+              "rentang": [
+                [9, 18],
+                [72, 106]
+              ]
+            }
+          ],
+          "keterangan": [
+            "Kartu di Dashboard membuka daftar NPR dengan filter kondisi: aktif, kritis (aktif lebih dari 2 hari), aging (1 sampai 2 hari), menunggu report teknisi, Pending TM, dan Pending Customer.",
+            "Nilai dari pengguna selalu dikirim sebagai parameter (tanda ?), bukan ditempel ke teks SQL. Kolom urutan hanya boleh diambil dari daftar KOLOM_URUT, jadi nilai lain di alamat tidak bisa menyisipkan perintah SQL (SQL injection).",
+            "Data diambil per halaman (LIMIT dan OFFSET, maksimal 100 baris) bersama jumlah totalnya dalam satu batch. Ekspor CSV mengambil hingga 5.000 baris sekaligus."
+          ]
+        },
+        {
+          "id": "L14",
+          "nama": "L14-data-dashboard",
+          "judul": "Data untuk Dashboard",
+          "blok": [
+            {
+              "berkas": "worker/baca.ts",
+              "rentang": [[144, 192]]
+            }
+          ],
+          "keterangan": [
+            "Satu query menghitung semua angka kartu Dashboard sekaligus dengan SUM atas kondisi yang sama dengan filter daftar NPR (Gambar L.13). Karena itu angka di kartu selalu sama dengan jumlah baris di daftar yang dibukanya.",
+            "Grafik NPR masuk 7 hari terakhir dikelompokkan per tanggal WIB, dan hari tanpa NPR diisi 0. TT Gamas yang masih aktif dan 10 NPR aktif terlama diambil dalam batch yang sama."
+          ]
+        },
+        {
+          "id": "L15",
+          "nama": "L15-ganti-password-dan-hak-admin",
+          "judul": "Ganti password dan hak akses admin",
+          "blok": [
+            {
+              "berkas": "worker/pengguna.ts",
+              "rentang": [[71, 117]]
+            }
+          ],
+          "keterangan": [
+            "Pengguna mengganti password sendiri dengan memasukkan password lama. Password baru minimal 12 karakter dan harus berbeda dari yang lama. Password baru disimpan dengan salt baru, dan sesi lain milik akun itu diakhiri dalam batch yang sama.",
+            "Baris 117 membatasi semua rute pengguna sesudahnya (daftar, tambah, ubah, dan reset password akun) hanya untuk peran admin. jumlahAdminAktifLain dipakai supaya admin aktif terakhir tidak bisa dinonaktifkan atau diturunkan perannya."
+          ]
+        },
+        {
+          "id": "L16",
+          "nama": "L16-batas-isian-bersama",
+          "judul": "Batas isian yang dipakai bersama oleh tampilan dan server",
+          "blok": [
+            {
+              "berkas": "shared/batas.ts",
+              "rentang": [[1, 42]]
+            }
+          ],
+          "keterangan": [
+            "Semua batas isian ditulis di satu berkas yang dipakai oleh tampilan (src/) dan server (worker/). Pesan di layar dan penolakan server selalu memakai angka yang sama, jadi tidak ada isian yang lolos di form tetapi ditolak server, atau sebaliknya.",
+            "Contoh: catatan maksimal 4.000 karakter, lampiran maksimal 500 KB (PNG, JPG, atau PDF), password 12 sampai 256 karakter, dan TT Gamas maksimal 200 site."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C",
+      "judul": "Server Node.js untuk Docker (folder server/)",
+      "gambar": [
+        {
+          "id": "L17",
+          "nama": "L17-adapter-database",
+          "judul": "Adapter database untuk server sendiri",
+          "blok": [
+            {
+              "berkas": "server/d1.ts",
+              "rentang": [[76, 123]]
+            }
+          ],
+          "keterangan": [
+            "Kode API ditulis untuk Cloudflare D1. Kelas DatabaseD1 menyediakan antarmuka yang sama (prepare, bind, first, all, run, dan batch) di atas berkas SQLite memakai modul bawaan Node.js, node:sqlite. Dengan begitu kode API yang sama berjalan di Cloudflare maupun di server Docker.",
+            "Foreign key diaktifkan seperti di D1, mode WAL dipakai supaya baca dan tulis bersamaan tetap lancar, dan perintah SQL yang sudah disiapkan disimpan di cache.",
+            "batch menjalankan semua perintah dalam satu transaksi. Bila satu perintah gagal, semuanya dibatalkan (ROLLBACK)."
+          ]
+        },
+        {
+          "id": "L18",
+          "nama": "L18-server-http",
+          "judul": "Server HTTP Node.js",
+          "blok": [
+            {
+              "berkas": "server/main.ts",
+              "rentang": [
+                [26, 30],
+                [103, 128],
+                [140, 153]
+              ]
+            }
+          ],
+          "keterangan": [
+            "Saat server mulai, database disiapkan dan migrasi yang belum dijalankan diterapkan. /api/health menjawab status dan versi commit, dipakai untuk memeriksa hasil pembaruan.",
+            "Permintaan /api/ diubah menjadi Request standar, lalu diteruskan ke kode API yang sama dengan versi Cloudflare.",
+            "Alamat lain melayani berkas tampilan hasil build. Alamat yang bukan berkas dijawab dengan index.html, karena aplikasi ini aplikasi satu halaman (SPA). Berkas di /assets/ boleh disimpan browser selama setahun karena namanya berubah setiap kali build."
+          ]
+        },
+        {
+          "id": "L19",
+          "nama": "L19-migrasi-otomatis",
+          "judul": "Migrasi database otomatis",
+          "blok": [
+            {
+              "berkas": "server/migrasi.ts",
+              "rentang": [[1, 43]]
+            }
+          ],
+          "keterangan": [
+            "siapkanDatabase menjalankan schema.sql, lalu setiap berkas di folder migrations/ secara berurutan bila belum pernah dijalankan.",
+            "Migrasi yang sudah dijalankan dicatat di tabel d1_migrations, tabel yang sama dengan yang dipakai Wrangler (alat Cloudflare). Jadi satu folder migrasi berlaku untuk kedua cara pemasangan.",
+            "Setiap migrasi berjalan dalam transaksinya sendiri. Bila gagal, perubahannya dibatalkan dan server tidak dijalankan."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D",
+      "judul": "Tampilan (folder src/, React)",
+      "gambar": [
+        {
+          "id": "L20",
+          "nama": "L20-pemanggilan-api",
+          "judul": "Pemanggilan API dari tampilan",
+          "blok": [
+            {
+              "berkas": "src/App.tsx",
+              "rentang": [
+                [289, 308],
+                [369, 387]
+              ]
+            }
+          ],
+          "keterangan": [
+            "api adalah satu-satunya jalan tampilan berkomunikasi dengan server: GET bila tidak ada data yang dikirim, POST berisi JSON bila ada. Cookie sesi ikut terkirim karena alamatnya sama (same-origin). Bila server menjawab 401 (sesi habis), pengguna dikembalikan ke halaman login.",
+            "kirim dipakai semua form. Fungsi ini mencegah klik ganda selama proses (sibuk), menaikkan versi supaya data di layar dimuat ulang, dan menampilkan pesan berhasil atau gagal (toast)."
+          ]
+        },
+        {
+          "id": "L21",
+          "nama": "L21-alamat-per-halaman",
+          "judul": "Alamat per halaman dengan History API",
+          "blok": [
+            {
+              "berkas": "src/lib/alamat.ts",
+              "rentang": [[33, 42]]
+            },
+            {
+              "berkas": "src/App.tsx",
+              "rentang": [[329, 359]]
+            }
+          ],
+          "keterangan": [
+            "Setiap halaman punya alamat sendiri, misalnya /npr/12 untuk detail NPR, tanpa pustaka router tambahan. keAlamat menyusun alamat dari nama halaman dan parameternya.",
+            "go mengganti alamat dengan pushState, jadi tombol Back browser kembali ke halaman sebelumnya. gantiParam memakai replaceState untuk filter, supaya Back tidak berhenti di setiap perubahan filter. Event popstate menangani tombol Back dan Forward."
+          ]
+        },
+        {
+          "id": "L22",
+          "nama": "L22-hook-pemuatan-data",
+          "judul": "Hook pemuatan data",
+          "blok": [
+            {
+              "berkas": "src/useMuat.ts",
+              "rentang": [[1, 48]]
+            }
+          ],
+          "keterangan": [
+            "useMuat mengambil data dari satu alamat API dan memuatnya ulang saat alamat atau versi berubah (versi naik setelah ada data yang disimpan). Jawaban dari permintaan lama yang sudah tidak relevan diabaikan (aktif = false), sehingga data halaman sebelumnya tidak muncul di halaman baru.",
+            "useTunda menunda nilai pencarian 300 ms. Permintaan baru dikirim setelah pengguna berhenti mengetik, bukan di setiap ketukan tombol."
+          ]
+        },
+        {
+          "id": "L23",
+          "nama": "L23-halaman-dashboard",
+          "judul": "Halaman Dashboard (komponen React)",
+          "blok": [
+            {
+              "berkas": "src/pages/Dashboard.tsx",
+              "rentang": [
+                [217, 237],
+                [293, 322]
+              ]
+            }
+          ],
+          "keterangan": [
+            "Komponen Dashboard mengambil data dari /api/dashboard dengan useMuat (Gambar L.22). Selama data belum ada, tampil teks \"Memuat data…\" atau pesan galat.",
+            "Empat kartu ringkasan menampilkan jumlah NPR aktif, aktif lebih dari 48 jam, aktif 24 sampai 48 jam, dan TT yang menunggu report teknisi. Menekan kartu membuka daftar NPR dengan filter yang sama, misalnya /npr?kondisi=kritis."
+          ]
+        },
+        {
+          "id": "L24",
+          "nama": "L24-pemuatan-halaman-terpisah",
+          "judul": "Pemuatan halaman terpisah (code splitting)",
+          "blok": [
+            {
+              "berkas": "src/components/halaman.tsx",
+              "rentang": [
+                [1, 19],
+                [51, 72]
+              ]
+            }
+          ],
+          "keterangan": [
+            "Setiap halaman dimuat sebagai berkas JavaScript tersendiri dengan React.lazy dan import(), jadi browser cukup mengunduh kode halaman yang sedang dibuka. Berkas JavaScript awal turun dari 652 KB menjadi 420 KB.",
+            "Dua detik setelah login, halaman lain diunduh saat browser senggang (requestIdleCallback), supaya pindah menu tetap terasa instan."
+          ]
+        },
+        {
+          "id": "L25",
+          "nama": "L25-form-tindakan-npr",
+          "judul": "Form tindakan NPR dan lampiran",
+          "blok": [
+            {
+              "berkas": "src/pages/Npr.tsx",
+              "rentang": [
+                [1018, 1035],
+                [1141, 1174]
+              ]
+            }
+          ],
+          "keterangan": [
+            "Sebelum dikirim, lampiran diperiksa di browser: ukuran maksimal 500 KB, jenis PNG, JPG, atau PDF, dan panjang nama file. Batasnya sama dengan yang dipakai server (Gambar L.16). Berkas diubah menjadi data URL base64 dengan FileReader.",
+            "simpan mengumpulkan isi form, mengubah waktu WIB yang diketik menjadi format ISO (keIso), lalu mengirimnya ke /api/nprs/:id/actions lewat kirim (Gambar L.20)."
+          ]
+        },
+        {
+          "id": "L26",
+          "nama": "L26-pdf-trouble-ticket",
+          "judul": "Pembuatan PDF Trouble Ticket",
+          "blok": [
+            {
+              "berkas": "src/pdf.ts",
+              "rentang": [[271, 321]]
+            }
+          ],
+          "keterangan": [
+            "PDF TT untuk teknisi dibuat langsung di browser dengan pustaka jsPDF, tanpa membebani server. jsPDF baru diunduh saat tombol PDF ditekan (import(\"jspdf\")).",
+            "Isinya kop perusahaan, data TT, data site, data gangguan, kotak hasil pekerjaan teknisi, dan tempat tanda tangan. File disimpan dengan nama dari nomor TT, misalnya TT-2026-11-0001.pdf."
+          ]
+        },
+        {
+          "id": "L27",
+          "nama": "L27-ekspor-csv",
+          "judul": "Ekspor CSV yang aman dibuka di Excel",
+          "blok": [
+            {
+              "berkas": "src/lib/tipe.ts",
+              "rentang": [[186, 216]]
+            }
+          ],
+          "keterangan": [
+            "Daftar data bisa diunduh sebagai CSV untuk dibuka di Excel. Setiap sel diapit tanda kutip. Isi yang diawali =, +, -, @, tab, atau carriage return diberi awalan ' supaya Excel tidak menjalankannya sebagai rumus (formula injection).",
+            "Karakter BOM (U+FEFF) di awal berkas membuat Excel membaca huruf UTF-8 dengan benar. Karakter ini tidak terlihat di editor, jadi pada gambar ditandai dengan kotak U+FEFF."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "E",
+      "judul": "Pemasangan dan pengujian",
+      "gambar": [
+        {
+          "id": "L28",
+          "nama": "L28-docker",
+          "judul": "Image Docker dan docker-compose",
+          "blok": [
+            {
+              "berkas": "Dockerfile",
+              "rentang": [[1, 32]]
+            },
+            {
+              "berkas": "docker-compose.yml",
+              "rentang": [
+                [10, 11],
+                [15, 30]
+              ]
+            }
+          ],
+          "keterangan": [
+            "Image dibangun dalam dua tahap. Tahap build memasang dependensi lalu membangun tampilan dan server. Tahap akhir hanya berisi hasil build, schema.sql, dan folder migrasi, sehingga image lebih kecil.",
+            "Aplikasi berjalan sebagai user node (bukan root). Database disimpan di volume /data supaya tidak hilang saat container dibangun ulang, dan HEALTHCHECK memeriksa /api/health setiap 30 detik.",
+            "Di docker-compose, port hanya dibuka di 127.0.0.1:3000. Akses dari internet lewat reverse proxy di depan aplikasi."
+          ]
+        },
+        {
+          "id": "L29",
+          "nama": "L29-ci-github-actions",
+          "judul": "Pemeriksaan otomatis di GitHub Actions (CI)",
+          "blok": [
+            {
+              "berkas": ".github/workflows/npr.yml",
+              "rentang": [
+                [46, 69],
+                [102, 125]
+              ]
+            }
+          ],
+          "keterangan": [
+            "Setiap push ke branch Rev-NPR-Tyio menjalankan job \"Periksa NPR\": cek tipe TypeScript, lint, format, build (gagal bila ada berkas JavaScript di atas 500 KB), uji browser dengan Playwright di lebar laptop, 1920 px, dan HP, lalu uji API.",
+            "Terakhir, image Docker dibangun dan dijalankan sampai /api/health menunjukkan commit yang diuji. Server hanya memasang commit yang lulus job ini (Gambar L.30)."
+          ]
+        },
+        {
+          "id": "L30",
+          "nama": "L30-pembaruan-otomatis-server",
+          "judul": "Pembaruan otomatis di server",
+          "blok": [
+            {
+              "berkas": "scripts/perbarui-otomatis.sh",
+              "rentang": [
+                [130, 152],
+                [169, 189]
+              ]
+            }
+          ],
+          "keterangan": [
+            "Skrip ini dijalankan cron di server setiap 5 menit. Commit baru dipasang hanya bila hasil job CI untuk commit itu success. Perubahan besar (migrasi, schema.sql, Dockerfile, docker-compose, atau pesan commit berisi [manual]) tidak dipasang otomatis.",
+            "Sebelum memasang, database dicadangkan, lalu kode diperbarui dan image dibangun ulang. Bila /api/health tidak sehat atau tidak menunjukkan commit baru, server kembali ke commit sebelumnya, dan commit yang gagal tidak dicoba lagi."
+          ]
+        },
+        {
+          "id": "L31",
+          "nama": "L31-uji-api",
+          "judul": "Uji API otomatis",
+          "blok": [
+            {
+              "berkas": "scripts/test-api.mjs",
+              "rentang": [[71, 118]]
+            }
+          ],
+          "keterangan": [
+            "Uji API memanggil server sungguhan (hanya boleh di localhost) dan memeriksa perilaku penting satu per satu. Contoh pada gambar: bulan dihitung menurut WIB, data tidak bisa dibaca tanpa login (401), password salah ditolak, login yang benar mendapat cookie sesi dan peran admin, sesi tetap berlaku di permintaan berikutnya, dan permintaan tulis dari situs lain ditolak (403).",
+            "Seluruh uji API berisi 51 pemeriksaan dan dijalankan di CI pada setiap push."
+          ]
+        }
+      ]
+    }
+  ]
+}

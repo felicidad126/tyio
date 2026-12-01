@@ -26,6 +26,14 @@ Tidak ada pekerjaan yang setengah jalan. Semua sudah di-commit, di-push, dan ter
 `review/gambar/diagram/`). Selalu `git fetch` sebelum mengedit dokumen bersama, terutama berkas
 ini. Merge `6a7d070` pernah bentrok di berkas ini.
 
+**Selesai di sesi 1 Desember 2026:** lampiran kode untuk laporan KP (permintaan pengguna:
+"capture coding yang penting"). 31 gambar potongan kode di `review/gambar/kode/` (PNG 2x, nomor
+baris asli, tanpa ligatur font), `review/LAMPIRAN-KODE-NPR.md`, dan `review/LAMPIRAN-KODE-NPR.docx`
+(bagian 1: satu gambar per halaman dengan judul dan sumber, nomor memakai field SEQ Word; bagian 2:
+penjelasan tiap gambar). Sumber dan skripnya di `review/kode/` (lihat bagian 8). Tidak mengubah
+kode aplikasi. Diperiksa: tiap gambar dilihat, Word dikonversi ke PDF (LibreOffice) lalu diperiksa
+per halaman (43 halaman A4, tiap gambar muat satu halaman).
+
 **Selesai di sesi 28 November 2026** (diverifikasi dengan cara yang disebut):
 
 | Commit | Isi | Bukti |
@@ -487,6 +495,8 @@ Closed) vs Gamas "Ditangani" belum diubah (D-8: istilah kerja tetap).
 | `DIAGRAM-NPR.md` | Diagram perancangan untuk laporan KP (ERD, use case, activity, sequence, class, modul). Sumber draw.io (`.drawio`), PNG, SVG, dan skrip ekspor `render-drawio.mjs` di `gambar/diagram/` |
 | `PANDUAN-PENGGUNAAN-NPR.pdf` | Panduan penggunaan untuk customer (helpdesk dan admin). Sumber teks, cara membuat ulang, dan kapan perlu diperbarui ada di bagian 7 |
 | `panduan/` | Skrip pembuat PDF panduan: `tangkap-layar.cjs` (tangkapan layar dari server lokal berisi data demo), `susun-pdf.cjs` (HTML ekspor Docs + gambar menjadi PDF), dan `diagram-alur.png` |
+| `LAMPIRAN-KODE-NPR.md`, `.docx` | Lampiran kode program untuk laporan KP: 31 tangkapan kode (`gambar/kode/`) dengan judul, sumber (berkas dan baris), dan penjelasan |
+| `kode/` | Sumber lampiran kode: `daftar-kode.json` (berkas, rentang baris, judul, penjelasan), `tangkap-kode.mjs` (PNG + Markdown; butuh shiki 3 lewat `SHIKI_DIR`, Playwright, font JetBrains Mono), `susun-docx.py` (Word; juga mengecilkan PNG ke palet 256 warna). Bila kode yang dikutip berubah, cek rentang baris di `daftar-kode.json`, lalu jalankan kedua skrip |
 | `PROMPT-*.md` | Prompt untuk agent browser: uji, cek server, pasang server, pasang pembaruan otomatis (`PASANG-CD`), perbarui server manual, data demo |
 | `uji/` | Uji browser Playwright `uji-browser.cjs` (lihat bagian 5) |
 
