@@ -1,4 +1,10 @@
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -11,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CariSite } from "@/components/cari-site";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -688,16 +695,15 @@ export function NprBaru() {
   const formRef = useRef<HTMLFormElement>(null);
   const [konfirmasiBatal, setKonfirmasiBatal] = useState(false);
   const master = useMuat<Master>("/api/master", api, 0);
-  const customers = master.data?.customers ?? [];
   const remotes = master.data?.remotes ?? [];
-  const [jarkom, setJarkom] = useState<"VSAT" | "M2M">("VSAT");
-  const [customer, setCustomer] = useState("");
   const [remote, setRemote] = useState("");
   const [jenis, setJenis] = useState("Remote Down");
-  const pilihan = remotes.filter(
-    (r) => String(r.customer_id) === customer && r.jarkom === jarkom,
-  );
   const site = remotes.find((r) => String(r.id) === remote);
+  const dataMaster = master.data;
+  const namaCustomer = useCallback(
+    (id: number) => dataMaster?.customers.find((c) => c.id === id)?.name ?? "",
+    [dataMaster],
+  );
   const dataSite = (
     <InfoList
       items={[
@@ -732,7 +738,6 @@ export function NprBaru() {
   function batal() {
     const catatan = formRef.current?.elements.namedItem("notes");
     const terisi =
-      !!customer ||
       !!remote ||
       (catatan instanceof HTMLTextAreaElement && catatan.value.trim() !== "");
     if (terisi) setKonfirmasiBatal(true);
@@ -768,82 +773,34 @@ export function NprBaru() {
         <div className="divide-y rounded-md border bg-card">
           <BagianForm judul="Lokasi" ket="Site ATM yang mengalami gangguan.">
             <div>
-              <FieldLabel>Jarkom</FieldLabel>
-              <ToggleGroup
-                aria-label="Jarkom"
-                type="single"
-                value={jarkom}
-                onValueChange={(v) => {
-                  if (v) {
-                    setJarkom(v as "VSAT" | "M2M");
-                    setRemote("");
-                  }
-                }}
-                className="inline-flex justify-start rounded-md border p-0.5"
-              >
-                {["VSAT", "M2M"].map((j) => (
-                  <ToggleGroupItem
-                    key={j}
-                    value={j}
-                    className="h-8 px-5 data-[state=on]:bg-navy data-[state=on]:text-white"
-                  >
-                    {j}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
+              <FieldLabel>Site ID atau Lokasi</FieldLabel>
+              <CariSite
+                remotes={remotes}
+                namaCustomer={namaCustomer}
+                dipilih={site ?? null}
+                onPilih={(r) => setRemote(r ? String(r.id) : "")}
+                memuat={!master.data}
+              />
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
+            {/* Customer dan Jarkom ikut site, jadi hanya ditampilkan. */}
+            <dl className="grid grid-cols-2 gap-4 text-sm">
               <div>
-                <FieldLabel>Customer</FieldLabel>
-                <Select
-                  value={customer}
-                  onValueChange={(v) => {
-                    setCustomer(v);
-                    setRemote("");
-                  }}
-                >
-                  <SelectTrigger aria-label="Customer">
-                    <SelectValue
-                      placeholder={master.data ? "Pilih Customer" : "Memuat…"}
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {customers.map((c) => (
-                      <SelectItem key={c.id} value={String(c.id)}>
-                        {c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <dt className="text-xs font-medium text-muted-foreground">
+                  Customer
+                </dt>
+                <dd className="mt-0.5 font-semibold" aria-label="Customer">
+                  {site ? namaCustomer(site.customer_id) : <Kosong />}
+                </dd>
               </div>
               <div>
-                <FieldLabel>Remote / Site ID</FieldLabel>
-                <Select
-                  value={remote}
-                  onValueChange={setRemote}
-                  disabled={!customer || !pilihan.length}
-                >
-                  <SelectTrigger aria-label="Remote / Site ID">
-                    <SelectValue
-                      placeholder={
-                        customer
-                          ? pilihan.length
-                            ? "Pilih Site"
-                            : `Tidak Ada Site ${jarkom}`
-                          : "Pilih Customer Dulu"
-                      }
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {pilihan.map((r) => (
-                      <SelectItem key={r.id} value={String(r.id)}>
-                        {r.site_id} · {r.location}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <dt className="text-xs font-medium text-muted-foreground">
+                  Jarkom
+                </dt>
+                <dd className="mt-0.5 font-semibold" aria-label="Jarkom">
+                  {site?.jarkom ?? <Kosong />}
+                </dd>
               </div>
-            </div>
+            </dl>
             {/* HP: data site langsung di bawah pilihan site. */}
             {site && (
               <div className="rounded-md border bg-muted/30 p-3 lg:hidden">

@@ -290,6 +290,84 @@ async function cekNonaktifkanPengguna(page, label) {
     `POST=${kirim}, nonaktif di layar=${tampilAktif}`,
   );
 }
+// Langkah 2.1: kotak cari "Site ID atau Lokasi" sebagai isian pertama NPR Baru.
+async function cekCariSite(page, label, pakaiKeyboard) {
+  await page.goto(BASE + "/npr/baru");
+  const cari = page.getByRole("combobox", { name: "Site ID atau Lokasi" });
+  await cari.waitFor();
+  await page.waitForFunction(
+    () =>
+      !document.querySelector("input[role=combobox]")?.hasAttribute("disabled"),
+  );
+  const pertama = await page.evaluate(
+    () =>
+      document
+        .querySelector("form input, form button[role=combobox]")
+        ?.getAttribute("aria-label") ?? "",
+  );
+  const lamaAda =
+    (await page.getByRole("combobox", { name: "Customer" }).count()) +
+    (await page.getByRole("combobox", { name: "Remote / Site ID" }).count());
+  const simpan = page.getByRole("button", { name: "Simpan NPR" });
+  const awalNonaktif = await simpan.isDisabled();
+  await cari.click();
+  await cari.pressSequentially("SWM-010", { delay: 20 });
+  const opsi = page.getByRole("option");
+  await opsi.first().waitFor();
+  const jumlah = await opsi.count();
+  let namaSite;
+  if (pakaiKeyboard) {
+    await page.keyboard.press("ArrowDown");
+    namaSite = (await opsi.nth(1).innerText()).split("\n")[0];
+    await page.keyboard.press("Enter");
+  } else {
+    namaSite = (await opsi.nth(1).innerText()).split("\n")[0];
+    await opsi.nth(1).click();
+  }
+  await page.waitForTimeout(300);
+  const nilai = await cari.inputValue();
+  const customer = await page.locator("dd[aria-label=Customer]").innerText();
+  const jarkom = await page.locator("dd[aria-label=Jarkom]").innerText();
+  const isiMain = await page.locator("main").innerText();
+  const lokasi = namaSite.split("·")[1]?.trim() ?? "";
+  await page.screenshot({
+    path: path.join(OUT, `${label}-npr-baru-cari.png`),
+    fullPage: true,
+  });
+  cek(
+    pertama === "Site ID atau Lokasi" && lamaAda === 0,
+    `NPR Baru (${label}): isian pertama "Site ID atau Lokasi", pilihan Customer dan Jarkom dihapus`,
+    `pertama="${pertama}", pilihan lama=${lamaAda}`,
+  );
+  cek(
+    awalNonaktif &&
+      jumlah >= 2 &&
+      nilai.includes("SWM-0102") &&
+      customer.length > 2 &&
+      /^(VSAT|M2M)$/.test(jarkom) &&
+      lokasi &&
+      isiMain.includes(lokasi) &&
+      !(await simpan.isDisabled()),
+    `NPR Baru (${label}): ketik sebagian Site ID, ${pakaiKeyboard ? "panah + Enter" : "ketuk hasil"} → Data Site, Customer, dan Jarkom terisi`,
+    `${jumlah} hasil; ${nilai}; ${customer}; ${jarkom}`,
+  );
+  // Cari lewat lokasi dan nama customer; Esc menutup daftar.
+  await page.getByRole("button", { name: "Hapus pilihan site" }).click();
+  await cari.fill("ketapang");
+  await opsi.first().waitFor();
+  const lewatLokasi = await opsi.count();
+  await cari.fill("tidak-ada-site-ini");
+  const kosong = await page.getByText("Tidak ada site yang cocok.").isVisible();
+  await cari.fill("ketapang");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  const tertutup = (await opsi.count()) === 0;
+  cek(
+    lewatLokasi > 0 && kosong && tertutup && (await tanpaGeserHorizontal(page)),
+    `NPR Baru (${label}): cari lewat lokasi, pesan bila tidak ada hasil, Esc menutup daftar, tanpa geser horizontal`,
+    `${lewatLokasi} hasil "ketapang"`,
+  );
+}
 const tanpaGeserHorizontal = (page) =>
   page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -848,6 +926,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   const urlGamasAktif = page.url();
   await cekTutupGamas(page, urlGamasAktif, "laptop");
   await cekNonaktifkanPengguna(page, "laptop");
+  await cekCariSite(page, "laptop", true);
 
   // Kolom Gangguan Terakhir di Remote baru tampil mulai lebar 1880 px.
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -1255,6 +1334,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekIsianClose(p, urlNprOpen, "hp", true);
   await cekTutupGamas(p, urlGamasAktif, "hp", true);
   await cekNonaktifkanPengguna(p, "hp");
+  await cekCariSite(p, "hp", false);
 
   await browser.close();
   const lulus = hasil.filter((h) => h.ok).length;
