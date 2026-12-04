@@ -1,34 +1,52 @@
 # Serah terima sesi Claude Code: NPR (Network Problem Report)
 
 Dokumen ini untuk sesi Claude Code berikutnya, supaya bisa melanjutkan tanpa membaca ulang
-percakapan lama. Keadaan per 27 November 2026 di branch `Rev-NPR-Tyio`. Server menjalankan
-commit `6f8da70`, dipasang otomatis (build ulang) oleh cron pembaruan; lihat bagian 6.
+percakapan lama. Keadaan per 28 November 2026 di branch `Rev-NPR-Tyio`. Server menjalankan
+commit `a7db2b6` (batas isian bersama), dipasang otomatis (build ulang) oleh cron pembaruan; lihat bagian 6.
 
-## 0. Mulai di sini (serah terima terakhir: 27 November 2026, sekitar 04.00 WIB)
+## 0. Mulai di sini (serah terima terakhir: 28 November 2026, sekitar 11.00 WIB)
 
 Tidak ada pekerjaan yang setengah jalan. Semua sudah di-commit, di-push, dan terpasang di server.
 
 **Langkah pertama sesi baru:**
 
 1. `git fetch origin Rev-NPR-Tyio && git status -sb`. Harus di branch `Rev-NPR-Tyio` dan sama
-   dengan `origin`. Saat serah terima, HEAD = commit "Catat review UI/UX dan paket C" (atau yang
-   lebih baru dari sesi lain).
-2. `curl -s https://kp.helonoia.com/api/health`. Saat serah terima: `{"ok":true,"versi":"6f8da70"}`.
-   Commit dokumen sesudahnya dipasang tanpa build, jadi versinya tetap `6f8da70`.
+   dengan `origin`. Saat serah terima, HEAD = commit "Catat pembuatan ulang PDF panduan di
+   serah terima" (atau yang lebih baru dari sesi lain).
+2. `curl -s https://kp.helonoia.com/api/health`. Saat serah terima: versi = `a7db2b6`. Commit
+   dokumen sesudahnya dipasang tanpa build, jadi versinya tetap.
 3. Cek CI terakhir: `mcp__github__actions_list`, `list_workflow_runs`, `resource_id: npr.yml`,
-   branch `Rev-NPR-Tyio`. Run #1–#13 hijau, kecuali #12 yang dibatalkan push berikutnya
-   (`cancel-in-progress`, wajar). Run untuk commit serah terima ini belum dicek saat
-   menulis.
+   branch `Rev-NPR-Tyio`. Run #1–#22 hijau, kecuali #12 yang dibatalkan push berikutnya
+   (`cancel-in-progress`, wajar). Run #23 (PDF dibuat ulang) masih berjalan dan run untuk
+   commit serah terima ini belum dicek saat menulis. Bila #23 dibatalkan oleh push sesudahnya,
+   itu wajar: run commit serah terima memeriksa isi yang sama.
 4. Tanyakan pengguna apa yang ingin dikerjakan.
 
 **Sesi Claude lain juga push ke branch ini** (diagram laporan KP: `review/DIAGRAM-NPR.md`,
 `review/gambar/diagram/`). Selalu `git fetch` sebelum mengedit dokumen bersama, terutama berkas
 ini. Merge `6a7d070` pernah bentrok di berkas ini.
 
+**Selesai di sesi 1 Desember 2026:** lampiran kode untuk laporan KP (permintaan pengguna:
+"capture coding yang penting"). 31 gambar potongan kode di `review/gambar/kode/` (PNG 2x, nomor
+baris asli, tanpa ligatur font), `review/LAMPIRAN-KODE-NPR.md`, dan `review/LAMPIRAN-KODE-NPR.docx`
+(bagian 1: satu gambar per halaman dengan judul dan sumber, nomor memakai field SEQ Word; bagian 2:
+penjelasan tiap gambar). Sumber dan skripnya di `review/kode/` (lihat bagian 8). Tidak mengubah
+kode aplikasi. Diperiksa: tiap gambar dilihat, Word dikonversi ke PDF (LibreOffice) lalu diperiksa
+per halaman (43 halaman A4, tiap gambar muat satu halaman).
+
+**Selesai di sesi 28 November 2026** (diverifikasi dengan cara yang disebut):
+
+| Commit | Isi | Bukti |
+|---|---|---|
+| `4369079`, `c29f139` | Panduan penggunaan untuk customer: `review/PANDUAN-PENGGUNAAN-NPR.pdf`, lalu bahasanya diperhalus sesuai kriteria H- di `REVIEW-NPR.md`. Cara memperbaruinya di bagian 7 | Isi dicocokkan dengan kode `a7db2b6`; 31 halaman diperiksa per halaman; teks PDF dipindai (tanpa email, ID akun, atau password). CI #19 dan #20 hijau, dipasang tanpa build |
+| `292d819`, `ff36e24` | Skrip pembuat PDF di `review/panduan/` (`tangkap-layar.cjs`, `susun-pdf.cjs`, `diagram-alur.png`), lalu PDF dibuat ulang dengan skrip itu. Ke-23 gambar di dokumen Claude Docs diganti dengan set tangkapan layar yang sama, jadi dokumen dan PDF kini cocok. Contoh lokasi di form TT Gamas kini "Hub Jakarta" tanpa "(simulasi)" | Skrip diuji dari database baru dengan data demo (32 berkas gambar, PDF 31 halaman, folder kerja sementara selalu terhapus); hasil diperiksa per halaman. CI #22 hijau; #23 masih berjalan saat catatan ini ditulis |
+| `f7b3ef7` (merge `a7db2b6`) | Batas isian tampilan dan server disamakan lewat `shared/batas.ts`: kode customer tanpa "-", Nama Lokasi ATM 150, Nama Lengkap 100, Nama Teknisi 120, Alamat/Kota/Provinsi/IP LAN/PIC punya batas di layar, lampiran tanpa WebP dan ukurannya dihitung dari berkas asli (500 KB), nama file lampiran maks. 150, TT Gamas maks. 200 site di layar, server menolak password baru yang sama dengan yang lama. Daftar Remote Terdampak di form TT Gamas tidak lagi melebarkan dialog bila nama lokasi panjang | `test:api` 51/51, uji browser 53/53, uji batas lewat API 17/17, uji browser batas 50/50 (laptop dan Pixel 7), 9 halaman tanpa geser horizontal. CI #18 hijau, terpasang otomatis (health `a7db2b6`) |
+
 **Selesai di sesi 26–27 November 2026** (diverifikasi dengan cara yang disebut):
 
 | Commit | Isi | Bukti |
 |---|---|---|
+| `8818679` dan commit sesudahnya | ZIP untuk penilai: folder database dibuat otomatis, `npm run demo` (`--jika-kosong`), README "Jalankan lokal dengan data demo", `MULAI-WINDOWS.cmd` langsung menyiapkan data demo lengkap | Dari salinan bersih (seperti ZIP GitHub): setup, demo 50 NPR, demo ulang dilewati, start di :3000, login. Uji browser 53/53, `test:api` 51/51. Berkas `.cmd` belum dicoba di Windows |
 | `de98db7`, `6f8da70` | Review UI/UX paket C (rapikan kecil): warna durasi seragam dan durasi di kartu HP, Pending kosong untuk NPR Closed (daftar dan detail), "selisih … poin persen" di SLA, judul "TT Gamas", telepon PIC `tel:`, Data Site di antara Riwayat dan form di HP, "(opsional)", `aria-label` dropdown, ring fokus 2 px, angka+satuan durasi tidak terpisah, konfirmasi Batal NPR Baru, tombol × pencarian, filter Status "Aktif (belum Closed)" | Uji browser 53/53, `test:api` 51/51. Terpasang otomatis 03.55 WIB |
 | `e60a767` | Bundel dipecah per halaman (`components/halaman.tsx`, chunk React terpisah, penjaga 500 KB di CI); grafik Dashboard di atas NPR Aktif | Uji browser 45/45, `test:api` 50/50. JS awal di server 652 → 420 KB (188 → 132 KB gzip). Terpasang otomatis 03.00 WIB, 3,5 menit setelah CI hijau |
 | `d3299dd` | Kategori pending hanya TM dan Customer: "Belum Dikategorikan" dihapus, NPR baru Pending TM, pengingat saat pindah ke Pending Customer, migrasi `0003` | `test:api` 50/50, uji browser 42/42 (laptop dan Pixel 7). Migrasi diuji pada database buatan kode lama: SLA tidak berubah. Server: terpasang lewat agent 02.30 WIB, log "Migrasi dijalankan: 0003_pending_tm.sql", cek h–k lulus |
@@ -50,8 +68,10 @@ ini. Merge `6a7d070` pernah bentrok di berkas ini.
 
 **Menunggu pengguna:**
 
-- Kapan data demo dihapus (`PROMPT-DATA-DEMO.md` bagian B). Harus sebelum data asli dicatat;
-  tim perlu diberi tahu dulu karena akun lain sudah mencoba data demo.
+- Kapan penilaian KP selesai. Data demo di server **dipertahankan sampai penilaian selesai**
+  (keputusan pengguna 27 November, lihat P-2); baru sesudahnya dihapus (`PROMPT-DATA-DEMO.md`
+  bagian B), sebelum data asli dicatat.
+- Coba `MULAI-WINDOWS.cmd` versi baru sekali di Windows (belum bisa dijalankan di container).
 - Cek sekali di HP sungguhan. Sekalian lihat pengingat Pending Customer di form tindakan.
 
 **Pelajaran teknis (supaya tidak ditemukan ulang):**
@@ -140,6 +160,7 @@ ini. Merge `6a7d070` pernah bentrok di berkas ini.
 | T-6 | Temuan di luar D-1…D-8 tidak dikerjakan |
 | K-06 | Awalnya tidak dikerjakan (T-4). Akhirnya dikerjakan atas permintaan pengguna (commit `9741ddc`) |
 | UI | Opsi a: Tailwind 3.4 + shadcn/ui, dipindah dari prototipe `redesain-npr/` |
+| P-2 | 27 November 2026. Data demo dibutuhkan sampai penilaian KP selesai. Di server: dibiarkan apa adanya (tidak disegarkan, termasuk tindakan percobaan tim) dan tidak dihapus sampai penilaian selesai; data asli belum dicatat selama itu. Konsekuensi yang sudah dijelaskan ke pengguna: grafik "NPR Masuk per Hari" (7 hari) kosong mulai sekitar 4 Desember bila tidak ada NPR baru, dan durasi NPR aktif terus bertambah. Di ZIP: `MULAI-WINDOWS.cmd` langsung menyiapkan mode server Node dengan data demo lengkap (lihat bagian 7) |
 | P-1 | 27 November 2026, menggantikan X-02 bagian kategori. Pending hanya **Pending TM** (provider) dan **Pending Customer**. NPR baru langsung Pending TM, karena web ini milik TM. Pending Customer hanya bila penyebabnya di luar jaringan dan ada bukti pengecekan teknisi, mis. arah antena terhalang gedung atau pohon. Bukti cukup diingatkan di form, tidak diwajibkan sistem. Aturan SLA tetap: hanya NPR dengan TT Maintenance. "Reposisi Antena" yang biasa diajukan customer cukup ditulis di catatan, tidak jadi pilihan baru |
 
 Rincian keputusan ada di `review/RENCANA-REVISI.md`. Temuan review ada di `review/REVIEW-NPR.md`.
@@ -185,6 +206,7 @@ riwayat Back.
 |---|---|
 | `worker/` | API (Cloudflare Workers + D1): `index.ts` (rute), `baca.ts` (query baca), `domain.ts` (hitung SLA), `pengguna.ts` (akun), `sandi.ts` |
 | `server/` | Server Node 22 untuk Docker: `main.ts` memakai `node:sqlite` lewat `d1.ts`. Alamat non-API dikirimi `index.html`. Juga `setup.ts`, `cadangan.ts`, `migrasi.ts`, `demo.ts` (data demo, lihat bagian 7) |
+| `shared/` | Dipakai tampilan dan server: `waktu.ts` (tanggal dan bulan WIB) dan `batas.ts` (semua batas isian; ubah angka di sini saja, jangan menulis angka batas langsung di halaman atau di `worker/`) |
 | `migrations/` | Migrasi database. `0003_pending_tm.sql` (kategori kosong menjadi TM) adalah yang terbaru |
 | `scripts/` | `setup.mjs`, `test-api.mjs`, `perbarui-otomatis.sh` (pembaruan otomatis di server, lihat bagian 6) dan ujinya `uji-perbarui-otomatis.sh` |
 
@@ -276,8 +298,9 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
   dokumen dipasang tanpa build, jadi versinya tetap commit build terakhir.
 - **Data:** berisi **data demo sementara** sejak 27 November 2026 pukul 00.48 WIB, dicatat atas
   nama akun admin "mimin": 6 customer, 20 remote, 50 NPR, 19 TT, 4 Gamas. Belum ada data asli.
-  Cadangan kosong sebelum demo: `npr-20261127-0048-sebelum-demo.sqlite`. Data demo **harus
-  dihapus** (`review/PROMPT-DATA-DEMO.md` bagian B) sebelum data asli mulai dicatat.
+  Cadangan kosong sebelum demo: `npr-20261127-0048-sebelum-demo.sqlite`. Data demo
+  **dipertahankan sampai penilaian KP selesai** (P-2), lalu dihapus (`review/PROMPT-DATA-DEMO.md`
+  bagian B) sebelum data asli mulai dicatat.
 - **Sudah dicoba pengguna lain:** sejak 27 November pukul 01.02 WIB, akun helpdesk lain menambah
   tindakan di NPR demo dan menutup satu NPR demo. Itu wajar untuk masa percobaan. Semua
   NPR di site demo, termasuk tindakan mereka, ikut terhapus oleh `--hapus`. NPR yang dicatat di
@@ -353,9 +376,20 @@ nama bank fiktif):
 - Data masuk lewat `domain()` yang sama dengan API. `Date.now` dimundurkan ke waktu tiap
   kejadian, jadi nomor mengikuti bulan kejadian (gangguan Oktober = `NPR/2026/10/…`).
 - Menolak berjalan bila sudah ada NPR atau Gamas. Mencadangkan database lebih dulu.
+  `--jika-kosong` melewatinya tanpa galat (kode keluar 0); dipakai `MULAI-WINDOWS.cmd`.
+- `npm run demo` = `node dist/server/demo.js`. Folder database dibuat otomatis oleh
+  `DatabaseD1` (`server/d1.ts`, `8818679`); dulu `setup:server` gagal di salinan baru dari ZIP
+  karena `data/` belum ada. CI sengaja memakai folder database yang belum ada.
+- **ZIP untuk penilai** (`https://github.com/felicidad126/tyio/archive/refs/heads/Rev-NPR-Tyio.zip`,
+  repo publik, tanpa login): aplikasi di folder `monitoring-vsat/`. `MULAI-WINDOWS.cmd`
+  (CRLF) mengecek Node.js 22.13+, `npm install` dan build bila belum ada, `setup:server` (akun
+  admin saat pertama), `npm run demo -- --jika-kosong`, membuka http://127.0.0.1:3000, lalu
+  `npm start`. Tiap langkahnya diuji di Linux dari salinan bersih; berkas `.cmd`-nya sendiri
+  belum dijalankan di Windows. Mode pengembang (`npm run setup` + `npm run dev`, port 5173)
+  memakai database Cloudflare lokal terpisah yang hanya berisi 3 bank dan 6 site.
 - `--hapus` menghapus data demo saja (dikenali dari kode + nama customer demo), menyetel ulang
   penghitung nomor, dan membiarkan akun serta data lain. Gamas campuran hanya kehilangan site
-  demonya. **Harus dijalankan sebelum data asli mulai dicatat.**
+  demonya. Dijalankan di server setelah penilaian KP selesai, sebelum data asli dicatat (P-2).
 - `review/uji/isi-data-uji.mjs` dihapus karena sudah digantikan `demo.js`.
 
 `REVIEW-NPR.md` (baris 230 dan 628) masih memuat password demo lama dari kode asli, sebagai
@@ -394,6 +428,62 @@ poin persen, bukan persen), jadi ditulis "selisih 17,29 poin persen". Kolom "Pen
 bernama Pending (istilah kerja pengguna, keputusan P-1). Status bahasa Inggris (Open, Pending,
 Closed) vs Gamas "Ditangani" belum diubah (D-8: istilah kerja tetap).
 
+**Panduan penggunaan untuk customer** (`review/PANDUAN-PENGGUNAAN-NPR.pdf`, dibuat 28 November
+2026 atas permintaan pengguna untuk transfer knowledge):
+
+- **Isi:** 12 bagian dan daftar istilah (login, tampilan, alur kerja, Dashboard, NPR, TT, TT
+  Gamas, Laporan SLA, Customer dan Remote, Pengguna, tanya jawab dan perintah pengelola server).
+  A4, 31 halaman, 23 tangkapan layar, satu diagram alur. Sesuai kode `a7db2b6`.
+- **Sumber teks:** dokumen Claude Docs "Panduan Penggunaan NPR" di akun pengguna (privat; cari
+  lewat daftar artifact, edit lewat konektor Claude Docs). Diagram alur adalah widget di dokumen
+  itu. Ubah teks di dokumen dulu, lalu buat ulang PDF-nya.
+- **Membuat ulang PDF:** jangan pakai ekspor PDF konektor Docs: ke-23 gambar tidak ikut
+  ("kept_as_text", aset artifact tidak terbaca dari konektor). Pakai skrip di
+  `review/panduan/`, dijalankan dari `monitoring-vsat/` setelah build:
+  1. Server lokal dengan database uji baru: setup dengan admin bernama "Admin NPR" (nama ini
+     tampil di gambar), lalu `node dist/server/demo.js`.
+  2. Tangkapan layar (akun dari variabel lingkungan; dua akun helpdesk contoh dibuat otomatis
+     bila belum ada; contoh NPR dan Gamas dipilih otomatis):
+
+     ```bash
+     TEST_BASE_URL=http://127.0.0.1:3100 TEST_USERNAME=<admin> TEST_PASSWORD=<sandi> \
+       UJI_OUT=<folder-gambar> node ../review/panduan/tangkap-layar.cjs
+     ```
+
+  3. Ekspor tab dokumen sebagai HTML lewat konektor Claude Docs, simpan sebagai berkas.
+  4. Susun PDF (gambar dikenali dari teks alt-nya; diagram dari `review/panduan/diagram-alur.png`;
+     tanggal versi dari baris penulis dokumen):
+
+     ```bash
+     node ../review/panduan/susun-pdf.cjs <ekspor.html> <folder-gambar> ../review/PANDUAN-PENGGUNAAN-NPR.pdf
+     ```
+
+  Butuh ImageMagick (`convert`, `identify`) dan poppler (`pdftoppm`); keduanya ada di container
+  Claude. Diuji 28 November 2026 dari database baru: 32 berkas gambar, PDF 31 halaman. Bila alt
+  gambar di dokumen diubah atau gambar ditambah, perbarui daftar `GAMBAR` di `susun-pdf.cjs`. Bila
+  diagram di dokumen diubah, ganti `diagram-alur.png` dengan screenshot widget-nya (`read`
+  widget dengan `kind: "screenshot"`).
+- **Tangkapan layar:** laptop 1366×820 dengan deviceScaleFactor 2, HP "Pixel 7". Gambar dialog
+  dan menu dicetak sebanding ukuran aslinya, tidak dilebarkan.
+- **Keadaan sekarang (`ff36e24`):** PDF dan ke-23 gambar di dokumen Docs berasal dari satu set
+  tangkapan layar (28 November 2026, `tangkap-layar.cjs`). PDF disusun dengan `susun-pdf.cjs` dari
+  ekspor dokumen terbaru.
+- **Saat memperbarui, ganti juga gambar di dokumen** dengan set yang sama supaya dokumen dan PDF
+  tetap cocok:
+  1. Kecilkan gambar (lebar maks. 2000 px) ke folder di dalam repo yang tidak di-commit;
+     unggah banyak berkas sekaligus hanya bisa dari folder kerja.
+  2. Unggah ke artifact dokumen sebagai aset (maks. 25 berkas sekali unggah).
+  3. Buat blob dari tiap aset lewat konektor (`create`, `object: "blob"`).
+  4. Ganti paragraf gambar dengan `![alt](blob/<id>)`. Alt harus tetap sama, karena
+     `susun-pdf.cjs` mengenali gambar dari alt-nya.
+
+  Hapus folder gambar sementara setelah selesai.
+- **Gaya bahasa:** sudah diperhalus sesuai kriteria H- (tanpa label tebal "Penting:", tanpa
+  titik tengah, keterangan data contoh hanya sekali di bagian 1). Pertahankan saat mengedit.
+- **Perlu diperbarui bila:** tampilan atau aturan berubah (termasuk bila paket A atau B review
+  UI/UX dikerjakan); data demo di server sudah dihapus (bagian 1 "Sebelum mulai" dan bagian 12
+  menyebut data demo); alamat aplikasi berubah (bagian 1 menyebut `kp.helonoia.com`).
+
 ## 8. Dokumen lain di `review/`
 
 | Berkas | Isi |
@@ -401,8 +491,13 @@ Closed) vs Gamas "Ditangani" belum diubah (D-8: istilah kerja tetap).
 | `REVIEW-NPR.md` | Hasil review lengkap (kode K-, UI U-, UX X-, humanizer H-, ganti nama R-) |
 | `PENJELASAN-REVIEW.md` | Penjelasan review untuk pembaca awam |
 | `RENCANA-REVISI.md` | Keputusan D-1…D-8, T-1…T-6, dan tahap pengerjaan |
+| `RENCANA-PERBAIKAN-UI.md` | Rencana perbaikan hasil critique 4 Desember 2026 (P1, P2, dan fitur F6/F25/F36; fase 1–8). Keputusan K-1…K-6 sudah dijawab, menunggu persetujuan akhir |
 | `REDESAIN-NPR.md` | Aturan visual, pola tabel, ringkasan per halaman, catatan pemindahan UI |
 | `DIAGRAM-NPR.md` | Diagram perancangan untuk laporan KP (ERD, use case, activity, sequence, class, modul). Sumber draw.io (`.drawio`), PNG, SVG, dan skrip ekspor `render-drawio.mjs` di `gambar/diagram/` |
+| `PANDUAN-PENGGUNAAN-NPR.pdf` | Panduan penggunaan untuk customer (helpdesk dan admin). Sumber teks, cara membuat ulang, dan kapan perlu diperbarui ada di bagian 7 |
+| `panduan/` | Skrip pembuat PDF panduan: `tangkap-layar.cjs` (tangkapan layar dari server lokal berisi data demo), `susun-pdf.cjs` (HTML ekspor Docs + gambar menjadi PDF), dan `diagram-alur.png` |
+| `LAMPIRAN-KODE-NPR.md`, `.docx` | Lampiran kode program untuk laporan KP: 31 tangkapan kode (`gambar/kode/`) dengan judul, sumber (berkas dan baris), dan penjelasan |
+| `kode/` | Sumber lampiran kode: `daftar-kode.json` (berkas, rentang baris, judul, penjelasan), `tangkap-kode.mjs` (PNG + Markdown; butuh shiki 3 lewat `SHIKI_DIR`, Playwright, font JetBrains Mono), `susun-docx.py` (Word; juga mengecilkan PNG ke palet 256 warna). Bila kode yang dikutip berubah, cek rentang baris di `daftar-kode.json`, lalu jalankan kedua skrip |
 | `PROMPT-*.md` | Prompt untuk agent browser: uji, cek server, pasang server, pasang pembaruan otomatis (`PASANG-CD`), perbarui server manual, data demo |
 | `uji/` | Uji browser Playwright `uji-browser.cjs` (lihat bagian 5) |
 

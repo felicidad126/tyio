@@ -60,6 +60,367 @@ async function masuk(page) {
     .waitFor({ state: "detached", timeout: 10000 });
   await page.waitForTimeout(500);
 }
+// Langkah 1.1: isian tab Close dan Eskalasi di detail NPR yang belum Closed.
+async function cekIsianClose(page, url, label, tutupSungguhan = false) {
+  await page.goto(url);
+  await page.locator("form").first().waitFor();
+  const form1 = page.locator("main form").last();
+  const pilihTab = (nama) =>
+    page.getByRole("radio", { name: nama, exact: true }).click();
+  const punya = async (teks) =>
+    (await form1.locator("span", { hasText: new RegExp(`^${teks}`) }).count()) >
+    0;
+  await pilihTab("Eskalasi Service");
+  await page.waitForTimeout(200);
+  const eskalasi = {
+    pending: await punya("Pending oleh"),
+    status: await punya("Status Remote"),
+  };
+  await pilihTab("Close");
+  await page.waitForTimeout(200);
+  const close = {
+    pending: await punya("Pending oleh"),
+    status: await punya("Status Remote"),
+    online: await form1.locator("input[name=online_at]").count(),
+  };
+  const nilaiOnline = await form1
+    .locator("[aria-label='Kembali Online'] input, input[name=online_at]")
+    .evaluateAll((els) => els.map((e) => e.value).join("|"));
+  const tombol = form1.getByRole("button", { name: "Tutup NPR" });
+  let kirim = 0;
+  const hitung = (r) => {
+    if (r.method() === "POST" && /\/actions$/.test(r.url())) kirim++;
+  };
+  page.on("request", hitung);
+  await form1.locator("textarea[name=notes]").fill("Uji isian Close");
+  await tombol.click();
+  await page.waitForTimeout(800);
+  page.off("request", hitung);
+  await page.screenshot({
+    path: path.join(OUT, `${label}-npr-close.png`),
+    fullPage: true,
+  });
+  const adaTombolTutup = (await tombol.count()) === 1;
+  // Langkah 1.2: dialog konfirmasi Tutup NPR.
+  const kolom = form1.locator("input[placeholder]");
+  await kolom.nth(2).fill(await kolom.nth(0).inputValue());
+  await kolom.nth(3).fill(await kolom.nth(1).inputValue());
+  let kirim2 = 0;
+  const hitung2 = (r) => {
+    if (r.method() === "POST" && /\/actions$/.test(r.url())) kirim2++;
+  };
+  page.on("request", hitung2);
+  await tombol.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.waitFor({ timeout: 3000 }).catch(() => {});
+  const teksDialog = (await dialog.count()) ? await dialog.innerText() : "";
+  await page.screenshot({
+    path: path.join(OUT, `${label}-npr-konfirmasi.png`),
+  });
+  const nomor = (await page.locator("h1").first().innerText()).match(
+    /NPR\/\d+\/\d+\/\d+/,
+  )?.[0];
+  const dialogBenar =
+    !!nomor &&
+    teksDialog.includes(nomor) &&
+    /→/.test(teksDialog) &&
+    /Durasi/.test(teksDialog) &&
+    /Dihitung SLA\s*(Ya|Tidak)/.test(teksDialog);
+  await dialog.getByRole("button", { name: "Kembali" }).click();
+  await page.waitForTimeout(400);
+  const catatanUtuh =
+    (await form1.locator("textarea[name=notes]").inputValue()) ===
+    "Uji isian Close";
+  const tanpaPostKembali = kirim2 === 0;
+  cek(
+    dialogBenar,
+    `Tutup NPR (${label}): dialog konfirmasi berisi No. NPR, Mulai → Kembali Online, durasi, Dihitung SLA`,
+    teksDialog.replace(/\s+/g, " ").slice(0, 160),
+  );
+  cek(
+    tanpaPostKembali && catatanUtuh && (await dialog.count()) === 0,
+    `Tutup NPR (${label}): "Kembali" menutup dialog, isian utuh, tanpa POST`,
+  );
+  if (tutupSungguhan) {
+    await tombol.click();
+    await dialog.getByRole("button", { name: "Tutup NPR" }).click();
+    await page.waitForTimeout(1500);
+    cek(
+      kirim2 === 1 &&
+        (await page.getByText("NPR ini sudah ditutup").isVisible()),
+      `Tutup NPR (${label}): konfirmasi mengirim dan NPR menjadi Closed`,
+      `POST=${kirim2}`,
+    );
+  }
+  page.off("request", hitung2);
+  cek(
+    !close.pending && !close.status && close.online > 0,
+    `Tab Close (${label}): Status Remote dan Pending oleh tersembunyi`,
+    JSON.stringify(close),
+  );
+  cek(
+    !eskalasi.pending && eskalasi.status,
+    `Tab Eskalasi (${label}): Pending oleh tersembunyi, Status Remote tetap`,
+    JSON.stringify(eskalasi),
+  );
+  cek(
+    adaTombolTutup && !nilaiOnline.replace(/\|/g, "").trim() && kirim === 0,
+    `Tab Close (${label}): tombol "Tutup NPR", Kembali Online kosong, kirim tanpa Kembali Online ditolak browser`,
+    `isi="${nilaiOnline}", POST=${kirim}`,
+  );
+}
+// Langkah 1.3: menutup TT Gamas memakai pola yang sama dengan NPR.
+async function cekTutupGamas(page, url, label, tutupSungguhan = false) {
+  await page.goto(url);
+  await page.locator("main form").last().waitFor();
+  const form = page.locator("main form").last();
+  const labelReport = () =>
+    form
+      .locator("span", { hasText: /^Report Teknisi/ })
+      .first()
+      .innerText();
+  const sebelum = await labelReport();
+  await form.getByRole("checkbox").click();
+  await page.waitForTimeout(200);
+  const sesudah = await labelReport();
+  const tombol = form.getByRole("button", { name: "Tutup TT Gamas" });
+  const adaTombol = (await tombol.count()) === 1;
+  await form.locator("textarea[name=notes]").fill("Uji tutup Gamas");
+  await form.locator("textarea[name=report]").fill("Report uji");
+  const kirimGamas = { n: 0 };
+  const hitung = (r) => {
+    if (r.method() === "POST" && /\/gamas\/\d+\/actions$/.test(r.url()))
+      kirimGamas.n++;
+  };
+  page.on("request", hitung);
+  await tombol.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.waitFor({ timeout: 3000 }).catch(() => {});
+  const teks = (await dialog.count()) ? await dialog.innerText() : "";
+  await page.screenshot({
+    path: path.join(OUT, `${label}-gamas-konfirmasi.png`),
+  });
+  const nomor = (await page.locator("h1").first().innerText()).match(
+    /GAMAS\/\d+\/\d+\/\d+/,
+  )?.[0];
+  await dialog.getByRole("button", { name: "Kembali" }).click();
+  await page.waitForTimeout(400);
+  const utuh =
+    (await form.locator("textarea[name=report]").inputValue()) ===
+      "Report uji" && (await dialog.count()) === 0;
+  const tanpaPost = kirimGamas.n === 0;
+  cek(
+    /^Report Teknisi \(opsional\)/.test(sebelum) &&
+      /wajib untuk menutup/.test(sesudah) &&
+      !/opsional/.test(sesudah) &&
+      adaTombol,
+    `Gamas (${label}): label Report Teknisi berubah saat Tutup dicentang, tombol "Tutup TT Gamas"`,
+    `${sebelum} -> ${sesudah}`,
+  );
+  cek(
+    !!nomor &&
+      teks.includes(nomor) &&
+      /→/.test(teks) &&
+      /Site terdampak\s*\d+ site/.test(teks),
+    `Gamas (${label}): dialog konfirmasi berisi No. Gamas, Mulai → Kembali Online, jumlah site`,
+    teks.replace(/\s+/g, " ").slice(0, 160),
+  );
+  cek(
+    utuh && tanpaPost,
+    `Gamas (${label}): "Kembali" menutup dialog tanpa POST, isian utuh`,
+  );
+  if (tutupSungguhan) {
+    await tombol.click();
+    await dialog.getByRole("button", { name: "Tutup TT Gamas" }).click();
+    await page.waitForTimeout(1500);
+    cek(
+      kirimGamas.n === 1 &&
+        (await page.getByText("TT Gamas ini sudah ditutup").isVisible()),
+      `Gamas (${label}): konfirmasi mengirim dan Gamas menjadi Closed`,
+      `POST=${kirimGamas.n}`,
+    );
+  }
+  page.off("request", hitung);
+}
+// Langkah 1.4: Nonaktifkan pengguna meminta konfirmasi. Uji ini tidak benar-benar
+// menonaktifkan akun: hanya "Kembali" yang diklik.
+async function cekNonaktifkanPengguna(page, label) {
+  const username = `uji-nonaktif-${label}-${Date.now().toString(36)}`;
+  const buat = await page.request.post(BASE + "/api/users", {
+    headers: { Origin: BASE },
+    data: {
+      username,
+      full_name: `Uji Nonaktif ${label}`,
+      peran: "helpdesk",
+      password: "UjiNonaktif-12345",
+    },
+  });
+  await page.goto(BASE + "/pengguna");
+  await page
+    .getByRole("button", { name: `Aksi untuk ${username}` })
+    .first()
+    .waitFor();
+  let kirim = 0;
+  const hitung = (r) => {
+    if (r.method() === "POST" && /\/api\/users\/\d+$/.test(r.url())) kirim++;
+  };
+  page.on("request", hitung);
+  await page
+    .getByRole("button", { name: `Aksi untuk ${username}` })
+    .locator("visible=true")
+    .first()
+    .click();
+  await page.getByRole("menuitem", { name: "Nonaktifkan" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.waitFor({ timeout: 3000 }).catch(() => {});
+  const teks = (await dialog.count()) ? await dialog.innerText() : "";
+  const sebelumKembali = kirim;
+  await dialog.getByRole("button", { name: "Kembali" }).click();
+  await page.waitForTimeout(500);
+  page.off("request", hitung);
+  const tampilAktif = await page.getByText("Nonaktif", { exact: true }).count();
+  cek(
+    buat.ok() &&
+      teks.includes(`Nonaktifkan akun @${username}?`) &&
+      /tidak bisa masuk sampai diaktifkan kembali/.test(teks) &&
+      sebelumKembali === 0 &&
+      kirim === 0 &&
+      (await dialog.count()) === 0,
+    `Pengguna (${label}): Nonaktifkan membuka dialog, "Kembali" tanpa POST`,
+    `POST=${kirim}, nonaktif di layar=${tampilAktif}`,
+  );
+}
+// Langkah 2.1: kotak cari "Site ID atau Lokasi" sebagai isian pertama NPR Baru.
+async function cekCariSite(page, label, pakaiKeyboard) {
+  await page.goto(BASE + "/npr/baru");
+  const cari = page.getByRole("combobox", { name: "Site ID atau Lokasi" });
+  await cari.waitFor();
+  await page.waitForFunction(
+    () =>
+      !document.querySelector("input[role=combobox]")?.hasAttribute("disabled"),
+  );
+  const pertama = await page.evaluate(
+    () =>
+      document
+        .querySelector("form input, form button[role=combobox]")
+        ?.getAttribute("aria-label") ?? "",
+  );
+  const lamaAda =
+    (await page.getByRole("combobox", { name: "Customer" }).count()) +
+    (await page.getByRole("combobox", { name: "Remote / Site ID" }).count());
+  const simpan = page.getByRole("button", { name: "Simpan NPR" });
+  const awalNonaktif = await simpan.isDisabled();
+  await cari.click();
+  await cari.pressSequentially("SWM-010", { delay: 20 });
+  const opsi = page.getByRole("option");
+  await opsi.first().waitFor();
+  const jumlah = await opsi.count();
+  let namaSite;
+  if (pakaiKeyboard) {
+    await page.keyboard.press("ArrowDown");
+    namaSite = (await opsi.nth(1).innerText()).split("\n")[0];
+    await page.keyboard.press("Enter");
+  } else {
+    namaSite = (await opsi.nth(1).innerText()).split("\n")[0];
+    await opsi.nth(1).click();
+  }
+  await page.waitForTimeout(300);
+  const nilai = await cari.inputValue();
+  const customer = await page.locator("dd[aria-label=Customer]").innerText();
+  const jarkom = await page.locator("dd[aria-label=Jarkom]").innerText();
+  const isiMain = await page.locator("main").innerText();
+  const lokasi = namaSite.split("·")[1]?.trim() ?? "";
+  await page.screenshot({
+    path: path.join(OUT, `${label}-npr-baru-cari.png`),
+    fullPage: true,
+  });
+  cek(
+    pertama === "Site ID atau Lokasi" && lamaAda === 0,
+    `NPR Baru (${label}): isian pertama "Site ID atau Lokasi", pilihan Customer dan Jarkom dihapus`,
+    `pertama="${pertama}", pilihan lama=${lamaAda}`,
+  );
+  cek(
+    awalNonaktif &&
+      jumlah >= 2 &&
+      nilai.includes("SWM-0102") &&
+      customer.length > 2 &&
+      /^(VSAT|M2M)$/.test(jarkom) &&
+      lokasi &&
+      isiMain.includes(lokasi) &&
+      !(await simpan.isDisabled()),
+    `NPR Baru (${label}): ketik sebagian Site ID, ${pakaiKeyboard ? "panah + Enter" : "ketuk hasil"} → Data Site, Customer, dan Jarkom terisi`,
+    `${jumlah} hasil; ${nilai}; ${customer}; ${jarkom}`,
+  );
+  // Cari lewat lokasi dan nama customer; Esc menutup daftar.
+  await page.getByRole("button", { name: "Hapus pilihan site" }).click();
+  await cari.fill("ketapang");
+  await opsi.first().waitFor();
+  const lewatLokasi = await opsi.count();
+  await cari.fill("tidak-ada-site-ini");
+  const kosong = await page.getByText("Tidak ada site yang cocok.").isVisible();
+  await cari.fill("ketapang");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  const tertutup = (await opsi.count()) === 0;
+  cek(
+    lewatLokasi > 0 && kosong && tertutup && (await tanpaGeserHorizontal(page)),
+    `NPR Baru (${label}): cari lewat lokasi, pesan bila tidak ada hasil, Esc menutup daftar, tanpa geser horizontal`,
+    `${lewatLokasi} hasil "ketapang"`,
+  );
+}
+// Langkah 2.2: peringatan di NPR Baru bila site masih punya NPR aktif.
+async function cekPeringatanSiteAktif(page, label) {
+  const master = await (await page.request.get(BASE + "/api/master")).json();
+  const aktif = master.remotes.find((r) => r.npr_aktif > 0 && r.npr_aktif_id);
+  const bersih = master.remotes.find((r) => !r.npr_aktif);
+  await page.goto(BASE + "/npr/baru");
+  const cari = page.getByRole("combobox", { name: "Site ID atau Lokasi" });
+  await page.waitForFunction(
+    () =>
+      !document.querySelector("input[role=combobox]")?.hasAttribute("disabled"),
+  );
+  const pilihSite = async (site) => {
+    await cari.fill(site.site_id);
+    await page.getByRole("option").first().click();
+    await page.waitForTimeout(300);
+  };
+  const peringatan = page.getByRole("status").filter({
+    hasText: "Site ini masih punya NPR aktif",
+  });
+  await pilihSite(aktif);
+  const teks = (await peringatan.count()) ? await peringatan.innerText() : "";
+  const tautan = peringatan.getByRole("link", { name: aktif.npr_aktif_number });
+  const href = (await tautan.count()) ? await tautan.getAttribute("href") : "";
+  const simpanAktif = await page
+    .getByRole("button", { name: "Simpan NPR" })
+    .isEnabled();
+  await page.screenshot({
+    path: path.join(OUT, `${label}-npr-baru-peringatan.png`),
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Hapus pilihan site" }).click();
+  await pilihSite(bersih);
+  const adaPadaBersih = await peringatan.count();
+  await pilihSite(aktif).catch(() => {});
+  cek(
+    teks.includes(aktif.npr_aktif_number) &&
+      teks.includes("(") &&
+      href === `/npr/${aktif.npr_aktif_id}` &&
+      simpanAktif &&
+      adaPadaBersih === 0,
+    `NPR Baru (${label}): peringatan NPR aktif dengan tautan, Simpan tetap bisa; site tanpa NPR aktif tanpa peringatan`,
+    teks.replace(/\s+/g, " ").slice(0, 120),
+  );
+  await tautan.click().catch(() => {});
+  await page
+    .waitForURL(new RegExp(`/npr/${aktif.npr_aktif_id}$`), { timeout: 3000 })
+    .catch(() => {});
+  cek(
+    new RegExp(`/npr/${aktif.npr_aktif_id}$`).test(page.url()),
+    `NPR Baru (${label}): tautan peringatan membuka NPR itu`,
+    page.url().replace(BASE, ""),
+  );
+}
 const tanpaGeserHorizontal = (page) =>
   page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -605,6 +966,22 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
     "Form tindakan: pengingat muncul saat memilih Pending Customer dan hilang saat kembali ke TM",
   );
 
+  const urlNprOpen = page.url();
+  await cekIsianClose(page, urlNprOpen, "laptop");
+  await page.goto(BASE + "/gamas");
+  await page.waitForSelector("table tbody tr");
+  await page
+    .locator("table tbody tr")
+    .filter({ has: page.locator("td", { hasText: /^(Open|Ditangani)$/ }) })
+    .first()
+    .click();
+  await page.waitForURL(/\/gamas\/\d+$/);
+  const urlGamasAktif = page.url();
+  await cekTutupGamas(page, urlGamasAktif, "laptop");
+  await cekNonaktifkanPengguna(page, "laptop");
+  await cekCariSite(page, "laptop", true);
+  await cekPeringatanSiteAktif(page, "laptop");
+
   // Kolom Gangguan Terakhir di Remote baru tampil mulai lebar 1880 px.
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto(BASE + "/remote");
@@ -1007,6 +1384,12 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
     periodeHp.trim(),
   );
   await p.screenshot({ path: path.join(OUT, "hp-sla.png") });
+
+  await cekIsianClose(p, urlNprOpen, "hp", true);
+  await cekTutupGamas(p, urlGamasAktif, "hp", true);
+  await cekNonaktifkanPengguna(p, "hp");
+  await cekCariSite(p, "hp", false);
+  await cekPeringatanSiteAktif(p, "hp");
 
   await browser.close();
   const lulus = hasil.filter((h) => h.ok).length;

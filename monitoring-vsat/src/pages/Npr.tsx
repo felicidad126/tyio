@@ -1,4 +1,10 @@
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -11,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CariSite } from "@/components/cari-site";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -29,6 +36,8 @@ import {
   Panel,
   StatusBadge,
   Telepon,
+  KonfirmasiTutup,
+  labelStatus,
   lama,
   waktu,
   warnaDurasi,
@@ -52,6 +61,7 @@ import {
 } from "@/components/tabel";
 import { TanggalInput, WaktuInput } from "@/components/tanggal";
 import { useApp } from "@/lib/app";
+import { keAlamat } from "@/lib/alamat";
 import {
   JENIS_GANGGUAN,
   keIso,
@@ -64,6 +74,7 @@ import {
   type Remote,
 } from "@/lib/tipe";
 import { cn } from "@/lib/utils";
+import { BATAS, JENIS_LAMPIRAN } from "../../shared/batas";
 import { pdfTicket } from "@/pdf";
 import { useMuat, useTunda } from "@/useMuat";
 
@@ -686,16 +697,15 @@ export function NprBaru() {
   const formRef = useRef<HTMLFormElement>(null);
   const [konfirmasiBatal, setKonfirmasiBatal] = useState(false);
   const master = useMuat<Master>("/api/master", api, 0);
-  const customers = master.data?.customers ?? [];
   const remotes = master.data?.remotes ?? [];
-  const [jarkom, setJarkom] = useState<"VSAT" | "M2M">("VSAT");
-  const [customer, setCustomer] = useState("");
   const [remote, setRemote] = useState("");
   const [jenis, setJenis] = useState("Remote Down");
-  const pilihan = remotes.filter(
-    (r) => String(r.customer_id) === customer && r.jarkom === jarkom,
-  );
   const site = remotes.find((r) => String(r.id) === remote);
+  const dataMaster = master.data;
+  const namaCustomer = useCallback(
+    (id: number) => dataMaster?.customers.find((c) => c.id === id)?.name ?? "",
+    [dataMaster],
+  );
   const dataSite = (
     <InfoList
       items={[
@@ -730,7 +740,6 @@ export function NprBaru() {
   function batal() {
     const catatan = formRef.current?.elements.namedItem("notes");
     const terisi =
-      !!customer ||
       !!remote ||
       (catatan instanceof HTMLTextAreaElement && catatan.value.trim() !== "");
     if (terisi) setKonfirmasiBatal(true);
@@ -766,82 +775,71 @@ export function NprBaru() {
         <div className="divide-y rounded-md border bg-card">
           <BagianForm judul="Lokasi" ket="Site ATM yang mengalami gangguan.">
             <div>
-              <FieldLabel>Jarkom</FieldLabel>
-              <ToggleGroup
-                aria-label="Jarkom"
-                type="single"
-                value={jarkom}
-                onValueChange={(v) => {
-                  if (v) {
-                    setJarkom(v as "VSAT" | "M2M");
-                    setRemote("");
-                  }
-                }}
-                className="inline-flex justify-start rounded-md border p-0.5"
+              <FieldLabel>Site ID atau Lokasi</FieldLabel>
+              <CariSite
+                remotes={remotes}
+                namaCustomer={namaCustomer}
+                dipilih={site ?? null}
+                onPilih={(r) => setRemote(r ? String(r.id) : "")}
+                memuat={!master.data}
+              />
+            </div>
+            {/* Customer dan Jarkom ikut site, jadi hanya ditampilkan. */}
+            <dl className="grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <dt className="text-xs font-medium text-muted-foreground">
+                  Customer
+                </dt>
+                <dd className="mt-0.5 font-semibold" aria-label="Customer">
+                  {site ? namaCustomer(site.customer_id) : <Kosong />}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium text-muted-foreground">
+                  Jarkom
+                </dt>
+                <dd className="mt-0.5 font-semibold" aria-label="Jarkom">
+                  {site?.jarkom ?? <Kosong />}
+                </dd>
+              </div>
+            </dl>
+            {/* Peringatan saja, bukan larangan: NPR baru tetap boleh dibuat. */}
+            {site && (site.npr_aktif ?? 0) > 0 && (
+              <p
+                role="status"
+                className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
               >
-                {["VSAT", "M2M"].map((j) => (
-                  <ToggleGroupItem
-                    key={j}
-                    value={j}
-                    className="h-8 px-5 data-[state=on]:bg-navy data-[state=on]:text-white"
-                  >
-                    {j}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
-              <div>
-                <FieldLabel>Customer</FieldLabel>
-                <Select
-                  value={customer}
-                  onValueChange={(v) => {
-                    setCustomer(v);
-                    setRemote("");
-                  }}
-                >
-                  <SelectTrigger aria-label="Customer">
-                    <SelectValue
-                      placeholder={master.data ? "Pilih Customer" : "Memuat…"}
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {customers.map((c) => (
-                      <SelectItem key={c.id} value={String(c.id)}>
-                        {c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <FieldLabel>Remote / Site ID</FieldLabel>
-                <Select
-                  value={remote}
-                  onValueChange={setRemote}
-                  disabled={!customer || !pilihan.length}
-                >
-                  <SelectTrigger aria-label="Remote / Site ID">
-                    <SelectValue
-                      placeholder={
-                        customer
-                          ? pilihan.length
-                            ? "Pilih Site"
-                            : `Tidak Ada Site ${jarkom}`
-                          : "Pilih Customer Dulu"
-                      }
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {pilihan.map((r) => (
-                      <SelectItem key={r.id} value={String(r.id)}>
-                        {r.site_id} · {r.location}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+                Site ini masih punya NPR aktif:{" "}
+                {site.npr_aktif_id ? (
+                  <>
+                    <a
+                      href={keAlamat("npr-detail", site.npr_aktif_id)}
+                      onClick={(e) => {
+                        if (
+                          e.button !== 0 ||
+                          e.metaKey ||
+                          e.ctrlKey ||
+                          e.shiftKey ||
+                          e.altKey
+                        )
+                          return;
+                        e.preventDefault();
+                        go("npr-detail", site.npr_aktif_id!);
+                      }}
+                      className="font-semibold tabular-nums underline underline-offset-2"
+                    >
+                      {site.npr_aktif_number}
+                    </a>{" "}
+                    ({labelStatus(site.npr_aktif_status ?? "")})
+                  </>
+                ) : (
+                  `${site.npr_aktif} NPR`
+                )}
+                {(site.npr_aktif ?? 0) > 1 &&
+                  ` dan ${(site.npr_aktif ?? 0) - 1} lainnya`}
+                .
+              </p>
+            )}
             {/* HP: data site langsung di bawah pilihan site. */}
             {site && (
               <div className="rounded-md border bg-muted/30 p-3 lg:hidden">
@@ -889,7 +887,7 @@ export function NprBaru() {
                 name="notes"
                 rows={4}
                 required
-                maxLength={4000}
+                maxLength={BATAS.catatan}
                 placeholder="Mis. remote terpantau down dari NMS. Follow-up PIC untuk cek di lokasi."
               />
             </label>
@@ -967,7 +965,8 @@ export function NprBaru() {
 /* Detail NPR                                                          */
 /* ------------------------------------------------------------------ */
 
-const MAKS_LAMPIRAN = 500 * 1024;
+const MAKS_LAMPIRAN = BATAS.lampiranByte;
+const KB_LAMPIRAN = MAKS_LAMPIRAN / 1024;
 
 /** Pilih lampiran dengan tombol berbahasa Indonesia (bukan "Choose File"). */
 function PilihFile({ name }: { name: string }) {
@@ -985,7 +984,7 @@ function PilihFile({ name }: { name: string }) {
           ref={input}
           name={name}
           type="file"
-          accept="image/png,image/jpeg,application/pdf"
+          accept={JENIS_LAMPIRAN.join(",")}
           className="sr-only"
           onChange={(e) => setNama(e.target.files?.[0]?.name ?? "")}
         />
@@ -1016,9 +1015,13 @@ function PilihFile({ name }: { name: string }) {
 async function bacaLampiran(file: File | null) {
   if (!file || !file.size) return {};
   if (file.size > MAKS_LAMPIRAN)
-    throw new Error("Ukuran lampiran maksimal 500 KB.");
-  if (!["image/png", "image/jpeg", "application/pdf"].includes(file.type))
+    throw new Error(`Ukuran lampiran maksimal ${KB_LAMPIRAN} KB.`);
+  if (!JENIS_LAMPIRAN.includes(file.type))
     throw new Error("Lampiran harus PNG, JPG, atau PDF.");
+  if (file.name.length > BATAS.namaLampiran)
+    throw new Error(
+      `Nama file lampiran maksimal ${BATAS.namaLampiran} karakter. Ganti nama file, lalu pilih lagi.`,
+    );
   const data = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
@@ -1073,6 +1076,10 @@ export function NprDetail() {
     versi,
   );
   const [jenis, setJenis] = useState<Jenis>("Problem");
+  const [konfirmasiTutup, setKonfirmasiTutup] = useState<{
+    form: HTMLFormElement;
+    online: string;
+  } | null>(null);
 
   if (!data || data.npr.id !== param) {
     return (
@@ -1132,9 +1139,19 @@ export function NprDetail() {
     ).catch(() => galat("PDF gagal dibuat. Silakan coba unduh kembali."));
   }
 
-  async function simpan(e: FormEvent<HTMLFormElement>) {
+  /** Submit form: Close meminta konfirmasi dulu, tindakan lain langsung kirim. */
+  function ajukan(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
+    if (jenisAktif !== "Close") return void simpan(form);
+    const f = new FormData(form);
+    const online = String(f.get("online_at") ?? "");
+    if (!online) return;
+    setKonfirmasiTutup({ form, online: keIso(online) });
+  }
+
+  async function simpan(form: HTMLFormElement) {
+    setKonfirmasiTutup(null);
     const f = new FormData(form);
     let lampiran: Awaited<ReturnType<typeof bacaLampiran>>;
     try {
@@ -1152,8 +1169,8 @@ export function NprDetail() {
       {
         kind: jenisAktif,
         notes: f.get("notes"),
-        remote_status: f.get("remote_status"),
-        pending_by: f.get("pending_by") ?? "",
+        remote_status: f.get("remote_status") ?? undefined,
+        pending_by: f.get("pending_by") ?? undefined,
         occurred_at: keIso(waktuTindakan),
         ...(online ? { online_at: keIso(online) } : {}),
         instruction: f.get("instruction") || undefined,
@@ -1285,7 +1302,7 @@ export function NprDetail() {
             <Panel title="Tambah Tindakan" className="order-3 min-w-0">
               <form
                 className="space-y-4"
-                onSubmit={simpan}
+                onSubmit={ajukan}
                 key={`${n.id}-${actions.length}`}
               >
                 <div>
@@ -1316,22 +1333,32 @@ export function NprDetail() {
                   </p>
                 )}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
-                  <div>
-                    <FieldLabel>Status Remote</FieldLabel>
-                    <Select name="remote_status" defaultValue={n.remote_status}>
-                      <SelectTrigger aria-label="Status Remote">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {JENIS_GANGGUAN.map((j) => (
-                          <SelectItem key={j} value={j}>
-                            {j}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <PilihPending awal={n.pending_by} jenis={jenisAktif} />
+                  {jenisAktif !== "Close" && (
+                    <div>
+                      <FieldLabel>Status Remote</FieldLabel>
+                      <Select
+                        name="remote_status"
+                        defaultValue={n.remote_status}
+                      >
+                        <SelectTrigger aria-label="Status Remote">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {JENIS_GANGGUAN.map((j) => (
+                            <SelectItem key={j} value={j}>
+                              {j}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                  {/* Close dan Eskalasi tidak memakai pilihan ini. Server
+                      memakai nilai NPR saat ini bila tidak dikirim. */}
+                  {(jenisAktif === "Problem" ||
+                    jenisAktif === "Report Teknisi") && (
+                    <PilihPending awal={n.pending_by} jenis={jenisAktif} />
+                  )}
                   <div>
                     <FieldLabel hint="WIB">Waktu Tindakan</FieldLabel>
                     <WaktuInput
@@ -1362,7 +1389,11 @@ export function NprDetail() {
                   {jenisAktif === "Report Teknisi" && (
                     <label>
                       <FieldLabel>Nama Teknisi</FieldLabel>
-                      <Input name="technician" required maxLength={120} />
+                      <Input
+                        name="technician"
+                        required
+                        maxLength={BATAS.namaTeknisi}
+                      />
                     </label>
                   )}
                   {jenisAktif === "Close" && (
@@ -1371,7 +1402,6 @@ export function NprDetail() {
                       <WaktuInput
                         label="Kembali Online"
                         name="online_at"
-                        defaultValue={sekarangWib()}
                         required
                       />
                     </div>
@@ -1385,10 +1415,18 @@ export function NprDetail() {
                         ? "Report Teknisi"
                         : "Catatan Tindakan"}
                   </FieldLabel>
-                  <Textarea name="notes" rows={3} required maxLength={4000} />
+                  <Textarea
+                    name="notes"
+                    rows={3}
+                    required
+                    maxLength={BATAS.catatan}
+                  />
                 </label>
                 <div>
-                  <FieldLabel hint="JPG, PNG, atau PDF, maks. 500 KB" opsional>
+                  <FieldLabel
+                    hint={`JPG, PNG, atau PDF, maks. ${KB_LAMPIRAN} KB`}
+                    opsional
+                  >
                     Lampiran
                   </FieldLabel>
                   <PilihFile name="attachment" />
@@ -1413,7 +1451,9 @@ export function NprDetail() {
                       ? "Menyimpan…"
                       : jenisAktif === "Eskalasi Service"
                         ? "Kirim TT"
-                        : "Simpan Tindakan"}
+                        : jenisAktif === "Close"
+                          ? "Tutup NPR"
+                          : "Simpan Tindakan"}
                   </Button>
                 </div>
               </form>
@@ -1488,6 +1528,32 @@ export function NprDetail() {
           </Panel>
         </aside>
       </div>
+
+      <KonfirmasiTutup
+        buka={!!konfirmasiTutup}
+        judul={`Tutup ${n.number}?`}
+        baris={
+          konfirmasiTutup
+            ? [
+                [
+                  "Mulai → Kembali Online",
+                  `${waktu(n.started_at)} → ${waktu(konfirmasiTutup.online)}`,
+                ],
+                ["Durasi", lama(n.started_at, konfirmasiTutup.online)],
+                [
+                  "Dihitung SLA",
+                  t?.instruction === "Maintenance"
+                    ? "Ya (ada TT Maintenance)"
+                    : "Tidak",
+                ],
+              ]
+            : []
+        }
+        sibuk={sibuk}
+        onKembali={() => setKonfirmasiTutup(null)}
+        onTutup={() => konfirmasiTutup && simpan(konfirmasiTutup.form)}
+        labelTutup="Tutup NPR"
+      />
     </>
   );
 }

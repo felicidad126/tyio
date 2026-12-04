@@ -273,11 +273,13 @@ async function master(db: DB) {
            (SELECT COUNT(*) FROM nprs n WHERE n.remote_id = r.id AND n.status <> 'CLOSED') AS npr_aktif,
            (SELECT COUNT(*) FROM nprs n WHERE n.remote_id = r.id
              AND strftime('%Y-%m', n.started_at, '+7 hours') = ?) AS npr_bulan_ini,
+           ak.id AS npr_aktif_id, ak.number AS npr_aktif_number, ak.status AS npr_aktif_status,
            t.number AS npr_terakhir_number, t.status AS npr_terakhir_status,
            t.remote_status AS npr_terakhir_gangguan, t.started_at AS npr_terakhir_mulai,
            t.online_at AS npr_terakhir_online
          FROM remotes r
          LEFT JOIN nprs t ON t.id = (SELECT id FROM nprs WHERE remote_id = r.id ORDER BY started_at DESC, id DESC LIMIT 1)
+         LEFT JOIN nprs ak ON ak.id = (SELECT id FROM nprs WHERE remote_id = r.id AND status <> 'CLOSED' ORDER BY started_at DESC, id DESC LIMIT 1)
          ORDER BY r.site_id`,
       )
       .bind(bulan),
