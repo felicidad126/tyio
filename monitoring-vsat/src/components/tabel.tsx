@@ -33,8 +33,15 @@ export type Chip = { label: string; hapus: () => void };
  * berubah antar-render (mis. daftar NPR dari Dashboard: terlama dulu), dan
  * panah di kepala kolom selalu mengikuti urutan yang benar-benar dipakai.
  */
-export function useUrut<K extends string>(awal: Urut<K>, mulaiTurun: K[] = []) {
-  const [pilihan, setPilihan] = useState<Urut<K> | null>(null);
+export function useUrut<K extends string>(
+  awal: Urut<K>,
+  mulaiTurun: K[] = [],
+  /** Simpan pilihan di tempat lain (mis. alamat) bukan di state lokal. */
+  simpan?: { nilai: Urut<K> | null; ubah: (u: Urut<K>) => void },
+) {
+  const [lokal, setLokal] = useState<Urut<K> | null>(null);
+  const pilihan = simpan ? simpan.nilai : lokal;
+  const setPilihan = simpan ? simpan.ubah : setLokal;
   const urut = pilihan ?? awal;
   const ganti = (kolom: K) =>
     setPilihan(

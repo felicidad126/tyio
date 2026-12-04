@@ -421,6 +421,97 @@ async function cekPeringatanSiteAktif(page, label) {
     page.url().replace(BASE, ""),
   );
 }
+// Langkah 3.1: cari, filter, urutan, dan halaman daftar NPR tersimpan di alamat.
+async function cekFilterAlamat(page, label) {
+  await page.goto(BASE + "/npr");
+  await page.waitForSelector("table tbody tr, [data-kartu]");
+  const cari = page.getByPlaceholder("Cari NPR, TT, Site, atau Lokasi");
+  await cari.fill("ATM");
+  await page.waitForTimeout(700);
+  await page.getByRole("button", { name: /^Filter/ }).click();
+  await page
+    .getByRole("combobox")
+    .filter({ hasText: "Semua Status" })
+    .first()
+    .click();
+  await page.getByRole("option", { name: "Closed", exact: true }).click();
+  await page.waitForTimeout(500);
+  const kepalaMulai = page
+    .locator("th", { hasText: "Mulai" })
+    .locator("button");
+  if (await kepalaMulai.count()) {
+    await kepalaMulai.click();
+    await page.waitForTimeout(500);
+  }
+  await page.getByRole("button", { name: "Halaman berikutnya" }).click();
+  await page.waitForTimeout(600);
+  const nomorAwal = (await nomorTabelNpr(page))[0];
+  const alamatDaftar = new URL(page.url());
+  const sortAwal = await page
+    .locator("th[aria-sort]:not([aria-sort=none])")
+    .first()
+    .innerText()
+    .catch(() => "");
+  const sama = async (nama) => {
+    const ok = {
+      cari: (await cari.inputValue()) === "ATM",
+      status: (await page.getByText("Status: Closed").count()) > 0,
+      halaman: (await page.getByText(/^2 \/ \d+$/).count()) > 0,
+      nomor: (await nomorTabelNpr(page))[0] === nomorAwal,
+      sort:
+        (await page
+          .locator("th[aria-sort]:not([aria-sort=none])")
+          .first()
+          .innerText()
+          .catch(() => "")) === sortAwal,
+    };
+    return { nama, ok, semua: Object.values(ok).every(Boolean) };
+  };
+  // Buka detail, lalu Back.
+  await page.locator("table tbody tr").first().click();
+  await page.waitForURL(/\/npr\/\d+$/);
+  await page.goBack();
+  await page.waitForSelector("table tbody tr");
+  await page.waitForTimeout(600);
+  const setelahBack = await sama("Back");
+  await page.reload();
+  await page.waitForSelector("table tbody tr");
+  await page.waitForTimeout(600);
+  const setelahF5 = await sama("F5");
+  cek(
+    alamatDaftar.searchParams.get("q") === "ATM" &&
+      alamatDaftar.searchParams.get("status") === "CLOSED" &&
+      alamatDaftar.searchParams.get("hal") === "2" &&
+      alamatDaftar.searchParams.has("urut"),
+    `Daftar NPR (${label}): cari, status, urutan, dan halaman tersimpan di alamat`,
+    alamatDaftar.search,
+  );
+  cek(
+    setelahBack.semua,
+    `Daftar NPR (${label}): Back dari detail mengembalikan cari, status, urutan, dan halaman 2`,
+    JSON.stringify(setelahBack.ok),
+  );
+  cek(
+    setelahF5.semua,
+    `Daftar NPR (${label}): F5 tetap di filter yang sama`,
+    JSON.stringify(setelahF5.ok),
+  );
+  // Link lama dari Dashboard tetap bekerja.
+  await page.goto(BASE + "/npr?kondisi=aktif");
+  await page.waitForSelector("table tbody tr");
+  const adaKondisi = (await page.locator("main").innerText()).includes("Aktif");
+  const statusBarisAktif = await page.$$eval(
+    "table tbody tr td:nth-child(5)",
+    (e) => e.map((x) => x.textContent.trim()),
+  );
+  cek(
+    adaKondisi &&
+      statusBarisAktif.length > 0 &&
+      !statusBarisAktif.includes("Closed"),
+    `Daftar NPR (${label}): link lama /npr?kondisi=aktif tetap jalan`,
+    `${statusBarisAktif.length} baris`,
+  );
+}
 const tanpaGeserHorizontal = (page) =>
   page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -979,6 +1070,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   const urlGamasAktif = page.url();
   await cekTutupGamas(page, urlGamasAktif, "laptop");
   await cekNonaktifkanPengguna(page, "laptop");
+  await cekFilterAlamat(page, "laptop");
   await cekCariSite(page, "laptop", true);
   await cekPeringatanSiteAktif(page, "laptop");
 

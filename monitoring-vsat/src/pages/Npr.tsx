@@ -61,7 +61,7 @@ import {
 } from "@/components/tabel";
 import { TanggalInput, WaktuInput } from "@/components/tanggal";
 import { useApp } from "@/lib/app";
-import { keAlamat } from "@/lib/alamat";
+import { keAlamat, useFilterAlamat } from "@/lib/alamat";
 import {
   JENIS_GANGGUAN,
   keIso,
@@ -95,6 +95,15 @@ type KolomUrut =
   | "mulai"
   | "status"
   | "pending";
+
+const KOLOM_URUT_SAH: KolomUrut[] = [
+  "nomor",
+  "customer",
+  "gangguan",
+  "mulai",
+  "status",
+  "pending",
+];
 
 const URUTAN_STATUS = ["OPEN", "PENDING", "ESKALASI", "CLOSED"] as const;
 const LABEL_STATUS: Record<string, string> = {
@@ -160,30 +169,66 @@ type Master = { customers: Customer[]; remotes: Remote[] };
 /* ------------------------------------------------------------------ */
 
 export function NprList() {
-  const { go, param, gantiParam, api, versi, galat } = useApp();
-  const [cari, setCari] = useState("");
-  const [customer, setCustomer] = useState("semua");
-  const [status, setStatus] = useState("semua");
-  const [dari, setDari] = useState("");
-  const [sampai, setSampai] = useState("");
-  // Kondisi dari Dashboard (mis. "Kritis") tersimpan di alamat: /npr?kondisi=kritis.
-  const kondisi = typeof param === "string" && KONDISI[param] ? param : "";
-  const setKondisi = (v: string) => gantiParam(v || undefined);
+  const { go, api, versi, galat } = useApp();
+  // Semua filter, urutan, dan halaman tersimpan di alamat: /npr?status=…&hal=2.
+  const [f, ubahAlamat] = useFilterAlamat({
+    kondisi: "",
+    q: "",
+    customer: "semua",
+    status: "semua",
+    dari: "",
+    sampai: "",
+    urut: "",
+    per: "25",
+    hal: "",
+  });
+  const cari = f.q;
+  const customer = f.customer;
+  const status =
+    f.status === "semua" || f.status === "AKTIF" || f.status in LABEL_STATUS
+      ? f.status
+      : "semua";
+  const dari = f.dari;
+  const sampai = f.sampai;
+  const per = ["25", "50", "100"].includes(f.per) ? f.per : "25";
+  const halaman = Math.max(1, Math.floor(Number(f.hal)) || 1);
+  // Kondisi dari Dashboard (mis. "Kritis"): /npr?kondisi=kritis.
+  const kondisi = KONDISI[f.kondisi] ? f.kondisi : "";
+  const setHalaman = (h: number | ((h: number) => number)) =>
+    ubahAlamat({
+      hal: String(typeof h === "function" ? h(halaman) : h).replace(/^1$/, ""),
+    });
+  const setCari = (v: string) => ubahAlamat({ q: v });
+  const setCustomer = (v: string) => ubahAlamat({ customer: v });
+  const setStatus = (v: string) => ubahAlamat({ status: v });
+  const setDari = (v: string) => ubahAlamat({ dari: v });
+  const setSampai = (v: string) => ubahAlamat({ sampai: v });
+  const setPer = (v: string) => ubahAlamat({ per: v });
+  const setKondisi = (v: string) => ubahAlamat({ kondisi: v });
   // Dari Dashboard (ada kondisi) tanpa urutan yang dipilih: yang paling lama
   // terganggu dulu, dan panahnya tampil di kolom Mulai (↑).
+  const [kolomUrut, arahUrut] = f.urut.split(":");
+  const urutAlamat: Urut<KolomUrut> | null =
+    KOLOM_URUT_SAH.includes(kolomUrut as KolomUrut) &&
+    (arahUrut === "naik" || arahUrut === "turun")
+      ? { kolom: kolomUrut as KolomUrut, arah: arahUrut }
+      : null;
   const [urut, gantiUrut, setUrut] = useUrut<KolomUrut>(
     kondisi
       ? { kolom: "mulai", arah: "naik" }
       : { kolom: "nomor", arah: "turun" },
     ["nomor", "mulai"],
+    {
+      nilai: urutAlamat,
+      ubah: (u) => ubahAlamat({ urut: `${u.kolom}:${u.arah}`, hal: "" }),
+    },
   );
-  const [per, setPer] = useState("25");
-  const [halaman, setHalaman] = useState(1);
   const cariTunda = useTunda(cari);
 
-  // Setiap perubahan filter atau urutan kembali ke halaman 1.
+  // Setiap perubahan filter atau urutan kembali ke halaman 1. Perubahan dan
+  // reset halaman ditulis sekaligus ke alamat.
   const ubah =
-    <T,>(set: (v: T) => void) =>
+    <T extends string>(set: (v: T) => void) =>
     (v: T) => {
       set(v);
       setHalaman(1);

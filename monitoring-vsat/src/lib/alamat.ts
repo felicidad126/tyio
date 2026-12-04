@@ -1,6 +1,7 @@
 // Alamat per halaman: setiap halaman punya alamat sendiri di browser, supaya
 // link bisa dikirim, tombol Back bekerja, dan refresh tetap di halaman yang sama.
 // Tanpa react-router: cukup History API bawaan browser.
+import { useCallback, useState } from "react";
 import type { Page } from "@/lib/app";
 
 export type Lokasi = { page: Page; param?: string | number };
@@ -74,3 +75,34 @@ export function dariAlamat(pathname: string, search: string): Lokasi | null {
 /** Lokasi dari alamat yang sedang dibuka. */
 export const lokasiSekarang = () =>
   dariAlamat(window.location.pathname, window.location.search);
+
+/**
+ * Filter daftar yang tersimpan di alamat (?q=…&status=…&hal=2), jadi tahan
+ * F5, tombol Back dari halaman detail, dan bisa dibagikan. Menulis dengan
+ * replaceState, jadi tidak menambah riwayat Back. Nilai yang sama dengan
+ * bawaan tidak ditulis supaya alamat tetap pendek.
+ *
+ * Nilai dibaca dari alamat setiap render, jadi pindah halaman lewat go() ikut
+ * mengosongkan filter.
+ */
+export function useFilterAlamat<K extends string>(awal: Record<K, string>) {
+  const [, setTik] = useState(0);
+  const q = new URLSearchParams(window.location.search);
+  const nilai = {} as Record<K, string>;
+  for (const k of Object.keys(awal) as K[]) nilai[k] = q.get(k) ?? awal[k];
+
+  const ubah = useCallback(
+    (perubahan: Partial<Record<K, string>>) => {
+      const u = new URL(window.location.href);
+      for (const [k, v] of Object.entries(perubahan) as [K, string][]) {
+        if (v && v !== awal[k]) u.searchParams.set(k, v);
+        else u.searchParams.delete(k);
+      }
+      window.history.replaceState(null, "", u.pathname + u.search);
+      setTik((t) => t + 1);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  return [nilai, ubah] as const;
+}
