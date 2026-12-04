@@ -5,8 +5,9 @@ temuan (F1–F47); laporan lengkapnya di `.impeccable/critique/` (lokal, tidak d
 Pilihan pengguna: mulai dari alur Close dan NPR Baru, ambil semua temuan **P1 dan P2**, kerjakan di
 branch `Rev-NPR-Tyio`.
 
-Status: **usulan, menunggu persetujuan.** Jangan mulai mengerjakan sebelum pertanyaan di bagian
-"Keputusan yang perlu dijawab" terjawab.
+Status: **keputusan K-1 sampai K-6 sudah dijawab (4 Desember 2026).** Rencana menunggu persetujuan
+akhir sebelum fase 1 dimulai. Pengguna juga mengikutkan tiga temuan yang mengubah fitur: F6, F25,
+dan F36 (fase 7).
 
 ## Cara kerja tiap fase
 
@@ -280,11 +281,14 @@ dibedakan dari Eskalasi tanpa mengandalkan warna saja.
 
 Temuan: F11, F18, F19, F37, F38.
 
-### Langkah 6.1: Susunan Dashboard (S)
+### Langkah 6.1: NPR Aktif di atas grafik (S)
 
-- Mengikuti jawaban pertanyaan K-2.
-- Verifikasi: cek lama "grafik di atas NPR Aktif" (1366 dan 1920 px) diganti sesuai keputusan;
-  tangkapan layar laptop dan HP.
+- Sesuai K-2: NPR Aktif langsung di bawah kotak angka, lalu grafik "NPR Masuk per Hari" dengan
+  tinggi tetap. Keputusan `e60a767` (grafik di atas NPR Aktif) dibalik.
+- Di 1366×820, judul dan baris pertama NPR Aktif terlihat tanpa scroll.
+- Verifikasi: cek lama "grafik di atas NPR Aktif" (1366 dan 1920 px) dibalik menjadi "NPR Aktif di
+  atas grafik", ditambah cek baris pertama NPR Aktif di dalam layar pertama 1366×820; tangkapan
+  layar laptop dan HP.
 - Berkas: `src/pages/Dashboard.tsx`, `../review/uji/uji-browser.cjs`.
 - Diblokir oleh: 3.4 (kepala Dashboard berubah di sana).
 
@@ -307,7 +311,7 @@ Temuan: F11, F18, F19, F37, F38.
 - Berkas: `src/components/npr.tsx` (53–63).
 - Diblokir oleh: 6.2.
 
-### Langkah 6.4: Ukuran huruf (M, hanya bila K-3 disetujui)
+### Langkah 6.4: Ukuran huruf (M, disetujui di K-3)
 
 - Isi tabel dan teks utama 14 px, baris kedua 13 px, label grup sidebar 12 px.
 - Lebar kolom tetap dicek ulang di 1366 px supaya tidak terpotong atau bergeser.
@@ -316,22 +320,86 @@ Temuan: F11, F18, F19, F37, F38.
 - Berkas: `src/components/tabel.tsx`, `src/index.css`, halaman yang memakai ukuran tetap.
 - Diblokir oleh: 6.1, 6.2, 6.3.
 
-## Fase 7: Pemeriksaan akhir
+## Fase 7: Fitur tambahan (disetujui di K-4)
+
+Selesai bila: data Customer dan Remote bisa diperbaiki dari aplikasi tanpa mengubah identitasnya;
+daftar NPR terbuka dengan saringan Aktif; pintasan "/" dan "N" bekerja.
+
+Temuan: F6, F36, F25.
+
+### Langkah 7.1: Ubah Remote dan Customer di server (S)
+
+- Endpoint baru `POST /api/remotes/:id` dan `POST /api/customers/:id` di `worker/domain.ts`, dengan
+  pola yang sama seperti `/api/users/:id` (`worker/pengguna.ts:177`). Validasinya memakai aturan
+  yang sama dengan pembuatan (`domain.ts:136-160`: Jarkom, IP LAN, batas panjang).
+- Sesuai K-6, yang bisa diubah:
+  - Remote: lokasi, alamat, kota, provinsi, Jarkom, IP LAN, nama PIC, telepon PIC.
+  - Customer: nama.
+- **Dikunci** (tidak diterima server walau dikirim): Site ID, customer pemilik remote, dan kode
+  customer. Alasannya, riwayat NPR dan SLA melekat pada site dan customer, dan kode customer menjadi
+  awalan Site ID yang sudah ada.
+- Hak akses sama dengan membuat Customer dan Remote (semua akun yang masuk). Tanpa migrasi (K-5).
+- Verifikasi: cek baru di `test:api`:
+  - ubah IP dan PIC berhasil, dan nilainya terbaca di `/api/master`;
+  - mengirim `site_id`, `customer_id`, atau `code` tidak mengubah apa pun;
+  - IP tidak valid ditolak;
+  - tanpa header `Origin` ditolak 403.
+- Berkas: `worker/domain.ts`, `scripts/test-api.mjs`.
+- Diblokir oleh: tidak ada (bisa dikerjakan kapan saja, diletakkan di sini supaya fase 1–6 tidak
+  tertunda).
+
+### Langkah 7.2: Ubah Remote dan Customer di tampilan (S)
+
+- Menu "Ubah" per baris di Customer dan Remote (laptop: tombol di baris, HP: di kartu). Dialognya
+  memakai form yang sama dengan Tambah, berisi nilai sekarang. Kolom yang dikunci tampil sebagai teks
+  dengan keterangan "Tidak bisa diubah karena riwayat NPR memakai nilai ini".
+- PDF TT berikutnya memakai nilai baru. PDF yang sudah diunduh tidak berubah; ini disebut di dialog.
+- Verifikasi: cek baru di uji browser (laptop dan HP): ubah telepon PIC → tampil di daftar Remote
+  dan di Data Site detail NPR.
+- Berkas: `src/pages/Master.tsx`.
+- Diblokir oleh: 7.1, 5.3 (form yang sama).
+
+### Langkah 7.3: Daftar NPR terbuka dengan saringan Aktif (XS)
+
+- Membuka `/npr` tanpa parameter langsung menyaring "Aktif (belum Closed)", dengan chip yang bisa
+  dihapus. Pilihan "Semua status" tersimpan di alamat (`?status=semua`), jadi Back dan F5 tidak
+  mengembalikannya ke Aktif.
+- Kartu Dashboard (`?kondisi=`) tidak berubah.
+- Verifikasi: cek baru: `/npr` hanya NPR belum Closed; hapus chip → muncul semua, termasuk Closed
+  → buka detail → Back → tetap semua. Cek lama urut No. NPR yang butuh halaman 2 diubah memakai
+  `?status=semua`.
+- Berkas: `src/pages/Npr.tsx`, `../review/uji/uji-browser.cjs`.
+- Diblokir oleh: 3.1.
+
+### Langkah 7.4: Pintasan keyboard "/" dan "N" (S)
+
+- "/" memfokuskan kotak cari di halaman daftar. "N" membuka NPR Baru.
+- Tidak bereaksi saat kursor berada di isian, textarea, dialog, atau dropdown, dan tidak bereaksi
+  dengan Ctrl/Alt/Meta (supaya tidak bentrok dengan pintasan browser).
+- Daftar pintasan tampil di menu akun.
+- Verifikasi: cek baru: "/" di daftar NPR memfokuskan cari; "N" di Dashboard membuka `/npr/baru`;
+  mengetik "n" di kotak catatan tidak berpindah halaman.
+- Berkas: `src/App.tsx`, `src/components/tabel.tsx` (`Toolbar`).
+- Diblokir oleh: 3.1.
+
+## Fase 8: Pemeriksaan akhir
 
 - Lihat semua halaman di laptop dan HP sekali lagi, lalu jalankan `/impeccable critique` ulang dan
   bandingkan skornya dengan 25/40.
-- Perbarui `HANDOVER-SESI.md` (bagian 0, 5, 7) dan `PROMPT-UJI-BROWSER.md` dengan langkah untuk
+- Perbarui `HANDOVER-SESI.md` (bagian 0, 3, 5, 7) dan `PROMPT-UJI-BROWSER.md` dengan langkah untuk
   perubahan ini.
-- Diblokir oleh: fase 1–6.
+- Diblokir oleh: fase 1–7.
 
-## Keputusan yang perlu dijawab
+## Keputusan yang diambil (4 Desember 2026)
 
-| Kode | Pertanyaan | Saran |
+| Kode | Keputusan | Alasan |
 |---|---|---|
-| K-1 | Isian pertama NPR Baru diganti kotak cari site, dan pilihan Jarkom dan Customer dihapus (terisi otomatis dari site)? | Ya. Satu site hanya punya satu customer dan satu Jarkom, jadi pilihan itu tidak menambah informasi |
-| K-2 | Susunan Dashboard: grafik ditaruh di atas NPR Aktif atas permintaan sebelumnya (`e60a767`). Critique menyarankan NPR Aktif di atas. Pilih yang mana? | NPR Aktif langsung di bawah kotak angka, grafik di bawahnya dengan tinggi tetap. Alternatif: grafik tetap di atas tetapi dipendekkan supaya NPR Aktif mulai terlihat di layar pertama |
-| K-3 | Ukuran huruf dinaikkan ke 13–14 px (R7)? | Ya, sebagai langkah terakhir fase 6, karena menyentuh semua tabel |
-| K-4 | Temuan yang mengubah fitur: F6 (ubah dan nonaktifkan Customer/Remote), F25 (pintasan "/" dan "N"), F36 (daftar NPR langsung tersaring "Aktif"). Mana yang diikutkan? | Tidak ada di rencana ini. Dibahas terpisah setelah fase 6 |
+| K-1 | Isian pertama NPR Baru berupa kotak cari site. Pilihan Jarkom dan Customer dihapus; keduanya terisi otomatis dari site | Satu site hanya punya satu customer dan satu Jarkom, jadi pilihan itu hanya menambah klik |
+| K-2 | NPR Aktif di atas grafik, membalik keputusan `e60a767` | Di 1366×820 daftar yang perlu ditindak harus terlihat tanpa scroll |
+| K-3 | Ukuran huruf 13–14 px, langkah terakhir fase 6 | Teks 12 px terlalu kecil; menyentuh semua tabel, jadi dikerjakan paling akhir |
+| K-4 | F6, F25, dan F36 diikutkan (fase 7) | Permintaan pengguna |
+| K-5 | F6 hanya mengubah data. Menonaktifkan remote ditunda | Nonaktifkan butuh migrasi `0004` dan pemasangan manual lewat agent browser |
+| K-6 | F6 mengunci Site ID, customer pemilik remote, dan kode customer | Riwayat NPR dan SLA melekat pada site dan customer; kode customer adalah awalan Site ID yang sudah ada |
 
 ## Anggapan (koreksi bila tidak setuju)
 
@@ -350,7 +418,7 @@ Temuan: F11, F18, F19, F37, F38.
 
 ## Belum dirinci
 
-- Langkah 6.1: rincian tata letak menunggu K-2.
+- Menonaktifkan remote yang dibongkar (sisa F6): ditunda sampai pengguna siap dengan migrasi `0004`.
 - Langkah 6.4: lebar kolom mana yang perlu diubah baru bisa diukur setelah ukuran huruf diganti
   (diteliti saat langkah itu dimulai).
 
@@ -362,7 +430,8 @@ Temuan: F11, F18, F19, F37, F38.
   menyebutnya.
 - Jangan: menyetel Status Remote ke "normal" saat Close (menimpa kolom Gangguan).
 - Jangan: migrasi database, pustaka baru, atau perubahan aturan SLA.
-- Jangan: mengerjakan F6, F25, F36, atau temuan P3 tanpa persetujuan.
+- Jangan: mengubah Site ID, customer pemilik remote, atau kode customer lewat F6.
+- Jangan: mengerjakan temuan P3 atau menonaktifkan remote tanpa persetujuan baru.
 - Jangan: menyentuh `main`, branch lain, atau container lain di server.
 
 ## Kemajuan
@@ -375,4 +444,5 @@ Temuan: F11, F18, F19, F37, F38.
 | 4. Gamas, SLA, TT, Remote | 4.1–4.5 | Belum |
 | 5. Istilah dan teks | 5.1–5.3 | Belum |
 | 6. Tata letak dan penanda | 6.1–6.4 | Belum |
-| 7. Pemeriksaan akhir | | Belum |
+| 7. Fitur tambahan | 7.1–7.4 | Belum |
+| 8. Pemeriksaan akhir | | Belum |
