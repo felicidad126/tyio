@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -28,11 +28,12 @@ import {
   labelRentang,
   tanggalWib,
   urutkan,
-  useUrut,
+  useUrutAlamat,
   type Chip,
   type Urut,
 } from "@/components/tabel";
 import { TanggalInput } from "@/components/tanggal";
+import { useHalamanAlamat, useNilaiAlamat } from "@/lib/alamat";
 import { useApp } from "@/lib/app";
 import type { TicketRow } from "@/lib/tipe";
 import { pdfTicket } from "@/pdf";
@@ -122,18 +123,26 @@ function nilaiUrut(n: Baris, kolom: Kolom): string | number {
 
 export function TroubleTicket() {
   const { go, api, versi, user, galat } = useApp();
-  const [cari, setCari] = useState("");
-  const [instruksi, setInstruksi] = useState("semua");
-  const [report, setReport] = useState("semua");
-  const [status, setStatus] = useState("semua");
-  const [dari, setDari] = useState("");
-  const [sampai, setSampai] = useState("");
-  const [urut, gantiUrut, setUrut] = useUrut<Kolom>(
+  // Cari, filter, urutan, dan halaman tersimpan di alamat (/tt?status=…).
+  const [cari, setCari] = useNilaiAlamat("q");
+  const [instruksi, setInstruksi] = useNilaiAlamat("instruksi", "semua");
+  const [report, setReport] = useNilaiAlamat("report", "semua", [
+    "semua",
+    ...Object.keys(LABEL_REPORT),
+  ]);
+  const [status, setStatus] = useNilaiAlamat("status", "semua", [
+    "semua",
+    ...Object.keys(LABEL_STATUS),
+  ]);
+  const [dari, setDari] = useNilaiAlamat("dari");
+  const [sampai, setSampai] = useNilaiAlamat("sampai");
+  const [urut, gantiUrut, setUrut] = useUrutAlamat<Kolom>(
     { kolom: "nomor", arah: "turun" },
     ["nomor", "dibuat"],
+    ["nomor", "site", "instruksi", "dibuat", "report", "status"],
   );
-  const [per, setPer] = useState("25");
-  const [halaman, setHalaman] = useState(1);
+  const [per, setPer] = useNilaiAlamat("per", "25", ["10", "25", "50"]);
+  const [halaman, setHalaman] = useHalamanAlamat();
   // Semua TT (maks. 500 terbaru) diambil sekali; cari, filter, dan urut di browser.
   const data = useMuat<{ rows: TicketRow[] }>("/api/tickets", api, versi);
 

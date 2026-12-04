@@ -32,10 +32,11 @@ import {
   KepalaUrut,
   Toolbar,
   urutkan,
-  useUrut,
+  useUrutAlamat,
   type Chip,
   type Urut,
 } from "@/components/tabel";
+import { useNilaiAlamat } from "@/lib/alamat";
 import { useApp } from "@/lib/app";
 import type { Customer, Remote, Sla } from "@/lib/tipe";
 import { useMuat } from "@/useMuat";
@@ -149,10 +150,11 @@ export function CustomerPage() {
   const { go, kirim, sibuk } = useApp();
   const { customers, remotes, slaRemote, target, siap, error } = useMaster();
   const [form, setForm] = useState(false);
-  const [cari, setCari] = useState("");
-  const [urut, gantiUrut] = useUrut<KolomCustomer>(
+  const [cari, setCari] = useNilaiAlamat("q");
+  const [urut, gantiUrut] = useUrutAlamat<KolomCustomer>(
     { kolom: "nama", arah: "naik" },
     ["remote", "vsat", "m2m", "aktif", "bulanIni"],
+    ["kode", "nama", "remote", "vsat", "m2m", "aktif", "bulanIni", "sla"],
   );
   const semua = useMemo(
     () =>
@@ -568,23 +570,29 @@ function nilaiRemote(
 }
 
 export function RemotePage() {
-  const { go, param, gantiParam, kirim, sibuk } = useApp();
+  const { go, kirim, sibuk } = useApp();
   const { customers, remotes, slaRemote, target, siap, error } = useMaster();
   const customerById = (id: number) =>
     customers.find((c) => c.id === id) ?? { name: "…" };
   const [form, setForm] = useState(false);
   const [jarkomBaru, setJarkomBaru] = useState("VSAT");
-  const [cari, setCari] = useState("");
+  const [cari, setCari] = useNilaiAlamat("q");
   // Dari halaman Customer: langsung tersaring ke customer yang diklik.
-  // Saringan customer tersimpan di alamat: /remote?customer=3.
-  const customer = typeof param === "number" ? String(param) : "semua";
-  const setCustomer = (v: string) =>
-    gantiParam(v === "semua" ? undefined : Number(v));
-  const [jarkom, setJarkom] = useState("semua");
-  const [urut, gantiUrut, setUrut] = useUrut<KolomRemote>({
-    kolom: "site",
-    arah: "naik",
-  });
+  // Cari, filter, dan urutan tersimpan di alamat: /remote?customer=3.
+  const [customerAlamat, setCustomer] = useNilaiAlamat("customer", "semua");
+  const customer = /^[1-9]\d{0,9}$/.test(customerAlamat)
+    ? customerAlamat
+    : "semua";
+  const [jarkom, setJarkom] = useNilaiAlamat("jarkom", "semua", [
+    "semua",
+    "VSAT",
+    "M2M",
+  ]);
+  const [urut, gantiUrut, setUrut] = useUrutAlamat<KolomRemote>(
+    { kolom: "site", arah: "naik" },
+    [],
+    ["site", "lokasi", "jarkom", "kota", "pic", "aktif", "bulanIni", "sla"],
+  );
   const semua = remotes;
 
   const hasil = useMemo(() => {

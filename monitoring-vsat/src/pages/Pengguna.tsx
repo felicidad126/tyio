@@ -39,9 +39,10 @@ import {
   KepalaUrut,
   Toolbar,
   urutkan,
-  useUrut,
+  useUrutAlamat,
   type Chip,
 } from "@/components/tabel";
+import { useNilaiAlamat } from "@/lib/alamat";
 import { useApp } from "@/lib/app";
 import type { Akun } from "@/lib/tipe";
 import { useMuat } from "@/useMuat";
@@ -193,15 +194,32 @@ export function PenggunaPage() {
   const data = useMuat<{ users: Akun[] }>("/api/users", api, versi);
   const [form, setForm] = useState<Form | null>(null);
   const [peranBaru, setPeranBaru] = useState("helpdesk");
-  const [cari, setCari] = useState("");
-  const [peran, setPeran] = useState("semua");
-  const [status, setStatus] = useState("semua");
-  const [urut, gantiUrut] = useUrut<Kolom>({ kolom: "status", arah: "naik" }, [
-    "npr",
-    "tt",
-    "bulanIni",
-    "aktivitas",
+  // Cari, filter, dan urutan tersimpan di alamat (/pengguna?peran=admin).
+  const [cari, setCari] = useNilaiAlamat("q");
+  const [peran, setPeran] = useNilaiAlamat("peran", "semua", [
+    "semua",
+    "admin",
+    "helpdesk",
   ]);
+  const [status, setStatus] = useNilaiAlamat("status", "semua", [
+    "semua",
+    "aktif",
+    "nonaktif",
+  ]);
+  const [urut, gantiUrut] = useUrutAlamat<Kolom>(
+    { kolom: "status", arah: "naik" },
+    ["npr", "tt", "bulanIni", "aktivitas"],
+    [
+      "nama",
+      "username",
+      "peran",
+      "status",
+      "npr",
+      "tt",
+      "bulanIni",
+      "aktivitas",
+    ],
+  );
 
   const semua = useMemo(
     () =>

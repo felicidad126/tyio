@@ -1,3 +1,4 @@
+import { useNilaiAlamat } from "@/lib/alamat";
 import { useState, type ReactNode } from "react";
 import {
   ArrowDown,
@@ -51,6 +52,32 @@ export function useUrut<K extends string>(
     );
   const setUrut = (u: Urut<K>) => setPilihan(u);
   return [urut, ganti, setUrut] as const;
+}
+
+/**
+ * Seperti useUrut, tetapi pilihan urutan tersimpan di alamat (?urut=kolom:arah).
+ * `kolom` daftar kolom yang sah; nilai lain di alamat diabaikan.
+ */
+export function useUrutAlamat<K extends string>(
+  awal: Urut<K>,
+  mulaiTurun: K[],
+  kolom: readonly K[],
+  /** Dipanggil saat urutan berubah, mis. untuk kembali ke halaman 1. */
+  saatUbah?: () => void,
+) {
+  const [mentah, ubah] = useNilaiAlamat("urut");
+  const [k, a] = mentah.split(":");
+  const nilai: Urut<K> | null =
+    kolom.includes(k as K) && (a === "naik" || a === "turun")
+      ? { kolom: k as K, arah: a }
+      : null;
+  return useUrut<K>(awal, mulaiTurun, {
+    nilai,
+    ubah: (u) => {
+      ubah(`${u.kolom}:${u.arah}`);
+      saatUbah?.();
+    },
+  });
 }
 
 /** Urutkan salinan daftar. Nilai sama: urutan cadangan supaya hasil selalu tetap. */

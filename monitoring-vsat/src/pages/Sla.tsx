@@ -20,10 +20,11 @@ import {
   KepalaUrut,
   Toolbar,
   urutkan,
-  useUrut,
+  useUrutAlamat,
   type Chip,
   type Urut,
 } from "@/components/tabel";
+import { useNilaiAlamat } from "@/lib/alamat";
 import { useApp } from "@/lib/app";
 import { unduhCsv, type Sla, type SlaRow } from "@/lib/tipe";
 import { useMuat } from "@/useMuat";
@@ -154,21 +155,26 @@ function PilihPeriode({
 }
 
 export function LaporanSla() {
-  const { api, versi, param, gantiParam } = useApp();
-  // Periode tersimpan di alamat (/sla?bulan=2026-10); tanpa itu, bulan ini.
+  const { api, versi } = useApp();
+  // Periode, cari, filter, dan urutan tersimpan di alamat (/sla?bulan=2026-10);
+  // tanpa bulan, bulan ini.
+  const [bulanAlamat, setBulanAlamat] = useNilaiAlamat("bulan");
   const bulan =
-    typeof param === "string" &&
-    /^\d{4}-(0[1-9]|1[0-2])$/.test(param) &&
-    param <= bulanIni()
-      ? param
+    /^\d{4}-(0[1-9]|1[0-2])$/.test(bulanAlamat) && bulanAlamat <= bulanIni()
+      ? bulanAlamat
       : bulanIni();
-  const setBulan = (b: string) => gantiParam(b === bulanIni() ? undefined : b);
-  const [cari, setCari] = useState("");
-  const [customer, setCustomer] = useState("semua");
-  const [capaian, setCapaian] = useState("semua");
-  const [urut, gantiUrut, setUrut] = useUrut<Kolom>(
+  const setBulan = (b: string) => setBulanAlamat(b === bulanIni() ? "" : b);
+  const [cari, setCari] = useNilaiAlamat("q");
+  const [customer, setCustomer] = useNilaiAlamat("customer", "semua");
+  const [capaian, setCapaian] = useNilaiAlamat("capaian", "semua", [
+    "semua",
+    "dibawah",
+    "tercapai",
+  ]);
+  const [urut, gantiUrut, setUrut] = useUrutAlamat<Kolom>(
     { kolom: "sla", arah: "naik" },
     ["downtime"],
+    ["site", "customer", "downtime", "sla", "capaian"],
   );
 
   // Dihitung server per bulan WIB (lihat worker/domain.ts).

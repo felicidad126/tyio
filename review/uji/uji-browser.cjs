@@ -512,6 +512,69 @@ async function cekFilterAlamat(page, label) {
     `${statusBarisAktif.length} baris`,
   );
 }
+// Langkah 3.2: cari dan filter di TT, Gamas, Customer, Remote, Laporan SLA, dan
+// Pengguna tersimpan di alamat, jadi bertahan setelah pindah halaman lalu Back
+// dan setelah F5.
+async function cekFilterHalamanLain(page, label) {
+  const bulanLaluUji = (() => {
+    const d = new Date(Date.now() + 7 * 3600e3);
+    d.setUTCDate(1);
+    d.setUTCMonth(d.getUTCMonth() - 1);
+    return d.toISOString().slice(0, 7);
+  })();
+  const halaman = [
+    ["TT", "/tt", "TT-", "q"],
+    ["Gamas", "/gamas", "GAMAS", "q"],
+    ["Customer", "/customer", "Swasta", "q"],
+    ["Remote", "/remote?customer=1", "SWM", "q"],
+    ["Laporan SLA", "/sla?bulan=" + bulanLaluUji, "SWM", "q"],
+    ["Pengguna", "/pengguna", "admin", "q"],
+  ];
+  for (const [nama, alamat, kata] of halaman) {
+    await page.goto(BASE + alamat);
+    const cari = page
+      .locator("input[placeholder^='Cari']")
+      .locator("visible=true")
+      .first();
+    await cari.waitFor();
+    await page.waitForTimeout(500);
+    await cari.fill(kata);
+    await page.waitForTimeout(500);
+    const urlFilter = new URL(page.url());
+    // Pindah ke Dashboard (pushState), lalu Back.
+    await page.evaluate(() => {
+      history.pushState(null, "", "/");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await page.locator("h2", { hasText: "NPR Aktif" }).waitFor();
+    await page.goBack();
+    await cari.waitFor();
+    await page.waitForTimeout(500);
+    const setelahBack = await cari.inputValue();
+    await page.reload();
+    const cari2 = page
+      .locator("input[placeholder^='Cari']")
+      .locator("visible=true")
+      .first();
+    await cari2.waitFor();
+    await page.waitForTimeout(500);
+    const setelahF5 = await cari2.inputValue();
+    const parameterLama =
+      nama === "Remote"
+        ? urlFilter.searchParams.get("customer") === "1"
+        : nama === "Laporan SLA"
+          ? urlFilter.searchParams.get("bulan") === bulanLaluUji
+          : true;
+    cek(
+      urlFilter.searchParams.get("q") === kata &&
+        parameterLama &&
+        setelahBack === kata &&
+        setelahF5 === kata,
+      `${nama} (${label}): cari tersimpan di alamat, bertahan setelah Back dan F5`,
+      `${urlFilter.search}; Back="${setelahBack}"; F5="${setelahF5}"`,
+    );
+  }
+}
 const tanpaGeserHorizontal = (page) =>
   page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -1071,6 +1134,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekTutupGamas(page, urlGamasAktif, "laptop");
   await cekNonaktifkanPengguna(page, "laptop");
   await cekFilterAlamat(page, "laptop");
+  await cekFilterHalamanLain(page, "laptop");
   await cekCariSite(page, "laptop", true);
   await cekPeringatanSiteAktif(page, "laptop");
 
@@ -1481,6 +1545,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekTutupGamas(p, urlGamasAktif, "hp", true);
   await cekNonaktifkanPengguna(p, "hp");
   await cekCariSite(p, "hp", false);
+  await cekFilterHalamanLain(p, "hp");
   await cekPeringatanSiteAktif(p, "hp");
 
   await browser.close();

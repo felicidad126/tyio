@@ -37,7 +37,7 @@ import {
   labelRentang,
   tanggalWib,
   urutkan,
-  useUrut,
+  useUrutAlamat,
   type Chip,
   type Urut,
 } from "@/components/tabel";
@@ -50,6 +50,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { useHalamanAlamat, useNilaiAlamat } from "@/lib/alamat";
 import { useApp } from "@/lib/app";
 import {
   keIso,
@@ -276,17 +277,25 @@ export function GamasList() {
   // Semua TT Gamas (maks. 500 terbaru) diambil sekali; cari, filter, dan urut di browser.
   const data = useMuat<{ rows: Gamas[] }>("/api/gamas", api, versi);
   const [form, setForm] = useState(false);
-  const [cari, setCari] = useState("");
-  const [status, setStatus] = useState("semua");
-  const [report, setReport] = useState("semua");
-  const [dari, setDari] = useState("");
-  const [sampai, setSampai] = useState("");
-  const [urut, gantiUrut, setUrut] = useUrut<Kolom>(
+  // Cari, filter, urutan, dan halaman tersimpan di alamat (/gamas?status=…).
+  const [cari, setCari] = useNilaiAlamat("q");
+  const [status, setStatus] = useNilaiAlamat("status", "semua", [
+    "semua",
+    ...Object.keys(LABEL_STATUS),
+  ]);
+  const [report, setReport] = useNilaiAlamat("report", "semua", [
+    "semua",
+    ...Object.keys(LABEL_REPORT),
+  ]);
+  const [dari, setDari] = useNilaiAlamat("dari");
+  const [sampai, setSampai] = useNilaiAlamat("sampai");
+  const [urut, gantiUrut, setUrut] = useUrutAlamat<Kolom>(
     { kolom: "nomor", arah: "turun" },
     ["nomor", "mulai", "site"],
+    ["nomor", "lokasi", "site", "mulai", "report", "status"],
   );
-  const [per, setPer] = useState("25");
-  const [halaman, setHalaman] = useState(1);
+  const [per, setPer] = useNilaiAlamat("per", "25", ["10", "25", "50"]);
+  const [halaman, setHalaman] = useHalamanAlamat();
 
   const hasil = useMemo(() => {
     const q = cari.toLowerCase();

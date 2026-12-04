@@ -106,3 +106,32 @@ export function useFilterAlamat<K extends string>(awal: Record<K, string>) {
   );
   return [nilai, ubah] as const;
 }
+
+/**
+ * Satu nilai filter di alamat, dipakai seperti useState: [nilai, ubah].
+ * `sah` membatasi nilai yang diterima; nilai lain dianggap bawaan.
+ */
+export function useNilaiAlamat(
+  nama: string,
+  awal = "",
+  sah?: readonly string[],
+) {
+  const [, setTik] = useState(0);
+  const mentah = new URLSearchParams(window.location.search).get(nama) ?? awal;
+  const nilai = sah && !sah.includes(mentah) ? awal : mentah;
+  const ubah = (v: string) => {
+    const u = new URL(window.location.href);
+    if (v && v !== awal) u.searchParams.set(nama, v);
+    else u.searchParams.delete(nama);
+    window.history.replaceState(null, "", u.pathname + u.search);
+    setTik((t) => t + 1);
+  };
+  return [nilai, ubah] as const;
+}
+
+/** Nomor halaman daftar di alamat (?hal=2); halaman 1 tidak ditulis. */
+export function useHalamanAlamat() {
+  const [nilai, ubah] = useNilaiAlamat("hal");
+  const halaman = Math.max(1, Math.floor(Number(nilai)) || 1);
+  return [halaman, (h: number) => ubah(h > 1 ? String(h) : "")] as const;
+}

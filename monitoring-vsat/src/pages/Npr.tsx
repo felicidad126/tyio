@@ -190,7 +190,7 @@ export function NprList() {
       : "semua";
   const dari = f.dari;
   const sampai = f.sampai;
-  const per = ["25", "50", "100"].includes(f.per) ? f.per : "25";
+  const per = ["10", "25", "50", "100"].includes(f.per) ? f.per : "25";
   const halaman = Math.max(1, Math.floor(Number(f.hal)) || 1);
   // Kondisi dari Dashboard (mis. "Kritis"): /npr?kondisi=kritis.
   const kondisi = KONDISI[f.kondisi] ? f.kondisi : "";
