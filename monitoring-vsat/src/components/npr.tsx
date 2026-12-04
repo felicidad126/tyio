@@ -2,6 +2,15 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export function waktu(iso?: string | null) {
   if (!iso) return "—";
@@ -265,5 +274,59 @@ export function FieldLabel({
         </span>
       )}
     </span>
+  );
+}
+
+/**
+ * Dialog konfirmasi menutup NPR atau TT Gamas. "Kembali" menutup dialog tanpa
+ * mengirim apa pun, jadi isian form tetap utuh.
+ */
+export function KonfirmasiTutup({
+  buka,
+  judul,
+  baris,
+  sibuk,
+  onKembali,
+  onTutup,
+  labelTutup,
+}: {
+  buka: boolean;
+  judul: string;
+  baris: [string, ReactNode][];
+  sibuk: boolean;
+  onKembali: () => void;
+  onTutup: () => void;
+  labelTutup: string;
+}) {
+  return (
+    <Dialog open={buka} onOpenChange={(o) => !o && onKembali()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{judul}</DialogTitle>
+          <DialogDescription>
+            Yang sudah ditutup tidak bisa diubah lagi.
+          </DialogDescription>
+        </DialogHeader>
+        <dl
+          className="space-y-2 rounded-md border bg-muted/40 px-3 py-2 text-sm"
+          aria-label="Ringkasan penutupan"
+        >
+          {baris.map(([label, nilai]) => (
+            <div key={label}>
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="font-semibold tabular-nums">{nilai}</dd>
+            </div>
+          ))}
+        </dl>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={onKembali}>
+            Kembali
+          </Button>
+          <Button disabled={sibuk} onClick={onTutup}>
+            {labelTutup}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

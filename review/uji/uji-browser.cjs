@@ -169,6 +169,79 @@ async function cekIsianClose(page, url, label, tutupSungguhan = false) {
     `isi="${nilaiOnline}", POST=${kirim}`,
   );
 }
+// Langkah 1.3: menutup TT Gamas memakai pola yang sama dengan NPR.
+async function cekTutupGamas(page, url, label, tutupSungguhan = false) {
+  await page.goto(url);
+  await page.locator("main form").last().waitFor();
+  const form = page.locator("main form").last();
+  const labelReport = () =>
+    form
+      .locator("span", { hasText: /^Report Teknisi/ })
+      .first()
+      .innerText();
+  const sebelum = await labelReport();
+  await form.getByRole("checkbox").click();
+  await page.waitForTimeout(200);
+  const sesudah = await labelReport();
+  const tombol = form.getByRole("button", { name: "Tutup TT Gamas" });
+  const adaTombol = (await tombol.count()) === 1;
+  await form.locator("textarea[name=notes]").fill("Uji tutup Gamas");
+  await form.locator("textarea[name=report]").fill("Report uji");
+  const kirimGamas = { n: 0 };
+  const hitung = (r) => {
+    if (r.method() === "POST" && /\/gamas\/\d+\/actions$/.test(r.url()))
+      kirimGamas.n++;
+  };
+  page.on("request", hitung);
+  await tombol.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.waitFor({ timeout: 3000 }).catch(() => {});
+  const teks = (await dialog.count()) ? await dialog.innerText() : "";
+  await page.screenshot({
+    path: path.join(OUT, `${label}-gamas-konfirmasi.png`),
+  });
+  const nomor = (await page.locator("h1").first().innerText()).match(
+    /GAMAS\/\d+\/\d+\/\d+/,
+  )?.[0];
+  await dialog.getByRole("button", { name: "Kembali" }).click();
+  await page.waitForTimeout(400);
+  const utuh =
+    (await form.locator("textarea[name=report]").inputValue()) ===
+      "Report uji" && (await dialog.count()) === 0;
+  const tanpaPost = kirimGamas.n === 0;
+  cek(
+    /^Report Teknisi \(opsional\)/.test(sebelum) &&
+      /wajib untuk menutup/.test(sesudah) &&
+      !/opsional/.test(sesudah) &&
+      adaTombol,
+    `Gamas (${label}): label Report Teknisi berubah saat Tutup dicentang, tombol "Tutup TT Gamas"`,
+    `${sebelum} -> ${sesudah}`,
+  );
+  cek(
+    !!nomor &&
+      teks.includes(nomor) &&
+      /→/.test(teks) &&
+      /Site terdampak\s*\d+ site/.test(teks),
+    `Gamas (${label}): dialog konfirmasi berisi No. Gamas, Mulai → Kembali Online, jumlah site`,
+    teks.replace(/\s+/g, " ").slice(0, 160),
+  );
+  cek(
+    utuh && tanpaPost,
+    `Gamas (${label}): "Kembali" menutup dialog tanpa POST, isian utuh`,
+  );
+  if (tutupSungguhan) {
+    await tombol.click();
+    await dialog.getByRole("button", { name: "Tutup TT Gamas" }).click();
+    await page.waitForTimeout(1500);
+    cek(
+      kirimGamas.n === 1 &&
+        (await page.getByText("TT Gamas ini sudah ditutup").isVisible()),
+      `Gamas (${label}): konfirmasi mengirim dan Gamas menjadi Closed`,
+      `POST=${kirimGamas.n}`,
+    );
+  }
+  page.off("request", hitung);
+}
 const tanpaGeserHorizontal = (page) =>
   page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -716,6 +789,16 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
 
   const urlNprOpen = page.url();
   await cekIsianClose(page, urlNprOpen, "laptop");
+  await page.goto(BASE + "/gamas");
+  await page.waitForSelector("table tbody tr");
+  await page
+    .locator("table tbody tr")
+    .filter({ has: page.locator("td", { hasText: /^(Open|Ditangani)$/ }) })
+    .first()
+    .click();
+  await page.waitForURL(/\/gamas\/\d+$/);
+  const urlGamasAktif = page.url();
+  await cekTutupGamas(page, urlGamasAktif, "laptop");
 
   // Kolom Gangguan Terakhir di Remote baru tampil mulai lebar 1880 px.
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -1121,6 +1204,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await p.screenshot({ path: path.join(OUT, "hp-sla.png") });
 
   await cekIsianClose(p, urlNprOpen, "hp", true);
+  await cekTutupGamas(p, urlGamasAktif, "hp", true);
 
   await browser.close();
   const lulus = hasil.filter((h) => h.ok).length;

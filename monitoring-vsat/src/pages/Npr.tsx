@@ -29,6 +29,7 @@ import {
   Panel,
   StatusBadge,
   Telepon,
+  KonfirmasiTutup,
   lama,
   waktu,
   warnaDurasi,
@@ -1532,59 +1533,31 @@ export function NprDetail() {
         </aside>
       </div>
 
-      <Dialog
-        open={!!konfirmasiTutup}
-        onOpenChange={(o) => !o && setKonfirmasiTutup(null)}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Tutup {n.number}?</DialogTitle>
-            <DialogDescription>
-              NPR yang sudah ditutup tidak bisa diubah lagi.
-            </DialogDescription>
-          </DialogHeader>
-          {konfirmasiTutup && (
-            <dl
-              className="space-y-2 rounded-md border bg-muted/40 px-3 py-2 text-sm"
-              aria-label="Ringkasan penutupan"
-            >
-              <div>
-                <dt className="text-xs text-muted-foreground">
-                  Mulai → Kembali Online
-                </dt>
-                <dd className="font-semibold tabular-nums">
-                  {waktu(n.started_at)} → {waktu(konfirmasiTutup.online)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">Durasi</dt>
-                <dd className="font-semibold tabular-nums">
-                  {lama(n.started_at, konfirmasiTutup.online)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">Dihitung SLA</dt>
-                <dd className="font-semibold">
-                  {t?.instruction === "Maintenance"
+      <KonfirmasiTutup
+        buka={!!konfirmasiTutup}
+        judul={`Tutup ${n.number}?`}
+        baris={
+          konfirmasiTutup
+            ? [
+                [
+                  "Mulai → Kembali Online",
+                  `${waktu(n.started_at)} → ${waktu(konfirmasiTutup.online)}`,
+                ],
+                ["Durasi", lama(n.started_at, konfirmasiTutup.online)],
+                [
+                  "Dihitung SLA",
+                  t?.instruction === "Maintenance"
                     ? "Ya (ada TT Maintenance)"
-                    : "Tidak"}
-                </dd>
-              </div>
-            </dl>
-          )}
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setKonfirmasiTutup(null)}>
-              Kembali
-            </Button>
-            <Button
-              disabled={sibuk}
-              onClick={() => konfirmasiTutup && simpan(konfirmasiTutup.form)}
-            >
-              Tutup NPR
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+                    : "Tidak",
+                ],
+              ]
+            : []
+        }
+        sibuk={sibuk}
+        onKembali={() => setKonfirmasiTutup(null)}
+        onTutup={() => konfirmasiTutup && simpan(konfirmasiTutup.form)}
+        labelTutup="Tutup NPR"
+      />
     </>
   );
 }

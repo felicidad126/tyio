@@ -23,6 +23,7 @@ import {
   EmptyState,
   FieldLabel,
   PageHeader,
+  KonfirmasiTutup,
   Panel,
   StatusBadge,
   lama,
@@ -708,6 +709,32 @@ export function GamasDetail() {
     versi,
   );
   const [tutup, setTutup] = useState(false);
+  const [konfirmasiTutup, setKonfirmasiTutup] = useState<{
+    form: HTMLFormElement;
+    online: string;
+  } | null>(null);
+
+  async function simpan(form: HTMLFormElement, g: { id: number }) {
+    setKonfirmasiTutup(null);
+    const f = new FormData(form);
+    const waktuPerkembangan = String(f.get("occurred_at") ?? "");
+    const online = String(f.get("online_at") ?? "");
+    if (!waktuPerkembangan || (tutup && !online)) return;
+    const hasil = await kirim(
+      `/api/gamas/${g.id}/actions`,
+      {
+        notes: f.get("notes"),
+        report: f.get("report") || undefined,
+        occurred_at: keIso(waktuPerkembangan),
+        close: tutup,
+        ...(tutup && online ? { online_at: keIso(online) } : {}),
+      },
+      tutup
+        ? "TT Gamas berhasil ditutup."
+        : "Perkembangan Gamas berhasil disimpan.",
+    );
+    if (hasil) setTutup(false);
+  }
 
   if (!data || data.gamas.id !== param) {
     return (
@@ -846,26 +873,15 @@ export function GamasDetail() {
               <form
                 key={`${g.id}-${data.actions.length}`}
                 className="space-y-4"
-                onSubmit={async (e) => {
+                onSubmit={(e) => {
                   e.preventDefault();
-                  const f = new FormData(e.currentTarget);
-                  const waktuPerkembangan = String(f.get("occurred_at") ?? "");
-                  const online = String(f.get("online_at") ?? "");
-                  if (!waktuPerkembangan || (tutup && !online)) return;
-                  const hasil = await kirim(
-                    `/api/gamas/${g.id}/actions`,
-                    {
-                      notes: f.get("notes"),
-                      report: f.get("report") || undefined,
-                      occurred_at: keIso(waktuPerkembangan),
-                      close: tutup,
-                      ...(tutup && online ? { online_at: keIso(online) } : {}),
-                    },
-                    tutup
-                      ? "TT Gamas berhasil ditutup."
-                      : "Perkembangan Gamas berhasil disimpan.",
+                  const form = e.currentTarget;
+                  if (!tutup) return void simpan(form, g);
+                  const online = String(
+                    new FormData(form).get("online_at") ?? "",
                   );
-                  if (hasil) setTutup(false);
+                  if (online)
+                    setKonfirmasiTutup({ form, online: keIso(online) });
                 }}
               >
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
@@ -900,10 +916,21 @@ export function GamasDetail() {
                   />
                 </label>
                 <label className="block">
-                  <FieldLabel hint="Wajib sebelum menutup" opsional>
-                    Report Teknisi
-                  </FieldLabel>
-                  <Textarea name="report" rows={2} maxLength={BATAS.catatan} />
+                  {tutup ? (
+                    <FieldLabel>
+                      Report Teknisi (wajib untuk menutup)
+                    </FieldLabel>
+                  ) : (
+                    <FieldLabel hint="Wajib sebelum menutup" opsional>
+                      Report Teknisi
+                    </FieldLabel>
+                  )}
+                  <Textarea
+                    name="report"
+                    rows={2}
+                    required={tutup}
+                    maxLength={BATAS.catatan}
+                  />
                 </label>
                 <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
                   <label className="flex items-center gap-2.5 text-sm">
@@ -920,7 +947,7 @@ export function GamasDetail() {
                     {sibuk
                       ? "Menyimpan…"
                       : tutup
-                        ? "Simpan dan Tutup"
+                        ? "Tutup TT Gamas"
                         : "Simpan Perkembangan"}
                   </Button>
                 </div>
@@ -963,6 +990,26 @@ export function GamasDetail() {
           </Panel>
         </aside>
       </div>
+      <KonfirmasiTutup
+        buka={!!konfirmasiTutup}
+        judul={`Tutup ${g.number}?`}
+        baris={
+          konfirmasiTutup
+            ? [
+                [
+                  "Mulai → Kembali Online",
+                  `${waktu(g.started_at)} → ${waktu(konfirmasiTutup.online)}`,
+                ],
+                ["Durasi", lama(g.started_at, konfirmasiTutup.online)],
+                ["Site terdampak", `${sites.length} site`],
+              ]
+            : []
+        }
+        sibuk={sibuk}
+        onKembali={() => setKonfirmasiTutup(null)}
+        onTutup={() => konfirmasiTutup && simpan(konfirmasiTutup.form, g)}
+        labelTutup="Tutup TT Gamas"
+      />
     </>
   );
 }
