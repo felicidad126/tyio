@@ -1158,8 +1158,8 @@ export function NprDetail() {
       {
         kind: jenisAktif,
         notes: f.get("notes"),
-        remote_status: f.get("remote_status"),
-        pending_by: f.get("pending_by") ?? "",
+        remote_status: f.get("remote_status") ?? undefined,
+        pending_by: f.get("pending_by") ?? undefined,
         occurred_at: keIso(waktuTindakan),
         ...(online ? { online_at: keIso(online) } : {}),
         instruction: f.get("instruction") || undefined,
@@ -1322,22 +1322,32 @@ export function NprDetail() {
                   </p>
                 )}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
-                  <div>
-                    <FieldLabel>Status Remote</FieldLabel>
-                    <Select name="remote_status" defaultValue={n.remote_status}>
-                      <SelectTrigger aria-label="Status Remote">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {JENIS_GANGGUAN.map((j) => (
-                          <SelectItem key={j} value={j}>
-                            {j}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <PilihPending awal={n.pending_by} jenis={jenisAktif} />
+                  {jenisAktif !== "Close" && (
+                    <div>
+                      <FieldLabel>Status Remote</FieldLabel>
+                      <Select
+                        name="remote_status"
+                        defaultValue={n.remote_status}
+                      >
+                        <SelectTrigger aria-label="Status Remote">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {JENIS_GANGGUAN.map((j) => (
+                            <SelectItem key={j} value={j}>
+                              {j}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                  {/* Close dan Eskalasi tidak memakai pilihan ini. Server
+                      memakai nilai NPR saat ini bila tidak dikirim. */}
+                  {(jenisAktif === "Problem" ||
+                    jenisAktif === "Report Teknisi") && (
+                    <PilihPending awal={n.pending_by} jenis={jenisAktif} />
+                  )}
                   <div>
                     <FieldLabel hint="WIB">Waktu Tindakan</FieldLabel>
                     <WaktuInput
@@ -1381,7 +1391,6 @@ export function NprDetail() {
                       <WaktuInput
                         label="Kembali Online"
                         name="online_at"
-                        defaultValue={sekarangWib()}
                         required
                       />
                     </div>
@@ -1431,7 +1440,9 @@ export function NprDetail() {
                       ? "Menyimpan…"
                       : jenisAktif === "Eskalasi Service"
                         ? "Kirim TT"
-                        : "Simpan Tindakan"}
+                        : jenisAktif === "Close"
+                          ? "Tutup NPR"
+                          : "Simpan Tindakan"}
                   </Button>
                 </div>
               </form>

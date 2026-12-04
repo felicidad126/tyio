@@ -60,6 +60,64 @@ async function masuk(page) {
     .waitFor({ state: "detached", timeout: 10000 });
   await page.waitForTimeout(500);
 }
+// Langkah 1.1: isian tab Close dan Eskalasi di detail NPR yang belum Closed.
+async function cekIsianClose(page, url, label) {
+  await page.goto(url);
+  await page.locator("form").first().waitFor();
+  const form1 = page.locator("main form").last();
+  const pilihTab = (nama) =>
+    page.getByRole("radio", { name: nama, exact: true }).click();
+  const punya = async (teks) =>
+    (await form1.locator("span", { hasText: new RegExp(`^${teks}`) }).count()) >
+    0;
+  await pilihTab("Eskalasi Service");
+  await page.waitForTimeout(200);
+  const eskalasi = {
+    pending: await punya("Pending oleh"),
+    status: await punya("Status Remote"),
+  };
+  await pilihTab("Close");
+  await page.waitForTimeout(200);
+  const close = {
+    pending: await punya("Pending oleh"),
+    status: await punya("Status Remote"),
+    online: await form1.locator("input[name=online_at]").count(),
+  };
+  const nilaiOnline = await form1
+    .locator("[aria-label='Kembali Online'] input, input[name=online_at]")
+    .evaluateAll((els) => els.map((e) => e.value).join("|"));
+  const tombol = form1.getByRole("button", { name: "Tutup NPR" });
+  let kirim = 0;
+  const hitung = (r) => {
+    if (r.method() === "POST" && /\/actions$/.test(r.url())) kirim++;
+  };
+  page.on("request", hitung);
+  await form1.locator("textarea[name=notes]").fill("Uji isian Close");
+  await tombol.click();
+  await page.waitForTimeout(800);
+  page.off("request", hitung);
+  await page.screenshot({
+    path: path.join(OUT, `${label}-npr-close.png`),
+    fullPage: true,
+  });
+  cek(
+    !close.pending && !close.status && close.online > 0,
+    `Tab Close (${label}): Status Remote dan Pending oleh tersembunyi`,
+    JSON.stringify(close),
+  );
+  cek(
+    !eskalasi.pending && eskalasi.status,
+    `Tab Eskalasi (${label}): Pending oleh tersembunyi, Status Remote tetap`,
+    JSON.stringify(eskalasi),
+  );
+  cek(
+    (await tombol.count()) === 1 &&
+      !nilaiOnline.replace(/\|/g, "").trim() &&
+      kirim === 0,
+    `Tab Close (${label}): tombol "Tutup NPR", Kembali Online kosong, kirim tanpa Kembali Online ditolak browser`,
+    `isi="${nilaiOnline}", POST=${kirim}`,
+  );
+}
 const tanpaGeserHorizontal = (page) =>
   page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -605,6 +663,9 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
     "Form tindakan: pengingat muncul saat memilih Pending Customer dan hilang saat kembali ke TM",
   );
 
+  const urlNprOpen = page.url();
+  await cekIsianClose(page, urlNprOpen, "laptop");
+
   // Kolom Gangguan Terakhir di Remote baru tampil mulai lebar 1880 px.
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto(BASE + "/remote");
@@ -1007,6 +1068,8 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
     periodeHp.trim(),
   );
   await p.screenshot({ path: path.join(OUT, "hp-sla.png") });
+
+  await cekIsianClose(p, urlNprOpen, "hp");
 
   await browser.close();
   const lulus = hasil.filter((h) => h.ok).length;
