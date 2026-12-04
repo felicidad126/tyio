@@ -1079,6 +1079,10 @@ export function NprDetail() {
     versi,
   );
   const [jenis, setJenis] = useState<Jenis>("Problem");
+  const [konfirmasiTutup, setKonfirmasiTutup] = useState<{
+    form: HTMLFormElement;
+    online: string;
+  } | null>(null);
 
   if (!data || data.npr.id !== param) {
     return (
@@ -1138,9 +1142,19 @@ export function NprDetail() {
     ).catch(() => galat("PDF gagal dibuat. Silakan coba unduh kembali."));
   }
 
-  async function simpan(e: FormEvent<HTMLFormElement>) {
+  /** Submit form: Close meminta konfirmasi dulu, tindakan lain langsung kirim. */
+  function ajukan(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
+    if (jenisAktif !== "Close") return void simpan(form);
+    const f = new FormData(form);
+    const online = String(f.get("online_at") ?? "");
+    if (!online) return;
+    setKonfirmasiTutup({ form, online: keIso(online) });
+  }
+
+  async function simpan(form: HTMLFormElement) {
+    setKonfirmasiTutup(null);
     const f = new FormData(form);
     let lampiran: Awaited<ReturnType<typeof bacaLampiran>>;
     try {
@@ -1291,7 +1305,7 @@ export function NprDetail() {
             <Panel title="Tambah Tindakan" className="order-3 min-w-0">
               <form
                 className="space-y-4"
-                onSubmit={simpan}
+                onSubmit={ajukan}
                 key={`${n.id}-${actions.length}`}
               >
                 <div>
@@ -1517,6 +1531,60 @@ export function NprDetail() {
           </Panel>
         </aside>
       </div>
+
+      <Dialog
+        open={!!konfirmasiTutup}
+        onOpenChange={(o) => !o && setKonfirmasiTutup(null)}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Tutup {n.number}?</DialogTitle>
+            <DialogDescription>
+              NPR yang sudah ditutup tidak bisa diubah lagi.
+            </DialogDescription>
+          </DialogHeader>
+          {konfirmasiTutup && (
+            <dl
+              className="space-y-2 rounded-md border bg-muted/40 px-3 py-2 text-sm"
+              aria-label="Ringkasan penutupan"
+            >
+              <div>
+                <dt className="text-xs text-muted-foreground">
+                  Mulai → Kembali Online
+                </dt>
+                <dd className="font-semibold tabular-nums">
+                  {waktu(n.started_at)} → {waktu(konfirmasiTutup.online)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Durasi</dt>
+                <dd className="font-semibold tabular-nums">
+                  {lama(n.started_at, konfirmasiTutup.online)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Dihitung SLA</dt>
+                <dd className="font-semibold">
+                  {t?.instruction === "Maintenance"
+                    ? "Ya (ada TT Maintenance)"
+                    : "Tidak"}
+                </dd>
+              </div>
+            </dl>
+          )}
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setKonfirmasiTutup(null)}>
+              Kembali
+            </Button>
+            <Button
+              disabled={sibuk}
+              onClick={() => konfirmasiTutup && simpan(konfirmasiTutup.form)}
+            >
+              Tutup NPR
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

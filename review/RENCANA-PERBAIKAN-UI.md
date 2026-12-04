@@ -438,7 +438,7 @@ Temuan: F6, F36, F25.
 
 | Fase | Langkah | Status |
 |---|---|---|
-| 1. Menutup NPR dan Gamas | 1.1–1.4 | 1.1 selesai lokal (belum di-push); 1.2–1.4 belum |
+| 1. Menutup NPR dan Gamas | 1.1–1.4 | 1.1 dan 1.2 selesai; 1.3–1.4 belum |
 | 2. NPR Baru | 2.1–2.2 | Belum |
 | 3. Navigasi dan data terkini | 3.1–3.5 | Belum |
 | 4. Gamas, SLA, TT, Remote | 4.1–4.5 | Belum |

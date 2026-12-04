@@ -61,7 +61,7 @@ async function masuk(page) {
   await page.waitForTimeout(500);
 }
 // Langkah 1.1: isian tab Close dan Eskalasi di detail NPR yang belum Closed.
-async function cekIsianClose(page, url, label) {
+async function cekIsianClose(page, url, label, tutupSungguhan = false) {
   await page.goto(url);
   await page.locator("form").first().waitFor();
   const form1 = page.locator("main form").last();
@@ -100,6 +100,59 @@ async function cekIsianClose(page, url, label) {
     path: path.join(OUT, `${label}-npr-close.png`),
     fullPage: true,
   });
+  const adaTombolTutup = (await tombol.count()) === 1;
+  // Langkah 1.2: dialog konfirmasi Tutup NPR.
+  const kolom = form1.locator("input[placeholder]");
+  await kolom.nth(2).fill(await kolom.nth(0).inputValue());
+  await kolom.nth(3).fill(await kolom.nth(1).inputValue());
+  let kirim2 = 0;
+  const hitung2 = (r) => {
+    if (r.method() === "POST" && /\/actions$/.test(r.url())) kirim2++;
+  };
+  page.on("request", hitung2);
+  await tombol.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.waitFor({ timeout: 3000 }).catch(() => {});
+  const teksDialog = (await dialog.count()) ? await dialog.innerText() : "";
+  await page.screenshot({
+    path: path.join(OUT, `${label}-npr-konfirmasi.png`),
+  });
+  const nomor = (await page.locator("h1").first().innerText()).match(
+    /NPR\/\d+\/\d+\/\d+/,
+  )?.[0];
+  const dialogBenar =
+    !!nomor &&
+    teksDialog.includes(nomor) &&
+    /→/.test(teksDialog) &&
+    /Durasi/.test(teksDialog) &&
+    /Dihitung SLA\s*(Ya|Tidak)/.test(teksDialog);
+  await dialog.getByRole("button", { name: "Kembali" }).click();
+  await page.waitForTimeout(400);
+  const catatanUtuh =
+    (await form1.locator("textarea[name=notes]").inputValue()) ===
+    "Uji isian Close";
+  const tanpaPostKembali = kirim2 === 0;
+  cek(
+    dialogBenar,
+    `Tutup NPR (${label}): dialog konfirmasi berisi No. NPR, Mulai → Kembali Online, durasi, Dihitung SLA`,
+    teksDialog.replace(/\s+/g, " ").slice(0, 160),
+  );
+  cek(
+    tanpaPostKembali && catatanUtuh && (await dialog.count()) === 0,
+    `Tutup NPR (${label}): "Kembali" menutup dialog, isian utuh, tanpa POST`,
+  );
+  if (tutupSungguhan) {
+    await tombol.click();
+    await dialog.getByRole("button", { name: "Tutup NPR" }).click();
+    await page.waitForTimeout(1500);
+    cek(
+      kirim2 === 1 &&
+        (await page.getByText("NPR ini sudah ditutup").isVisible()),
+      `Tutup NPR (${label}): konfirmasi mengirim dan NPR menjadi Closed`,
+      `POST=${kirim2}`,
+    );
+  }
+  page.off("request", hitung2);
   cek(
     !close.pending && !close.status && close.online > 0,
     `Tab Close (${label}): Status Remote dan Pending oleh tersembunyi`,
@@ -111,9 +164,7 @@ async function cekIsianClose(page, url, label) {
     JSON.stringify(eskalasi),
   );
   cek(
-    (await tombol.count()) === 1 &&
-      !nilaiOnline.replace(/\|/g, "").trim() &&
-      kirim === 0,
+    adaTombolTutup && !nilaiOnline.replace(/\|/g, "").trim() && kirim === 0,
     `Tab Close (${label}): tombol "Tutup NPR", Kembali Online kosong, kirim tanpa Kembali Online ditolak browser`,
     `isi="${nilaiOnline}", POST=${kirim}`,
   );
@@ -1069,7 +1120,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   );
   await p.screenshot({ path: path.join(OUT, "hp-sla.png") });
 
-  await cekIsianClose(p, urlNprOpen, "hp");
+  await cekIsianClose(p, urlNprOpen, "hp", true);
 
   await browser.close();
   const lulus = hasil.filter((h) => h.ok).length;
