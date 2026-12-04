@@ -242,6 +242,54 @@ async function cekTutupGamas(page, url, label, tutupSungguhan = false) {
   }
   page.off("request", hitung);
 }
+// Langkah 1.4: Nonaktifkan pengguna meminta konfirmasi. Uji ini tidak benar-benar
+// menonaktifkan akun: hanya "Kembali" yang diklik.
+async function cekNonaktifkanPengguna(page, label) {
+  const username = `uji-nonaktif-${label}-${Date.now().toString(36)}`;
+  const buat = await page.request.post(BASE + "/api/users", {
+    headers: { Origin: BASE },
+    data: {
+      username,
+      full_name: `Uji Nonaktif ${label}`,
+      peran: "helpdesk",
+      password: "UjiNonaktif-12345",
+    },
+  });
+  await page.goto(BASE + "/pengguna");
+  await page
+    .getByRole("button", { name: `Aksi untuk ${username}` })
+    .first()
+    .waitFor();
+  let kirim = 0;
+  const hitung = (r) => {
+    if (r.method() === "POST" && /\/api\/users\/\d+$/.test(r.url())) kirim++;
+  };
+  page.on("request", hitung);
+  await page
+    .getByRole("button", { name: `Aksi untuk ${username}` })
+    .locator("visible=true")
+    .first()
+    .click();
+  await page.getByRole("menuitem", { name: "Nonaktifkan" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.waitFor({ timeout: 3000 }).catch(() => {});
+  const teks = (await dialog.count()) ? await dialog.innerText() : "";
+  const sebelumKembali = kirim;
+  await dialog.getByRole("button", { name: "Kembali" }).click();
+  await page.waitForTimeout(500);
+  page.off("request", hitung);
+  const tampilAktif = await page.getByText("Nonaktif", { exact: true }).count();
+  cek(
+    buat.ok() &&
+      teks.includes(`Nonaktifkan akun @${username}?`) &&
+      /tidak bisa masuk sampai diaktifkan kembali/.test(teks) &&
+      sebelumKembali === 0 &&
+      kirim === 0 &&
+      (await dialog.count()) === 0,
+    `Pengguna (${label}): Nonaktifkan membuka dialog, "Kembali" tanpa POST`,
+    `POST=${kirim}, nonaktif di layar=${tampilAktif}`,
+  );
+}
 const tanpaGeserHorizontal = (page) =>
   page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -799,6 +847,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await page.waitForURL(/\/gamas\/\d+$/);
   const urlGamasAktif = page.url();
   await cekTutupGamas(page, urlGamasAktif, "laptop");
+  await cekNonaktifkanPengguna(page, "laptop");
 
   // Kolom Gangguan Terakhir di Remote baru tampil mulai lebar 1880 px.
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -1205,6 +1254,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
 
   await cekIsianClose(p, urlNprOpen, "hp", true);
   await cekTutupGamas(p, urlGamasAktif, "hp", true);
+  await cekNonaktifkanPengguna(p, "hp");
 
   await browser.close();
   const lulus = hasil.filter((h) => h.ok).length;

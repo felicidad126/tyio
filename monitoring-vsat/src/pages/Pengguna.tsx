@@ -107,54 +107,84 @@ function StatusAkun({ aktif }: { aktif: boolean }) {
 }
 
 function MenuAksi({ u, onForm }: { u: User; onForm: (f: Form) => void }) {
-  const { user: saya, kirim } = useApp();
+  const { user: saya, kirim, sibuk } = useApp();
+  const [konfirmasi, setKonfirmasi] = useState(false);
+  const ubahAktif = (aktif: boolean) =>
+    kirim(
+      `/api/users/${u.id}`,
+      { full_name: u.full_name, peran: u.peran, aktif },
+      aktif
+        ? `Akun ${u.username} diaktifkan kembali.`
+        : `Akun ${u.username} dinonaktifkan.`,
+    );
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-8 text-muted-foreground hover:text-foreground"
-          aria-label={`Aksi untuk ${u.username}`}
-        >
-          <MoreHorizontal className="size-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => onForm({ jenis: "ubah", akun: u })}>
-          <Pencil className="mr-2 size-4" /> Ubah Nama dan Peran
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onForm({ jenis: "reset", akun: u })}>
-          <KeyRound className="mr-2 size-4" /> Reset Password
-        </DropdownMenuItem>
-        {u.id !== saya.id && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className={
-                u.aktif ? "text-destructive focus:text-destructive" : ""
-              }
-              onClick={() =>
-                void kirim(
-                  `/api/users/${u.id}`,
-                  { full_name: u.full_name, peran: u.peran, aktif: !u.aktif },
-                  u.aktif
-                    ? `Akun ${u.username} dinonaktifkan.`
-                    : `Akun ${u.username} diaktifkan kembali.`,
-                )
-              }
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8 text-muted-foreground hover:text-foreground"
+            aria-label={`Aksi untuk ${u.username}`}
+          >
+            <MoreHorizontal className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={() => onForm({ jenis: "ubah", akun: u })}>
+            <Pencil className="mr-2 size-4" /> Ubah Nama dan Peran
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onForm({ jenis: "reset", akun: u })}>
+            <KeyRound className="mr-2 size-4" /> Reset Password
+          </DropdownMenuItem>
+          {u.id !== saya.id && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className={
+                  u.aktif ? "text-destructive focus:text-destructive" : ""
+                }
+                onClick={() =>
+                  u.aktif ? setKonfirmasi(true) : void ubahAktif(true)
+                }
+              >
+                {u.aktif ? (
+                  <UserX className="mr-2 size-4" />
+                ) : (
+                  <UserCheck className="mr-2 size-4" />
+                )}
+                {u.aktif ? "Nonaktifkan" : "Aktifkan Kembali"}
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Dialog open={konfirmasi} onOpenChange={setKonfirmasi}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Nonaktifkan akun @{u.username}?</DialogTitle>
+            <DialogDescription>
+              Ia tidak bisa masuk sampai diaktifkan kembali.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setKonfirmasi(false)}>
+              Kembali
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={sibuk}
+              onClick={async () => {
+                await ubahAktif(false);
+                setKonfirmasi(false);
+              }}
             >
-              {u.aktif ? (
-                <UserX className="mr-2 size-4" />
-              ) : (
-                <UserCheck className="mr-2 size-4" />
-              )}
-              {u.aktif ? "Nonaktifkan" : "Aktifkan Kembali"}
-            </DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+              Nonaktifkan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
