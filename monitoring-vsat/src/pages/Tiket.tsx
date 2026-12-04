@@ -31,6 +31,7 @@ import {
   useUrutAlamat,
   type Chip,
   type Urut,
+  TautanDetail,
 } from "@/components/tabel";
 import { TanggalInput } from "@/components/tanggal";
 import { useHalamanAlamat, useNilaiAlamat } from "@/lib/alamat";
@@ -396,7 +397,13 @@ export function TroubleTicket() {
                       >
                         <td className="px-4 py-3">
                           <div className="font-semibold tabular-nums">
-                            {t.number}
+                            <TautanDetail
+                              page="npr-detail"
+                              id={n.id}
+                              className="hover:underline focus-visible:underline"
+                            >
+                              {t.number}
+                            </TautanDetail>
                           </div>
                           <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                             {n.number}
@@ -458,8 +465,9 @@ export function TroubleTicket() {
                 const t = n.ticket;
                 return (
                   <li key={n.id} className="flex items-start">
-                    <button
-                      onClick={() => go("npr-detail", n.id)}
+                    <TautanDetail
+                      page="npr-detail"
+                      id={n.id}
                       className="min-w-0 flex-1 py-3.5 pl-4 pr-2 text-left active:bg-muted/60"
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -486,7 +494,7 @@ export function TroubleTicket() {
                           ? `Report diterima · ${t.technician}`
                           : "Menunggu Report"}
                       </div>
-                    </button>
+                    </TautanDetail>
                     <Button
                       variant="ghost"
                       size="icon"

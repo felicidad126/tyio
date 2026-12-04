@@ -1,5 +1,4 @@
-import { useNilaiAlamat } from "@/lib/alamat";
-import { useState, type ReactNode } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -15,6 +14,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { keAlamat, useNilaiAlamat } from "@/lib/alamat";
+import { useApp, type Page } from "@/lib/app";
 import { cn } from "@/lib/utils";
 
 /*
@@ -288,4 +289,49 @@ export function labelRentang(nama: string, dari: string, sampai: string) {
     return `${nama}: ${tanggalPendek(dari)} – ${tanggalPendek(sampai)}`;
   if (dari) return `${nama} sejak ${tanggalPendek(dari)}`;
   return `${nama} sampai ${tanggalPendek(sampai)}`;
+}
+
+/**
+ * Klik biasa pindah halaman tanpa memuat ulang. Ctrl, Cmd, Shift, Alt, dan
+ * klik tengah dibiarkan ke browser (buka di tab atau jendela baru).
+ */
+export function ikutiTautan(
+  e: MouseEvent<HTMLAnchorElement>,
+  pindah: () => void,
+) {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+    return;
+  e.preventDefault();
+  pindah();
+}
+
+/**
+ * Tautan ke halaman detail (<a href>) untuk nomor dokumen di tabel dan kartu.
+ * Bisa dibuka di tab baru, dijangkau Tab, dan dibuka dengan Enter. Klik tidak
+ * diteruskan ke baris yang juga membuka detail, supaya tidak berpindah dua kali.
+ */
+export function TautanDetail({
+  page,
+  id,
+  className,
+  children,
+}: {
+  page: Page;
+  id: string | number;
+  className?: string;
+  children: ReactNode;
+}) {
+  const { go } = useApp();
+  return (
+    <a
+      href={keAlamat(page, id)}
+      onClick={(e) => {
+        e.stopPropagation();
+        ikutiTautan(e, () => go(page, id));
+      }}
+      className={className}
+    >
+      {children}
+    </a>
+  );
 }

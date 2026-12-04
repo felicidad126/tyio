@@ -9,6 +9,7 @@ import {
   waktu,
   warnaDurasi,
 } from "@/components/npr";
+import { TautanDetail } from "@/components/tabel";
 import { useApp } from "@/lib/app";
 import type { Dashboard as DataDashboard } from "@/lib/tipe";
 import { cn } from "@/lib/utils";
@@ -379,7 +380,13 @@ export function Dashboard() {
                           >
                             <td className="whitespace-nowrap px-5 py-3">
                               <div className="font-semibold tabular-nums">
-                                {n.number}
+                                <TautanDetail
+                                  page="npr-detail"
+                                  id={n.id}
+                                  className="hover:underline focus-visible:underline"
+                                >
+                                  {n.number}
+                                </TautanDetail>
                               </div>
                               <div className="mt-0.5 text-xs text-muted-foreground">
                                 {n.remote_status}
@@ -419,9 +426,10 @@ export function Dashboard() {
                   {terlama.map((n) => {
                     return (
                       <li key={n.id}>
-                        <button
-                          onClick={() => go("npr-detail", n.id)}
-                          className="w-full px-4 py-3 text-left active:bg-muted/60"
+                        <TautanDetail
+                          page="npr-detail"
+                          id={n.id}
+                          className="block w-full px-4 py-3 text-left active:bg-muted/60"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-sm font-semibold tabular-nums">
@@ -443,7 +451,7 @@ export function Dashboard() {
                             <span className="truncate">{n.customer_name}</span>
                             <StatusBadge status={n.status} />
                           </div>
-                        </button>
+                        </TautanDetail>
                       </li>
                     );
                   })}
@@ -506,9 +514,10 @@ export function Dashboard() {
               <ul className="divide-y">
                 {gamasAktif.map((g) => (
                   <li key={g.id}>
-                    <button
-                      onClick={() => go("gamas-detail", g.id)}
-                      className="w-full px-5 py-3 text-left hover:bg-muted/40"
+                    <TautanDetail
+                      page="gamas-detail"
+                      id={g.id}
+                      className="block w-full px-5 py-3 text-left hover:bg-muted/40"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-semibold tabular-nums">
@@ -520,7 +529,7 @@ export function Dashboard() {
                         {g.location}, {g.site_count} site terdampak, berjalan{" "}
                         {lama(g.started_at)}
                       </div>
-                    </button>
+                    </TautanDetail>
                   </li>
                 ))}
               </ul>

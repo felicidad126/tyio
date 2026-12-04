@@ -575,6 +575,68 @@ async function cekFilterHalamanLain(page, label) {
     );
   }
 }
+// Langkah 3.3: nomor dokumen di tabel (laptop) dan kartu (HP) adalah tautan <a href>.
+async function cekTautanBaris(page, label, hp) {
+  const daftar = hp
+    ? [
+        ["NPR", "/npr", "a[href^='/npr/']"],
+        ["Gamas", "/gamas", "a[href^='/gamas/']"],
+        ["TT", "/tt", "a[href^='/npr/']"],
+        ["Customer", "/customer", "a[href^='/remote?customer=']"],
+      ]
+    : [
+        ["NPR", "/npr", "tbody a[href^='/npr/']"],
+        ["Gamas", "/gamas", "tbody a[href^='/gamas/']"],
+        ["TT", "/tt", "tbody a[href^='/npr/']"],
+        ["Customer", "/customer", "tbody a[href^='/remote?customer=']"],
+        ["Dashboard", "/", "tbody a[href^='/npr/']"],
+      ];
+  for (const [nama, alamat, pemilih] of daftar) {
+    await page.goto(BASE + alamat);
+    const tautan = page.locator(pemilih).locator("visible=true").first();
+    await tautan.waitFor();
+    const href = await tautan.getAttribute("href");
+    const awal = page.url();
+    let info = `href=${href}`;
+    let ok =
+      !!href && /^\/(npr\/\d+|gamas\/\d+|remote\?customer=\d+)$/.test(href);
+    if (!hp) {
+      // Ctrl+klik membuka tab baru; halaman asal tidak berpindah.
+      const [baru] = await Promise.all([
+        page.context().waitForEvent("page"),
+        tautan.click({ modifiers: ["Control"] }),
+      ]);
+      await baru.waitForLoadState();
+      const urlBaru = baru.url();
+      await baru.close();
+      ok = ok && urlBaru === BASE + href && page.url() === awal;
+      info += `; tab baru=${urlBaru.replace(BASE, "")}`;
+    }
+    // Tab/fokus lalu Enter (laptop) atau ketuk (HP) membuka detailnya.
+    await tautan.focus();
+    if (hp) await tautan.click();
+    else await page.keyboard.press("Enter");
+    await page.waitForURL(BASE + href, { timeout: 4000 }).catch(() => {});
+    ok = ok && page.url() === BASE + href;
+    info += `; buka=${page.url().replace(BASE, "")}`;
+    cek(
+      ok,
+      `${nama} (${label}): nomor dokumen berupa tautan, ${hp ? "ketuk membuka detail" : "Ctrl+klik membuka tab baru, Enter membuka detail"}`,
+      info,
+    );
+  }
+  if (!hp) {
+    // Klik di bagian lain baris tetap membuka detail.
+    await page.goto(BASE + "/npr");
+    await page.waitForSelector("table tbody tr");
+    await page.locator("table tbody tr").first().locator("td").nth(1).click();
+    await page.waitForURL(/\/npr\/\d+$/, { timeout: 4000 }).catch(() => {});
+    cek(
+      /\/npr\/\d+$/.test(page.url()),
+      `NPR (${label}): klik di bagian lain baris tetap membuka detail`,
+    );
+  }
+}
 const tanpaGeserHorizontal = (page) =>
   page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -1135,6 +1197,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekNonaktifkanPengguna(page, "laptop");
   await cekFilterAlamat(page, "laptop");
   await cekFilterHalamanLain(page, "laptop");
+  await cekTautanBaris(page, "laptop", false);
   await cekCariSite(page, "laptop", true);
   await cekPeringatanSiteAktif(page, "laptop");
 
@@ -1388,7 +1451,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await masuk(p);
   await p.goto(BASE + "/npr");
   await p.waitForTimeout(1000);
-  const kartu = p.locator("ul.divide-y li button");
+  const kartu = p.locator("ul.divide-y li a");
   const jumlahKartu = await kartu.count();
   const tabelTerlihat = await p
     .locator("table")
@@ -1484,7 +1547,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await p.getByRole("option", { name: "No. NPR, Terbaru" }).click();
   await p.waitForTimeout(800);
   await p.keyboard.press("Escape");
-  const nomorKartu = await p.$$eval("ul.divide-y li button", (b) =>
+  const nomorKartu = await p.$$eval("ul.divide-y li a", (b) =>
     b.map((x) => x.innerText.split("\n")[0].trim()),
   );
   cek(
@@ -1546,6 +1609,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekNonaktifkanPengguna(p, "hp");
   await cekCariSite(p, "hp", false);
   await cekFilterHalamanLain(p, "hp");
+  await cekTautanBaris(p, "hp", true);
   await cekPeringatanSiteAktif(p, "hp");
 
   await browser.close();

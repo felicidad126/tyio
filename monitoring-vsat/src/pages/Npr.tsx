@@ -58,6 +58,7 @@ import {
   useUrut,
   type Chip,
   type Urut,
+  TautanDetail,
 } from "@/components/tabel";
 import { TanggalInput, WaktuInput } from "@/components/tanggal";
 import { useApp } from "@/lib/app";
@@ -546,7 +547,13 @@ export function NprList() {
                     >
                       <td className="px-4 py-3">
                         <div className="font-semibold tabular-nums">
-                          {n.number}
+                          <TautanDetail
+                            page="npr-detail"
+                            id={n.id}
+                            className="hover:underline focus-visible:underline"
+                          >
+                            {n.number}
+                          </TautanDetail>
                         </div>
                         <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                           {n.ticket_number ?? "Tanpa TT"}
@@ -593,9 +600,10 @@ export function NprList() {
             <ul className="divide-y md:hidden">
               {hasil.map((n) => (
                 <li key={n.id}>
-                  <button
-                    onClick={() => go("npr-detail", n.id)}
-                    className="w-full px-4 py-3.5 text-left active:bg-muted/60"
+                  <TautanDetail
+                    page="npr-detail"
+                    id={n.id}
+                    className="block w-full px-4 py-3.5 text-left active:bg-muted/60"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-semibold tabular-nums">
@@ -624,7 +632,7 @@ export function NprList() {
                         {teksDurasi(n).teks}
                       </span>
                     </div>
-                  </button>
+                  </TautanDetail>
                 </li>
               ))}
             </ul>

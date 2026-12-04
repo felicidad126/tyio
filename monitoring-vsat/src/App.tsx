@@ -1,10 +1,4 @@
-import {
-  Suspense,
-  useCallback,
-  useEffect,
-  useState,
-  type MouseEvent,
-} from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import {
   BarChart3,
   Building2,
@@ -31,6 +25,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { AppCtx, type AppState, type Page } from "@/lib/app";
+import { ikutiTautan } from "@/components/tabel";
 import { keAlamat, lokasiSekarang, type Lokasi } from "@/lib/alamat";
 import type { User } from "@/lib/tipe";
 import { cn } from "@/lib/utils";
@@ -247,17 +242,6 @@ function Breadcrumb({ page, go }: { page: Page; go: (p: Page) => void }) {
       </span>
     </nav>
   );
-}
-
-/**
- * Klik biasa pada tautan menu: pindah halaman tanpa memuat ulang. Ctrl/Cmd/
- * Shift atau klik tengah dibiarkan ke browser (buka di tab atau jendela baru).
- */
-function ikutiTautan(e: MouseEvent<HTMLAnchorElement>, pindah: () => void) {
-  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
-    return;
-  e.preventDefault();
-  pindah();
 }
 
 /** Lokasi awal dari alamat; alamat yang tidak dikenal kembali ke Dashboard. */

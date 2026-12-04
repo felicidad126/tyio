@@ -35,6 +35,7 @@ import {
   useUrutAlamat,
   type Chip,
   type Urut,
+  TautanDetail,
 } from "@/components/tabel";
 import { useNilaiAlamat } from "@/lib/alamat";
 import { useApp } from "@/lib/app";
@@ -319,7 +320,15 @@ export function CustomerPage() {
                       className="group cursor-pointer hover:bg-muted/40"
                       title={`Lihat remote ${c.name}`}
                     >
-                      <td className="px-4 py-3 font-semibold">{c.code}</td>
+                      <td className="px-4 py-3 font-semibold">
+                        <TautanDetail
+                          page="remote"
+                          id={c.id}
+                          className="hover:underline focus-visible:underline"
+                        >
+                          {c.code}
+                        </TautanDetail>
+                      </td>
                       <td className="px-4 py-3">{c.name}</td>
                       <td className="border-l px-4 py-3 text-right tabular-nums">
                         {c.st.remote}
@@ -383,8 +392,9 @@ export function CustomerPage() {
             <ul className="divide-y md:hidden">
               {hasil.map((c) => (
                 <li key={c.id}>
-                  <button
-                    onClick={() => go("remote", c.id)}
+                  <TautanDetail
+                    page="remote"
+                    id={c.id}
                     className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-muted/60"
                   >
                     <span className="min-w-0 flex-1">
@@ -410,7 +420,7 @@ export function CustomerPage() {
                       </span>
                     </span>
                     <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-                  </button>
+                  </TautanDetail>
                 </li>
               ))}
             </ul>

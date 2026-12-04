@@ -40,6 +40,7 @@ import {
   useUrutAlamat,
   type Chip,
   type Urut,
+  TautanDetail,
 } from "@/components/tabel";
 import { TanggalInput, WaktuInput } from "@/components/tanggal";
 import {
@@ -515,7 +516,13 @@ export function GamasList() {
                       className="cursor-pointer align-top hover:bg-muted/40"
                     >
                       <td className="px-4 py-3 font-semibold tabular-nums">
-                        {g.number}
+                        <TautanDetail
+                          page="gamas-detail"
+                          id={g.id}
+                          className="hover:underline focus-visible:underline"
+                        >
+                          {g.number}
+                        </TautanDetail>
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-medium">{g.location}</div>
@@ -589,8 +596,9 @@ export function GamasList() {
             <ul className="divide-y md:hidden">
               {tampil.map((g) => (
                 <li key={g.id} className="flex items-start">
-                  <button
-                    onClick={() => go("gamas-detail", g.id)}
+                  <TautanDetail
+                    page="gamas-detail"
+                    id={g.id}
                     className="min-w-0 flex-1 py-3.5 pl-4 pr-2 text-left active:bg-muted/60"
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -617,7 +625,7 @@ export function GamasList() {
                         ? `Selesai dalam ${lama(g.started_at, g.online_at)}`
                         : "Menunggu Report"}
                     </div>
-                  </button>
+                  </TautanDetail>
                   <Button
                     variant="ghost"
                     size="icon"
