@@ -491,6 +491,7 @@ Closed) vs Gamas "Ditangani" belum diubah (D-8: istilah kerja tetap).
 | `REVIEW-NPR.md` | Hasil review lengkap (kode K-, UI U-, UX X-, humanizer H-, ganti nama R-) |
 | `PENJELASAN-REVIEW.md` | Penjelasan review untuk pembaca awam |
 | `RENCANA-REVISI.md` | Keputusan D-1…D-8, T-1…T-6, dan tahap pengerjaan |
+| `RENCANA-PERBAIKAN-UI.md` | Rencana perbaikan hasil critique 4 Desember 2026 (P1 dan P2, fase 1–7), menunggu persetujuan |
 | `REDESAIN-NPR.md` | Aturan visual, pola tabel, ringkasan per halaman, catatan pemindahan UI |
 | `DIAGRAM-NPR.md` | Diagram perancangan untuk laporan KP (ERD, use case, activity, sequence, class, modul). Sumber draw.io (`.drawio`), PNG, SVG, dan skrip ekspor `render-drawio.mjs` di `gambar/diagram/` |
 | `PANDUAN-PENGGUNAAN-NPR.pdf` | Panduan penggunaan untuk customer (helpdesk dan admin). Sumber teks, cara membuat ulang, dan kapan perlu diperbarui ada di bagian 7 |
