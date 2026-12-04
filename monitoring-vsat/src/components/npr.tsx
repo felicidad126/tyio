@@ -74,6 +74,11 @@ const gayaStatus: Record<
   CLOSED: { label: "Closed", teks: "text-slate-500", tanda: "bg-slate-400" },
 };
 
+/** Teks status seperti yang tampil di layar ("ESKALASI" → "Eskalasi"). */
+export function labelStatus(status: string) {
+  return gayaStatus[status]?.label ?? status;
+}
+
 export function StatusBadge({ status }: { status: string }) {
   const g = gayaStatus[status] ?? gayaStatus.OPEN;
   return (

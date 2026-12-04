@@ -368,6 +368,59 @@ async function cekCariSite(page, label, pakaiKeyboard) {
     `${lewatLokasi} hasil "ketapang"`,
   );
 }
+// Langkah 2.2: peringatan di NPR Baru bila site masih punya NPR aktif.
+async function cekPeringatanSiteAktif(page, label) {
+  const master = await (await page.request.get(BASE + "/api/master")).json();
+  const aktif = master.remotes.find((r) => r.npr_aktif > 0 && r.npr_aktif_id);
+  const bersih = master.remotes.find((r) => !r.npr_aktif);
+  await page.goto(BASE + "/npr/baru");
+  const cari = page.getByRole("combobox", { name: "Site ID atau Lokasi" });
+  await page.waitForFunction(
+    () =>
+      !document.querySelector("input[role=combobox]")?.hasAttribute("disabled"),
+  );
+  const pilihSite = async (site) => {
+    await cari.fill(site.site_id);
+    await page.getByRole("option").first().click();
+    await page.waitForTimeout(300);
+  };
+  const peringatan = page.getByRole("status").filter({
+    hasText: "Site ini masih punya NPR aktif",
+  });
+  await pilihSite(aktif);
+  const teks = (await peringatan.count()) ? await peringatan.innerText() : "";
+  const tautan = peringatan.getByRole("link", { name: aktif.npr_aktif_number });
+  const href = (await tautan.count()) ? await tautan.getAttribute("href") : "";
+  const simpanAktif = await page
+    .getByRole("button", { name: "Simpan NPR" })
+    .isEnabled();
+  await page.screenshot({
+    path: path.join(OUT, `${label}-npr-baru-peringatan.png`),
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Hapus pilihan site" }).click();
+  await pilihSite(bersih);
+  const adaPadaBersih = await peringatan.count();
+  await pilihSite(aktif).catch(() => {});
+  cek(
+    teks.includes(aktif.npr_aktif_number) &&
+      teks.includes("(") &&
+      href === `/npr/${aktif.npr_aktif_id}` &&
+      simpanAktif &&
+      adaPadaBersih === 0,
+    `NPR Baru (${label}): peringatan NPR aktif dengan tautan, Simpan tetap bisa; site tanpa NPR aktif tanpa peringatan`,
+    teks.replace(/\s+/g, " ").slice(0, 120),
+  );
+  await tautan.click().catch(() => {});
+  await page
+    .waitForURL(new RegExp(`/npr/${aktif.npr_aktif_id}$`), { timeout: 3000 })
+    .catch(() => {});
+  cek(
+    new RegExp(`/npr/${aktif.npr_aktif_id}$`).test(page.url()),
+    `NPR Baru (${label}): tautan peringatan membuka NPR itu`,
+    page.url().replace(BASE, ""),
+  );
+}
 const tanpaGeserHorizontal = (page) =>
   page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -927,6 +980,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekTutupGamas(page, urlGamasAktif, "laptop");
   await cekNonaktifkanPengguna(page, "laptop");
   await cekCariSite(page, "laptop", true);
+  await cekPeringatanSiteAktif(page, "laptop");
 
   // Kolom Gangguan Terakhir di Remote baru tampil mulai lebar 1880 px.
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -1335,6 +1389,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekTutupGamas(p, urlGamasAktif, "hp", true);
   await cekNonaktifkanPengguna(p, "hp");
   await cekCariSite(p, "hp", false);
+  await cekPeringatanSiteAktif(p, "hp");
 
   await browser.close();
   const lulus = hasil.filter((h) => h.ok).length;

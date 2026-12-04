@@ -37,6 +37,7 @@ import {
   StatusBadge,
   Telepon,
   KonfirmasiTutup,
+  labelStatus,
   lama,
   waktu,
   warnaDurasi,
@@ -60,6 +61,7 @@ import {
 } from "@/components/tabel";
 import { TanggalInput, WaktuInput } from "@/components/tanggal";
 import { useApp } from "@/lib/app";
+import { keAlamat } from "@/lib/alamat";
 import {
   JENIS_GANGGUAN,
   keIso,
@@ -801,6 +803,43 @@ export function NprBaru() {
                 </dd>
               </div>
             </dl>
+            {/* Peringatan saja, bukan larangan: NPR baru tetap boleh dibuat. */}
+            {site && (site.npr_aktif ?? 0) > 0 && (
+              <p
+                role="status"
+                className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+              >
+                Site ini masih punya NPR aktif:{" "}
+                {site.npr_aktif_id ? (
+                  <>
+                    <a
+                      href={keAlamat("npr-detail", site.npr_aktif_id)}
+                      onClick={(e) => {
+                        if (
+                          e.button !== 0 ||
+                          e.metaKey ||
+                          e.ctrlKey ||
+                          e.shiftKey ||
+                          e.altKey
+                        )
+                          return;
+                        e.preventDefault();
+                        go("npr-detail", site.npr_aktif_id!);
+                      }}
+                      className="font-semibold tabular-nums underline underline-offset-2"
+                    >
+                      {site.npr_aktif_number}
+                    </a>{" "}
+                    ({labelStatus(site.npr_aktif_status ?? "")})
+                  </>
+                ) : (
+                  `${site.npr_aktif} NPR`
+                )}
+                {(site.npr_aktif ?? 0) > 1 &&
+                  ` dan ${(site.npr_aktif ?? 0) - 1} lainnya`}
+                .
+              </p>
+            )}
             {/* HP: data site langsung di bawah pilihan site. */}
             {site && (
               <div className="rounded-md border bg-muted/30 p-3 lg:hidden">

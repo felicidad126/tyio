@@ -533,6 +533,25 @@ check(
   "deactivated account cannot log in",
 );
 
+// NPR terbaru yang belum Closed per site, untuk peringatan di NPR Baru.
+const aktifBaru = await post("/api/nprs", {
+  remote_id: remotes[1].id,
+  remote_status: "Remote Down",
+  started_at: new Date(Date.now() - 300000).toISOString(),
+  notes: `Cek NPR aktif ${suffix}`,
+});
+const masterAktif = (await get("/api/master")).remotes;
+const siteAktif = masterAktif.find((r) => r.id === remotes[1].id);
+check(
+  siteAktif.npr_aktif_id === aktifBaru.id &&
+    siteAktif.npr_aktif_number === aktifBaru.number &&
+    siteAktif.npr_aktif_status === "OPEN" &&
+    masterAktif
+      .filter((r) => !r.npr_aktif)
+      .every((r) => r.npr_aktif_id === null),
+  "data master memuat NPR aktif terbaru per site",
+);
+
 await post("/api/logout", {});
 check(
   (await request("/api/master")).response.status === 401,

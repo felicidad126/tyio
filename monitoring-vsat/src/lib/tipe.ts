@@ -30,6 +30,10 @@ export type Remote = {
   customer_name?: string;
   npr_aktif?: number;
   npr_bulan_ini?: number;
+  // NPR terbaru yang belum Closed di site ini (kosong bila tidak ada).
+  npr_aktif_id?: number | null;
+  npr_aktif_number?: string | null;
+  npr_aktif_status?: string | null;
   // NPR terakhir di site ini (kosong jika belum pernah ada).
   npr_terakhir_number?: string | null;
   npr_terakhir_status?: string | null;
