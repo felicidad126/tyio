@@ -591,6 +591,9 @@ async function cekNonaktifkanPengguna(page, label) {
 }
 // Langkah 2.1: kotak cari "Site ID atau Lokasi" sebagai isian pertama NPR Baru.
 async function cekCariSite(page, label, pakaiKeyboard) {
+  // Draf NPR Baru dari uji sebelumnya (tersimpan tiap detik) dibuang dulu.
+  await page.goto(BASE + "/npr/baru");
+  await page.evaluate(() => sessionStorage.clear());
   await page.goto(BASE + "/npr/baru");
   const cari = page.getByRole("combobox", { name: "Site ID atau Lokasi" });
   await cari.waitFor();
@@ -672,6 +675,9 @@ async function cekPeringatanSiteAktif(page, label) {
   const master = await (await page.request.get(BASE + "/api/master")).json();
   const aktif = master.remotes.find((r) => r.npr_aktif > 0 && r.npr_aktif_id);
   const bersih = master.remotes.find((r) => !r.npr_aktif);
+  // Draf NPR Baru dari uji sebelumnya (tersimpan tiap detik) dibuang dulu.
+  await page.goto(BASE + "/npr/baru");
+  await page.evaluate(() => sessionStorage.clear());
   await page.goto(BASE + "/npr/baru");
   const cari = page.getByRole("combobox", { name: "Site ID atau Lokasi" });
   await page.waitForFunction(
