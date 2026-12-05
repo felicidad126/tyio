@@ -1,4 +1,4 @@
-# Serah terima: perbaikan UI/UX hasil critique (5 Desember 2026)
+# Serah terima: perbaikan UI/UX hasil critique (diperbarui 6 Desember 2026)
 
 Untuk sesi Claude Code berikutnya. Baca dulu `CLAUDE.md` dan `review/HANDOVER-SESI.md` (konteks
 proyek NPR), lalu dokumen ini. Rencana lengkap ada di `review/RENCANA-PERBAIKAN-UI.md` (fase 1–8,
@@ -6,9 +6,13 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 
 ## 1. Posisi sekarang
 
-- **Selesai:** langkah 1.1 sampai 3.5 dan 4.1 (3.4 di commit dengan pesan "Muat ulang otomatis ... (langkah 3.4)").
-- **Berikutnya:** langkah 4.5, lalu fase 5 sampai 8 sampai 8.
+- **Selesai:** langkah 1.1 sampai 4.4 (fase 1, 2, 3 selesai penuh; fase 4 kurang 4.5).
+- **Commit terakhir:** `80315ad` (langkah 4.4), CI "Periksa NPR" hijau. Saat dokumen ini ditulis
+  `/api/health` menunjukkan `eb95625` (4.3); 4.4 menyusul lewat cron pembaruan otomatis.
+- **Berikutnya:** langkah 4.5 (status site di Remote pada layar laptop), lalu fase 5 sampai 8.
 - **Tidak ada pekerjaan setengah jalan.** Semua sudah di-commit dan di-push ke `Rev-NPR-Tyio`.
+- Cabang lokal sesi ini bernama `Rev-NPR-Tyio` (dibuat dari `origin/Rev-NPR-Tyio`), jadi
+  `git push origin HEAD:Rev-NPR-Tyio` tetap cara push yang dipakai.
 
 | Langkah | Isi | Commit | Uji browser | `test:api` |
 |---|---|---|---|---|
@@ -26,7 +30,7 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 | 4.1 | Gamas Baru: cari, saring Customer dan Jarkom, Pilih semua hasil, Kosongkan | `a988b54` | 120 | 52 |
 | 4.2 | Detail Gamas: NPR aktif per site (tautan dan status, atau "Tanpa NPR aktif"); perbaikan jam bawaan form Gamas | `95864a3`, `c49f879`, `fcbf1c9` | 123 | 53 |
 | 4.3 | Laporan SLA bulan berjalan: label "Sementara", capaian netral (abu), CSV "Sementara: ..." | `eb95625` | 127 | 53 |
-| 4.4 | Trouble Ticket: "sejak ..." di bawah Menunggu Report (laptop dan kartu HP), warna umur | lihat `git log` | 129 | 53 |
+| 4.4 | Trouble Ticket: "sejak ..." di bawah Menunggu Report (laptop dan kartu HP), warna umur | `80315ad` | 129 | 53 |
 
 Angka di `CLAUDE.md` dan `HANDOVER-SESI.md` ("51/51", "53/53") sudah usang. Perbarui di fase 8.
 
@@ -44,20 +48,25 @@ Angka di `CLAUDE.md` dan `HANDOVER-SESI.md` ("51/51", "53/53") sudah usang. Perb
 
 ## 3. Catatan cabang dan push (penting)
 
-Sesi sebelumnya berjalan di branch lokal **`claude/lucid-euler-sll1pd`**, sedangkan aturan proyek
-mengharuskan `Rev-NPR-Tyio`. Keduanya bertentangan, dan pengguna memilih `Rev-NPR-Tyio`. Cara push
-yang dipakai:
+Sesi bisa dimulai di branch lokal bawaan sesi (mis. `claude/lucid-euler-sll1pd` atau
+`claude/elegant-pascal-zo4pzm`), sedangkan aturan proyek mengharuskan `Rev-NPR-Tyio`. Keduanya
+bertentangan; pengguna memilih `Rev-NPR-Tyio` (konfirmasi eksplisit 5 Desember 2026: "kerja dari
+Rev-NPR-Tyio dan push ke sana"). Mulai dengan
+`git fetch origin Rev-NPR-Tyio && git checkout -B Rev-NPR-Tyio origin/Rev-NPR-Tyio`. Cara push:
 
 ```bash
 git push origin HEAD:Rev-NPR-Tyio
 ```
 
-- Cabang lokal itu sudah di-merge dengan `origin/Rev-NPR-Tyio`, jadi push berupa fast-forward.
-  Selalu `git fetch origin Rev-NPR-Tyio` dan cek `git log HEAD..origin/Rev-NPR-Tyio` dulu, karena sesi
+- Push berupa fast-forward bila lokal sama dengan origin. Selalu `git fetch origin Rev-NPR-Tyio` dan cek `git log HEAD..origin/Rev-NPR-Tyio` dulu, karena sesi
   lain (diagram, dokumen KP) juga push ke branch ini.
-- Hook "Stop" terus meminta push ke `claude/lucid-euler-sll1pd` ("N unpushed commits"). Push ke
-  branch itu **ditolak pemeriksa izin** dan pengguna belum mengizinkannya. Jawab singkat bahwa
-  semua pekerjaan sudah ada di `Rev-NPR-Tyio`; jangan mencoba cara lain.
+- Hook "Stop" bisa meminta push ke branch bawaan sesi ("N unpushed commits"). Push ke branch itu
+  **ditolak pemeriksa izin** dan pengguna belum mengizinkannya. Jawab singkat bahwa semua
+  pekerjaan sudah ada di `Rev-NPR-Tyio`; jangan mencoba cara lain.
+- Tunggu CI dengan `timeout 118 bash -c "while :; do ...; done"` (perintah yang lebih lama dari
+  2 menit dipindah ke latar; `sleep` panjang diblokir). CI memakan sekitar 4 sampai 5 menit,
+  jadi biasanya perlu 2 sampai 3 kali panggilan. Cron server memasang commit sekitar 5 menit
+  sesudah CI hijau.
 - Cek CI dan versi setelah push (tanpa `sleep` panjang, pakai loop):
 
 ```bash
@@ -117,6 +126,19 @@ Komponen dan hook baru:
 | `src/components/tabel.tsx` | `TautanDetail`, `ikutiTautan` (dipindah dari `App.tsx`), `useUrutAlamat`; `useUrut` menerima penyimpanan eksternal |
 | `src/lib/alamat.ts` | `useFilterAlamat` (banyak nilai, dipakai daftar NPR), `useNilaiAlamat` (satu nilai, seperti `useState`), `useHalamanAlamat` |
 
+Tambahan sejak langkah 3.4:
+
+| Berkas | Isi |
+|---|---|
+| `src/useMuat.ts` | `useMuat(path, api, versi, segarkan)`: muat ulang diam-diam tiap `segarkan` ms dan saat tab aktif lagi; mengembalikan `diperbarui` (ms). Galat saat muat ulang diam-diam tidak menghapus data lama |
+| `src/components/npr.tsx` | `PageHeader` punya prop `diperbarui`; `GalatForm` (galat simpan di atas tombol, `data-testid="galat-form"`) |
+| `src/lib/draf.ts` | `bacaDraf`, `simpanDraf`, `hapusSemuaDraf` (sessionStorage, awalan `npr-draf:`; dihapus saat Keluar) |
+| `src/App.tsx` | `galatForm` di `AppCtx` (terikat ke halaman tempat galat terjadi), tautan "Lewati ke konten", `<main id="konten">` |
+| `src/pages/Gamas.tsx` | Gamas Baru: cari, Customer, Jarkom, Pilih semua hasil; panel Site Terdampak memuat NPR aktif; satu `jamForm` untuk Waktu Perkembangan dan Kembali Online |
+| `src/pages/Sla.tsx` | `warnaCapaian`, `labelCapaian`, label "Sementara" untuk bulan berjalan |
+| `src/pages/Tiket.tsx` | "sejak ..." (`data-testid="sejak"`) memakai `lama()` dan `warnaDurasi()` |
+| `worker/baca.ts` | Query site detail Gamas memuat `npr_aktif_id/number/status` (baca saja) |
+
 Halaman yang berubah: `Npr.tsx` (form tindakan, `NprBaru`, `NprList`, detail), `Gamas.tsx`,
 `Pengguna.tsx`, `Tiket.tsx`, `Master.tsx`, `Sla.tsx`, `Dashboard.tsx` (hanya tautan kartu/baris).
 
@@ -144,6 +166,17 @@ dengan bawaan tidak ditulis. `go()` (pushState) ke halaman yang sama mengosongka
 - **3.2:** TT dan Gamas tidak mengembalikan ke halaman 1 saat filter berubah (perilaku lama:
   halaman dibatasi ke halaman terakhir yang ada).
 
+- **3.4:** "Diperbarui" memakai waktu data diterima, bukan waktu muat halaman. Cek dengan
+  `page.clock.runFor(61000)`.
+- **3.5:** `GalatForm` baru dipasang di NPR Baru dan form tindakan NPR. Form Gamas, Customer/Remote,
+  dan Pengguna masih memakai toast saja. Draf form tindakan hanya menyimpan jenis tindakan dan
+  catatan (bukan Pending oleh, teknisi, atau Kembali Online).
+- **4.2:** ada bug lama yang ikut diperbaiki: di form tindakan Gamas, "Kembali Online" dihitung
+  saat kotak Tutup dicentang sedangkan "Waktu Perkembangan" saat form dibuka, sehingga server
+  menolak (400) bila menit berganti di antaranya. Kini keduanya memakai `jamForm`.
+- **4.3:** label "Sementara: di bawah target" membungkus jadi dua baris di kolom Capaian pada
+  1366 px. Percobaan `whitespace-nowrap` membuat tabel terpotong, jadi dibatalkan.
+
 ## 7. Belum diuji atau terbuka
 
 - Teks "Ya (ada TT Maintenance)" di dialog Tutup NPR belum diuji (uji memakai NPR tanpa TT; hanya
@@ -155,51 +188,42 @@ dengan bawaan tidak ditulis. `go()` (pushState) ke halaman yang sama mengosongka
 - Pembuatan NPR lewat form baru sampai tersimpan belum diuji ujung ke ujung.
 - Tampilan di HP sungguhan belum dilihat; hanya emulasi Pixel 7.
 - Belum ada tangkapan layar yang dibandingkan sebelum/sesudah (diminta di fase 6).
+- 3.4: pemuatan ulang saat tab kembali aktif dan berhenti saat tab tersembunyi belum diuji
+  (hanya jam yang dimajukan). Data baru dari orang lain tanpa F5 belum diuji.
+- 3.5: cek galat, draf, dan tautan Lewati hanya di laptop. Galat server pada uji adalah respons
+  400 tiruan (`page.route`).
+- 4.1: dropdown Customer dan Jarkom di Gamas Baru belum diuji lewat skrip; membuat Gamas sampai
+  tersimpan setelah memakai saringan belum diuji ujung ke ujung.
+- 4.2: teks "Tanpa NPR aktif" belum terbukti lewat uji (semua site demo di Gamas yang diuji
+  punya NPR aktif).
+- 4.3 dan 4.4: tampilan kartu HP hanya dicek lewat teks dan warna, tanpa tangkapan layar.
+  Warna oranye durasi 24 sampai 48 jam di TT tidak ada contohnya di data demo.
+- Uji baru "Gamas: Waktu Perkembangan dan Kembali Online berjam sama" belum dibuktikan gagal
+  pada kode lama.
+- Versi 4.4 belum dicek di server (menunggu cron).
 
 ## 8. Langkah berikutnya
 
-### 3.4 Muat ulang otomatis (SELESAI; `useMuat(path, api, versi, segarkan)` mengembalikan `diperbarui`, `PageHeader` punya prop `diperbarui`)
+### 4.5 Status site di Remote pada layar laptop (S), langkah berikutnya
 
-- `useMuat` (`src/useMuat.ts`) mendapat opsi `segarkan` (ms): muat ulang diam-diam, data lama tetap
-  tampil, tanda memuat tidak muncul; juga saat tab kembali aktif (`visibilitychange`), berhenti
-  selama tab tersembunyi.
-- Dipakai di Dashboard, daftar NPR, TT, dan Gamas setiap 60 detik; kepala halaman menampilkan
-  "Diperbarui 14.12".
-- **Jangan dipakai di halaman detail.** Form tindakan di-`key` dengan jumlah tindakan, jadi muat
-  ulang akan menghapus isian yang sedang diketik.
-- Daftar NPR kini memuat dengan query dari alamat (langkah 3.1), jadi muat ulang otomatis memakai
-  filter yang sedang aktif.
-- Uji: jam Playwright dimajukan (`page.clock`); data baru muncul tanpa F5 dan teks "Diperbarui"
-  berganti.
+Dari `RENCANA-PERBAIKAN-UI.md`: di bawah 1660 px, kolom ringkas "Status" di Remote menampilkan
+kotak merah + "NPR aktif" (tautan ke NPR itu) atau kosong. Kolom lengkap di layar lebar tidak
+berubah. Data `npr_aktif_id/number/status` sudah ada di `/api/master`. Berkas: `src/pages/Master.tsx`;
+pakai `TautanDetail`. Uji baru di 1366 px: kolom Status tampil dan lebar kolom lain tidak
+bergeser; cek lama 1920 px (kolom Gangguan Terakhir) harus tetap lulus.
 
-### 3.5 Galat di dekat tombol, draf form, tautan lewati (SELESAI)
+### Fase 5 sampai 8
 
-Catatan hasil: `AppCtx.galatForm` + komponen `GalatForm` (components/npr.tsx), dipasang di NPR Baru dan
-form tindakan NPR saja (form Gamas, Master, Pengguna belum). Draf di `src/lib/draf.ts`; form tindakan
-hanya menyimpan jenis tindakan dan catatan. Draf bertahan di tab sampai berhasil disimpan, dibatalkan,
-atau pengguna keluar. Uji yang membuka form yang sama harus `sessionStorage.clear()` dulu.
-
-Teks rencana asli:
-
-- `kirim()` mengembalikan pesan galat dan form menampilkannya di atas tombol simpan (pola halaman
-  Login); toast tetap. Teks cadangan: "Gagal menyimpan. Periksa koneksi lalu coba lagi."
-- Draf NPR Baru dan form tindakan di `sessionStorage` per NPR, dipulihkan setelah login ulang,
-  dihapus setelah berhasil disimpan; lampiran tidak ikut.
-- Tautan "Lewati ke konten" saat difokus, menuju `<main id="konten">`.
-- Form yang terkait sekarang: `NprBaru` memakai `CariSite` (draf harus menyimpan id site), dan form
-  tindakan punya dialog konfirmasi Close (isian tetap utuh saat "Kembali").
-
-### Fase 4 sampai 8
-
-Lihat `RENCANA-PERBAIKAN-UI.md`. Ringkasnya: 4 (Gamas Baru bisa dicari, status NPR per site di
-detail Gamas, SLA bulan berjalan "Sementara", lama menunggu report di TT, status site di Remote
-laptop), 5 (istilah dan teks), 6 (NPR Aktif di atas grafik, penanda status, ukuran huruf), 7
+Lihat `RENCANA-PERBAIKAN-UI.md`. Ringkasnya: 5 (istilah dan teks), 6 (NPR Aktif di atas grafik, penanda status, ukuran huruf), 7
 (ubah Remote dan Customer, daftar NPR terbuka dengan saringan Aktif, pintasan "/" dan "N"), 8
 (pemeriksaan akhir, `/impeccable critique` ulang, perbarui dokumen serah terima).
 
 Hal yang berubah sejak rencana ditulis dan perlu diperhatikan fase berikutnya:
 
-- 4.2 dan 4.5 memakai pola tautan: gunakan `TautanDetail` dari `components/tabel.tsx`.
+- Pola tautan: gunakan `TautanDetail` dari `components/tabel.tsx`.
+- Uji yang membuka form yang sama (NPR Baru, form tindakan NPR) harus `sessionStorage.clear()`
+  dulu: draf disimpan tiap detik dan di CI yang lambat bisa terisi dari uji sebelumnya (pernah
+  menggagalkan CI `c49f879`).
 - 7.3 (`/npr` terbuka dengan saringan Aktif): daftar NPR sudah memakai `useFilterAlamat`; nilai
   bawaan status ada di sana, dan "semua status" harus ditulis eksplisit di alamat (`?status=semua`).
   Cek lama yang butuh halaman 2 (urut No. NPR) harus memakai `?status=semua`.
@@ -207,7 +231,23 @@ Hal yang berubah sejak rencana ditulis dan perlu diperhatikan fase berikutnya:
 - 5.2 dan 6.x menyentuh label "Jenis Gangguan"/"Status Remote" dan penanda status: beberapa uji
   baru mencari teks label (`Pending oleh`, `Status Remote`, `Report Teknisi`); sesuaikan bila diganti.
 
-## 9. Gaya kerja pengguna
+## 9. Pelajaran dari sesi ini (supaya tidak ditemukan ulang)
+
+- CI pernah gagal dua kali berturut-turut bukan karena fitur: (1) bug jam bawaan form Gamas
+  (lihat bagian 6), (2) draf NPR Baru bocor antar uji. Bila uji gagal di CI tetapi lulus lokal,
+  periksa dulu soal waktu (pergantian menit, tengah malam WIB) dan keadaan `sessionStorage`.
+- Log CI: `gh api repos/felicidad126/tyio/actions/jobs/<id>/logs`; `<id>` dari
+  `.../actions/runs/<run>/jobs`. Cari baris `GAGAL`.
+- `page.clock.install` pada `page` laptop tetap aktif sampai akhir skrip; uji yang butuh jam
+  normal atau jam maju sendiri memakai konteks baru dengan `storageState` (lihat
+  `cekJamGamasSama`).
+- Server uji lokal: hentikan dengan `pkill -f dist/server/main.js`, database baru tiap putaran.
+  Satu putaran uji browser memakan sekitar 4 menit; jalankan di latar dan tunggu dengan loop
+  `timeout`.
+- Tangkapan layar cepat: skrip Playwright kecil di scratchpad (login, `goto`, `screenshot`),
+  lalu dilihat dengan Read. Berguna untuk memergoki tata letak yang terjepit atau terpotong.
+
+## 10. Gaya kerja pengguna
 
 - Bahasa Indonesia, santai tetapi jelas. Pengguna menjawab singkat ("lanjut langkah X").
 - Laporan setiap langkah: apa yang berubah, hasil pemeriksaan dengan angka, commit yang di-push,
