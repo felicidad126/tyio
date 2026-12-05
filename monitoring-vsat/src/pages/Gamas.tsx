@@ -58,6 +58,7 @@ import {
   sekarangWib,
   type Gamas,
   type GamasDetail as DataGamasDetail,
+  type Customer,
   type Remote,
 } from "@/lib/tipe";
 import { pdfGamas } from "@/pdf";
@@ -73,19 +74,45 @@ function FormGamas({
 }) {
   const { go, api, kirim, sibuk } = useApp();
   // Daftar remote baru diambil saat form dibuka.
-  const master = useMuat<{ remotes: Remote[] }>(
+  const master = useMuat<{ remotes: Remote[]; customers: Customer[] }>(
     open ? "/api/master" : null,
     api,
     0,
   );
-  const remotes = master.data?.remotes ?? [];
+  const remotes = useMemo(() => master.data?.remotes ?? [], [master.data]);
+  const customers = master.data?.customers ?? [];
   const [dipilih, setDipilih] = useState<number[]>([]);
+  // Saringan hanya mengubah daftar yang tampil; site terpilih tetap terpilih.
+  const [cari, setCari] = useState("");
+  const [customer, setCustomer] = useState("semua");
+  const [jarkom, setJarkom] = useState("semua");
+  const daftarJarkom = useMemo(
+    () => [...new Set(remotes.map((r) => r.jarkom))].sort(),
+    [remotes],
+  );
+  const tampil = useMemo(() => {
+    const kata = cari.toLowerCase().split(/\s+/).filter(Boolean);
+    return remotes.filter((r) => {
+      if (customer !== "semua" && String(r.customer_id) !== customer)
+        return false;
+      if (jarkom !== "semua" && r.jarkom !== jarkom) return false;
+      const teks = `${r.site_id} ${r.location} ${r.city}`.toLowerCase();
+      return kata.every((k) => teks.includes(k));
+    });
+  }, [remotes, cari, customer, jarkom]);
+  const semuaTampilTerpilih =
+    tampil.length > 0 && tampil.every((r) => dipilih.includes(r.id));
   const siteValid = dipilih.length > 0 && dipilih.length <= BATAS.siteGamas;
   return (
     <Dialog
       open={open}
       onOpenChange={(v) => {
-        if (!v) setDipilih([]);
+        if (!v) {
+          setDipilih([]);
+          setCari("");
+          setCustomer("semua");
+          setJarkom("semua");
+        }
         onOpenChange(v);
       }}
     >
@@ -155,13 +182,86 @@ function FormGamas({
             >
               Remote Terdampak
             </FieldLabel>
+            <div className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] [&>*]:min-w-0">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+                <Input
+                  value={cari}
+                  onChange={(e) => setCari(e.target.value)}
+                  onKeyDown={(e) => {
+                    // Enter di kotak cari tidak boleh mengirim form.
+                    if (e.key === "Enter") e.preventDefault();
+                  }}
+                  aria-label="Cari remote"
+                  placeholder="Cari Site ID, lokasi, kota"
+                  className="pl-8"
+                />
+              </div>
+              <Select value={customer} onValueChange={setCustomer}>
+                <SelectTrigger aria-label="Customer" className="sm:w-40">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="semua">Semua customer</SelectItem>
+                  {customers.map((c) => (
+                    <SelectItem key={c.id} value={String(c.id)}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={jarkom} onValueChange={setJarkom}>
+                <SelectTrigger aria-label="Jarkom" className="sm:w-36">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="semua">Semua jarkom</SelectItem>
+                  {daftarJarkom.map((j) => (
+                    <SelectItem key={j} value={j}>
+                      {j}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <span data-testid="gamas-hasil">
+                {tampil.length} dari {remotes.length} remote tampil
+              </span>
+              <button
+                type="button"
+                className="font-medium text-navy underline underline-offset-2 disabled:no-underline disabled:opacity-50"
+                disabled={tampil.length === 0 || semuaTampilTerpilih}
+                onClick={() =>
+                  setDipilih((d) => [
+                    ...d,
+                    ...tampil.map((r) => r.id).filter((id) => !d.includes(id)),
+                  ])
+                }
+              >
+                Pilih semua hasil
+              </button>
+              <button
+                type="button"
+                className="font-medium text-navy underline underline-offset-2 disabled:no-underline disabled:opacity-50"
+                disabled={dipilih.length === 0}
+                onClick={() => setDipilih([])}
+              >
+                Kosongkan
+              </button>
+            </div>
             <div className="max-h-52 divide-y overflow-y-auto rounded-md border">
               {!master.data && (
                 <p className="px-3 py-2 text-sm text-muted-foreground">
                   Memuat daftar remote…
                 </p>
               )}
-              {remotes.map((r) => (
+              {master.data && tampil.length === 0 && (
+                <p className="px-3 py-2 text-sm text-muted-foreground">
+                  Tidak ada remote yang cocok dengan saringan.
+                </p>
+              )}
+              {tampil.map((r) => (
                 <label
                   key={r.id}
                   className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-muted/50"

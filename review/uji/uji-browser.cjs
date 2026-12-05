@@ -60,6 +60,78 @@ async function masuk(page) {
     .waitFor({ state: "detached", timeout: 10000 });
   await page.waitForTimeout(500);
 }
+// Langkah 4.1: cari dan saring remote di dialog TT Gamas Baru.
+async function cekGamasBaruCari(page, label) {
+  await page.goto(BASE + "/gamas");
+  await page.getByRole("button", { name: /TT Gamas Baru/ }).click();
+  const dialog = page.getByRole("dialog");
+  const hasil = dialog.getByTestId("gamas-hasil");
+  await hasil.waitFor();
+  await page.waitForFunction(
+    () =>
+      !/^0 dari 0/.test(
+        document.querySelector("[data-testid=gamas-hasil]")?.textContent ??
+          "0 dari 0",
+      ),
+  );
+  const jumlah = async () => {
+    const t = await hasil.textContent();
+    const m = t.match(/^(\d+) dari (\d+)/);
+    return [Number(m[1]), Number(m[2])];
+  };
+  const [, total] = await jumlah();
+  const baris = dialog
+    .locator("label")
+    .filter({ has: page.locator("[role=checkbox]") });
+  const hint = () => dialog.getByText(/\d+ dipilih/).textContent();
+  // Cari "SWM" (kode customer demo): hasil menyempit, semua baris cocok.
+  await dialog.getByLabel("Cari remote").fill("SWM");
+  const [cocok] = await jumlah();
+  const terlihat = await baris.count();
+  // Pilih semua hasil: jumlah terpilih = jumlah hasil.
+  await dialog.getByRole("button", { name: "Pilih semua hasil" }).click();
+  const terpilih1 = Number((await hint()).match(/(\d+) dipilih/)[1]);
+  // Ganti cari: pilihan tetap ada walau tersaring; hasil kosong menampilkan pesan.
+  await dialog.getByLabel("Cari remote").fill("zzzz-tidak-ada");
+  const kosong = await dialog.getByText("Tidak ada remote yang cocok").count();
+  const terpilih2 = Number((await hint()).match(/(\d+) dipilih/)[1]);
+  await dialog.getByLabel("Cari remote").fill("");
+  const tercentang = await dialog
+    .locator("[role=checkbox][aria-checked=true]")
+    .count();
+  // Enter di kotak cari tidak mengirim form.
+  await dialog.getByLabel("Cari remote").press("Enter");
+  const masihTerbuka = await dialog.isVisible();
+  // Kosongkan.
+  await dialog.getByRole("button", { name: "Kosongkan" }).click();
+  const terpilih3 = Number((await hint()).match(/(\d+) dipilih/)[1]);
+  cek(
+    cocok > 0 &&
+      cocok < total &&
+      terlihat === cocok &&
+      terpilih1 === cocok &&
+      kosong === 1 &&
+      terpilih2 === cocok &&
+      tercentang === cocok &&
+      masihTerbuka &&
+      terpilih3 === 0,
+    `Gamas Baru (${label}): cari, pilih semua hasil, pilihan bertahan, kosongkan`,
+    `total=${total}; cocok=${cocok}; tampil=${terlihat}; terpilih=${terpilih1}/${terpilih2}/${terpilih3}; tercentang=${tercentang}`,
+  );
+  if (label === "hp") {
+    // Dialog bisa di-scroll di HP: tombol kirim terjangkau.
+    const tombol = dialog.getByRole("button", { name: "Kirim TT Gamas" });
+    await tombol.scrollIntoViewIfNeeded();
+    const kotak = await tombol.boundingBox();
+    const vp = page.viewportSize();
+    cek(
+      kotak && kotak.y + kotak.height <= vp.height + 1,
+      "Gamas Baru (hp): tombol kirim terjangkau setelah scroll dialog",
+      `y=${Math.round(kotak?.y ?? -1)}; tinggi layar=${vp.height}`,
+    );
+  }
+  await page.keyboard.press("Escape");
+}
 // Langkah 3.5: galat simpan di form, draf form setelah sesi habis, tautan lewati.
 async function cekGalatDanDraf(page, urlNpr, label) {
   const hapusCookie = () => page.context().clearCookies();
@@ -1350,6 +1422,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekTautanBaris(page, "laptop", false);
   await cekMuatUlang(page, "laptop");
   await cekGalatDanDraf(page, urlNprOpen, "laptop");
+  await cekGamasBaruCari(page, "laptop");
   await cekCariSite(page, "laptop", true);
   await cekPeringatanSiteAktif(page, "laptop");
 
@@ -1765,6 +1838,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekCariSite(p, "hp", false);
   await cekFilterHalamanLain(p, "hp");
   await cekTautanBaris(p, "hp", true);
+  await cekGamasBaruCari(p, "hp");
   await cekPeringatanSiteAktif(p, "hp");
 
   await browser.close();
