@@ -37,6 +37,8 @@ export type AppState = {
     pesan: string,
   ) => Promise<T | undefined>;
   sibuk: boolean;
+  /** Galat simpan terakhir, ditampilkan form di atas tombol simpan. */
+  galatForm: string;
   /** Tampilkan pesan galat (mis. PDF gagal dibuat). */
   galat: (pesan: string) => void;
 };

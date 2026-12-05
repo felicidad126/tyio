@@ -60,6 +60,100 @@ async function masuk(page) {
     .waitFor({ state: "detached", timeout: 10000 });
   await page.waitForTimeout(500);
 }
+// Langkah 3.5: galat simpan di form, draf form setelah sesi habis, tautan lewati.
+async function cekGalatDanDraf(page, urlNpr, label) {
+  const hapusCookie = () => page.context().clearCookies();
+  // 1. Galat server tampil di atas tombol simpan; koneksi putus memakai teks cadangan.
+  // Draf dari uji sebelumnya (mengetik di NPR yang sama) dibuang dulu.
+  await page.goto(urlNpr);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(urlNpr);
+  const catatan = page.locator("textarea[name=notes]").first();
+  await catatan.waitFor();
+  await catatan.fill("Uji galat form");
+  const tombol = page.getByRole("button", { name: "Simpan Tindakan" });
+  const awalKonsol = galatKonsol.length;
+  await page.route("**/api/nprs/*/actions", (r) =>
+    r.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({
+        message: "Waktu tindakan tidak boleh mendahului riwayat.",
+      }),
+    }),
+  );
+  await tombol.click();
+  const galat = page.getByTestId("galat-form");
+  await galat.waitFor({ timeout: 4000 });
+  const teksServer = await galat.textContent();
+  await page.unroute("**/api/nprs/*/actions");
+  await page.route("**/api/nprs/*/actions", (r) => r.abort());
+  await tombol.click();
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector("[data-testid=galat-form]")
+        ?.textContent?.startsWith("Gagal menyimpan"),
+    null,
+    { timeout: 4000 },
+  );
+  const teksJaringan = await galat.textContent();
+  await page.unroute("**/api/nprs/*/actions");
+  galatKonsol.splice(awalKonsol);
+  cek(
+    teksServer === "Waktu tindakan tidak boleh mendahului riwayat." &&
+      teksJaringan === "Gagal menyimpan. Periksa koneksi lalu coba lagi.",
+    `Galat simpan tampil di form (${label})`,
+    `"${teksServer}" / "${teksJaringan}"`,
+  );
+  // 2. Draf form tindakan: ketik, sesi habis, masuk lagi, catatan kembali.
+  await page.waitForTimeout(300);
+  await hapusCookie();
+  await page.goto(urlNpr);
+  await masuk(page);
+  await page.goto(urlNpr);
+  const kembali = page.locator("textarea[name=notes]").first();
+  await kembali.waitFor();
+  const nilaiTindakan = await kembali.inputValue();
+  await page.evaluate(() => sessionStorage.clear());
+  // 3. Draf NPR Baru.
+  await page.goto(BASE + "/npr/baru");
+  const awal = page.locator("textarea[name=notes]");
+  await awal.waitFor();
+  await awal.fill("Catatan awal uji draf");
+  await page.waitForTimeout(1400);
+  await hapusCookie();
+  await page.goto(BASE + "/npr/baru");
+  await masuk(page);
+  await page.goto(BASE + "/npr/baru");
+  const awalLagi = page.locator("textarea[name=notes]");
+  await awalLagi.waitFor();
+  const nilaiBaru = await awalLagi.inputValue();
+  await page.evaluate(() => sessionStorage.clear());
+  cek(
+    nilaiTindakan === "Uji galat form" && nilaiBaru === "Catatan awal uji draf",
+    `Draf form pulih setelah sesi habis (${label})`,
+    `tindakan="${nilaiTindakan}"; NPR baru="${nilaiBaru}"`,
+  );
+  // 4. Tautan lewati ke konten: Tab pertama memunculkannya, Enter memindahkan fokus.
+  await page.goto(BASE + "/");
+  await page.locator("main").waitFor();
+  await page.keyboard.press("Tab");
+  const lewati = page.getByRole("link", { name: "Lewati ke konten" });
+  const tampil = await lewati.evaluate(
+    (el) =>
+      el === document.activeElement && el.getBoundingClientRect().width > 20,
+  );
+  await page.keyboard.press("Enter");
+  const fokusMain = await page.evaluate(
+    () => document.activeElement?.id === "konten",
+  );
+  cek(
+    tampil && fokusMain,
+    `Tautan Lewati ke konten (${label})`,
+    `tampil=${tampil}; fokus main=${fokusMain}`,
+  );
+}
 // Langkah 3.4: muat ulang otomatis tiap 60 detik di Dashboard, daftar NPR, TT,
 // dan Gamas (jam Playwright dimajukan). Detail NPR tidak boleh dimuat ulang.
 async function cekMuatUlang(page, label) {
@@ -1255,6 +1349,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekFilterHalamanLain(page, "laptop");
   await cekTautanBaris(page, "laptop", false);
   await cekMuatUlang(page, "laptop");
+  await cekGalatDanDraf(page, urlNprOpen, "laptop");
   await cekCariSite(page, "laptop", true);
   await cekPeringatanSiteAktif(page, "laptop");
 
@@ -1423,6 +1518,9 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   );
   // d. Batal di NPR Baru: tanpa isian langsung kembali; dengan isian minta
   //    konfirmasi, dan "Lanjut Mengisi" tidak membuang isian.
+  // Draf dari uji sebelumnya dibuang supaya form benar-benar kosong.
+  await page.goto(BASE + "/npr/baru");
+  await page.evaluate(() => sessionStorage.clear());
   await page.goto(BASE + "/npr/baru");
   await page.getByRole("button", { name: "Batal" }).click();
   await page.waitForTimeout(400);

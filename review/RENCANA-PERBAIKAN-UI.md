@@ -440,7 +440,7 @@ Temuan: F6, F36, F25.
 |---|---|---|
 | 1. Menutup NPR dan Gamas | 1.1–1.4 | Selesai (fase 1) |
 | 2. NPR Baru | 2.1–2.2 | Selesai (fase 2) |
-| 3. Navigasi dan data terkini | 3.1–3.5 | 3.1–3.4 selesai; 3.5 belum |
+| 3. Navigasi dan data terkini | 3.1–3.5 | 3.1–3.5 selesai (fase 3 selesai) |
 | 4. Gamas, SLA, TT, Remote | 4.1–4.5 | Belum |
 | 5. Istilah dan teks | 5.1–5.3 | Belum |
 | 6. Tata letak dan penanda | 6.1–6.4 | Belum |

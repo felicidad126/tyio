@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { hapusSemuaDraf } from "@/lib/draf";
 import { Toaster } from "@/components/ui/sonner";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import {
@@ -269,6 +270,10 @@ export default function App() {
   const [gantiPassword, setGantiPassword] = useState(false);
   const [versi, setVersi] = useState(0);
   const [sibuk, setSibuk] = useState(false);
+  const [galatSimpan, setGalatSimpan] = useState({ pesan: "", di: "" });
+  const lokasiKini = `${page}/${param ?? ""}`;
+  // Galat simpan hanya berlaku untuk halaman tempat galat itu terjadi.
+  const galatForm = galatSimpan.di === lokasiKini ? galatSimpan.pesan : "";
 
   // Dibungkus useCallback supaya tetap sama di setiap render dan aman
   // dipakai sebagai dependensi useEffect.
@@ -357,13 +362,20 @@ export default function App() {
   ) {
     if (sibuk) return undefined;
     setSibuk(true);
+    setGalatSimpan({ pesan: "", di: "" });
     try {
       const hasil = await api<T>(path, body);
       setVersi((v) => v + 1);
       toast.success(pesan);
       return hasil;
     } catch (e) {
-      toast.error((e as Error).message);
+      // TypeError dari fetch = tidak ada koneksi; selain itu pesan dari server.
+      const pesan =
+        e instanceof TypeError || !(e as Error).message
+          ? "Gagal menyimpan. Periksa koneksi lalu coba lagi."
+          : (e as Error).message;
+      setGalatSimpan({ pesan, di: lokasiKini });
+      toast.error(pesan);
       return undefined;
     } finally {
       setSibuk(false);
@@ -377,6 +389,7 @@ export default function App() {
       toast.error((e as Error).message);
       return;
     }
+    hapusSemuaDraf();
     setUser(null);
     go("dashboard");
   }
@@ -415,12 +428,23 @@ export default function App() {
     versi,
     kirim,
     sibuk,
+    galatForm,
     galat: (pesan) => toast.error(pesan),
   };
 
   return (
     <AppCtx.Provider value={state}>
       <div className="min-h-screen">
+        <a
+          href="#konten"
+          onClick={(e) => {
+            e.preventDefault();
+            document.getElementById("konten")?.focus();
+          }}
+          className="sr-only rounded-md bg-white px-3 py-2 text-sm font-semibold text-navy shadow focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50"
+        >
+          Lewati ke konten
+        </a>
         {/* Sidebar layar lebar */}
         <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-navy lg:flex">
           <div className="flex h-14 items-center border-b border-white/10 px-3">
@@ -495,7 +519,11 @@ export default function App() {
             </DropdownMenu>
           </header>
 
-          <main className="w-full px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pt-7">
+          <main
+            id="konten"
+            tabIndex={-1}
+            className="w-full outline-none px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pt-7"
+          >
             <BatasHalaman key={page}>
               <Suspense fallback={<MemuatHalaman />}>
                 {page === "dashboard" && <Dashboard />}

@@ -6,8 +6,8 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 
 ## 1. Posisi sekarang
 
-- **Selesai:** langkah 1.1 sampai 3.4 (3.4 di commit dengan pesan "Muat ulang otomatis ... (langkah 3.4)").
-- **Berikutnya:** langkah 3.5, lalu fase 4 sampai 8.
+- **Selesai:** langkah 1.1 sampai 3.5 (3.4 di commit dengan pesan "Muat ulang otomatis ... (langkah 3.4)").
+- **Berikutnya:** fase 4 sampai 8.
 - **Tidak ada pekerjaan setengah jalan.** Semua sudah di-commit dan di-push ke `Rev-NPR-Tyio`.
 
 | Langkah | Isi | Commit | Uji browser | `test:api` |
@@ -21,7 +21,8 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 | 3.1 | Filter daftar NPR di alamat | `47a07dc` | 87 | 52 |
 | 3.2 | Filter di TT, Gamas, Customer, Remote, SLA, Pengguna | `d6d499c` | 99 | 52 |
 | 3.3 | Nomor dokumen dan kartu HP menjadi tautan | `3bdb7d2` | 109 | 52 |
-| 3.4 | Muat ulang otomatis 60 detik (Dashboard, NPR, TT, Gamas), "Diperbarui HH.MM" | lihat `git log` | 114 | 52 |
+| 3.4 | Muat ulang otomatis 60 detik (Dashboard, NPR, TT, Gamas), "Diperbarui HH.MM" | `b20d5b5` | 114 | 52 |
+| 3.5 | Galat di atas tombol simpan, draf form (sessionStorage), tautan Lewati ke konten | lihat `git log` | 117 | 52 |
 
 Angka di `CLAUDE.md` dan `HANDOVER-SESI.md` ("51/51", "53/53") sudah usang. Perbarui di fase 8.
 
@@ -167,7 +168,14 @@ dengan bawaan tidak ditulis. `go()` (pushState) ke halaman yang sama mengosongka
 - Uji: jam Playwright dimajukan (`page.clock`); data baru muncul tanpa F5 dan teks "Diperbarui"
   berganti.
 
-### 3.5 Galat di dekat tombol, draf form, tautan lewati (S)
+### 3.5 Galat di dekat tombol, draf form, tautan lewati (SELESAI)
+
+Catatan hasil: `AppCtx.galatForm` + komponen `GalatForm` (components/npr.tsx), dipasang di NPR Baru dan
+form tindakan NPR saja (form Gamas, Master, Pengguna belum). Draf di `src/lib/draf.ts`; form tindakan
+hanya menyimpan jenis tindakan dan catatan. Draf bertahan di tab sampai berhasil disimpan, dibatalkan,
+atau pengguna keluar. Uji yang membuka form yang sama harus `sessionStorage.clear()` dulu.
+
+Teks rencana asli:
 
 - `kirim()` mengembalikan pesan galat dan form menampilkannya di atas tombol simpan (pola halaman
   Login); toast tetap. Teks cadangan: "Gagal menyimpan. Periksa koneksi lalu coba lagi."

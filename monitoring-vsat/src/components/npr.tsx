@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useApp } from "@/lib/app";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -117,6 +118,21 @@ export function Pill({
     >
       {children}
     </span>
+  );
+}
+
+// Galat simpan di atas tombol simpan form (toast tetap ada, tetapi hilang sendiri).
+export function GalatForm() {
+  const { galatForm } = useApp();
+  if (!galatForm) return null;
+  return (
+    <p
+      role="alert"
+      data-testid="galat-form"
+      className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+    >
+      {galatForm}
+    </p>
   );
 }
 

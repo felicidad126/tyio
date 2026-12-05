@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useRef,
   useState,
   type FormEvent,
@@ -33,6 +34,7 @@ import {
   FieldLabel,
   InfoList,
   PageHeader,
+  GalatForm,
   Panel,
   StatusBadge,
   Telepon,
@@ -78,6 +80,7 @@ import { cn } from "@/lib/utils";
 import { BATAS, JENIS_LAMPIRAN } from "../../shared/batas";
 import { pdfTicket } from "@/pdf";
 import { useMuat, useTunda } from "@/useMuat";
+import { bacaDraf, simpanDraf } from "@/lib/draf";
 
 /** Filter yang dibuka dari kartu dan tautan Dashboard (nama sama dengan server). */
 const KONDISI: Record<string, string> = {
@@ -750,11 +753,24 @@ const Kosong = () => (
 export function NprBaru() {
   const { go, api, kirim, sibuk } = useApp();
   const formRef = useRef<HTMLFormElement>(null);
+  // Draf tersimpan (mis. sesi habis saat mengetik); lampiran tidak ada di form ini.
+  const [draf] = useState(() =>
+    bacaDraf<{ remote: string; jenis: string; mulai: string; notes: string }>(
+      "npr-baru",
+    ),
+  );
+  const drafSelesai = useRef(false);
   const [konfirmasiBatal, setKonfirmasiBatal] = useState(false);
   const master = useMuat<Master>("/api/master", api, 0);
   const remotes = master.data?.remotes ?? [];
-  const [remote, setRemote] = useState("");
-  const [jenis, setJenis] = useState("Remote Down");
+  const [remote, setRemote] = useState(draf?.remote ?? "");
+  const [jenis, setJenis] = useState(draf?.jenis ?? "Remote Down");
+  const remoteRef = useRef(remote);
+  const jenisRef = useRef(jenis);
+  useEffect(() => {
+    remoteRef.current = remote;
+    jenisRef.current = jenis;
+  }, [remote, jenis]);
   const site = remotes.find((r) => String(r.id) === remote);
   const dataMaster = master.data;
   const namaCustomer = useCallback(
@@ -791,6 +807,33 @@ export function NprBaru() {
     />
   );
 
+  // Simpan draf tiap detik selama form terbuka; kosong berarti draf dihapus.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (drafSelesai.current || !formRef.current) return;
+      const el = formRef.current.elements;
+      const baca = (n: string) => {
+        const x = el.namedItem(n);
+        return x instanceof HTMLInputElement || x instanceof HTMLTextAreaElement
+          ? x.value
+          : "";
+      };
+      const notes = baca("notes");
+      simpanDraf(
+        "npr-baru",
+        remoteRef.current || notes.trim()
+          ? {
+              remote: remoteRef.current,
+              jenis: jenisRef.current,
+              mulai: baca("started_at"),
+              notes,
+            }
+          : null,
+      );
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
   // Batal hanya minta konfirmasi bila sudah ada isian yang akan hilang.
   function batal() {
     const catatan = formRef.current?.elements.namedItem("notes");
@@ -816,7 +859,11 @@ export function NprBaru() {
       },
       "NPR berhasil dibuat.",
     );
-    if (hasil) go(hasil.id ? "npr-detail" : "npr", hasil.id);
+    if (hasil) {
+      drafSelesai.current = true;
+      simpanDraf("npr-baru", null);
+      go(hasil.id ? "npr-detail" : "npr", hasil.id);
+    }
   }
 
   return (
@@ -931,7 +978,7 @@ export function NprBaru() {
                 <WaktuInput
                   label="Mulai Gangguan"
                   name="started_at"
-                  defaultValue={sekarangWib()}
+                  defaultValue={draf?.mulai || sekarangWib()}
                   required
                 />
               </div>
@@ -940,6 +987,7 @@ export function NprBaru() {
               <FieldLabel>Catatan Awal</FieldLabel>
               <Textarea
                 name="notes"
+                defaultValue={draf?.notes ?? ""}
                 rows={4}
                 required
                 maxLength={BATAS.catatan}
@@ -948,28 +996,31 @@ export function NprBaru() {
             </label>
           </BagianForm>
 
-          <div className="flex flex-col-reverse gap-3 bg-muted/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <p className="text-xs text-muted-foreground">
-              {site
-                ? "Nomor NPR dibuat otomatis saat disimpan."
-                : "Pilih site terlebih dahulu untuk menyimpan."}
-            </p>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                className="flex-1 bg-white sm:flex-none"
-                onClick={batal}
-              >
-                Batal
-              </Button>
-              <Button
-                type="submit"
-                className="flex-1 sm:flex-none"
-                disabled={!site || sibuk}
-              >
-                {sibuk ? "Menyimpan…" : "Simpan NPR"}
-              </Button>
+          <div className="space-y-3 bg-muted/30 px-4 py-3 sm:px-5">
+            <GalatForm />
+            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs text-muted-foreground">
+                {site
+                  ? "Nomor NPR dibuat otomatis saat disimpan."
+                  : "Pilih site terlebih dahulu untuk menyimpan."}
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="flex-1 bg-white sm:flex-none"
+                  onClick={batal}
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="submit"
+                  className="flex-1 sm:flex-none"
+                  disabled={!site || sibuk}
+                >
+                  {sibuk ? "Menyimpan…" : "Simpan NPR"}
+                </Button>
+              </div>
             </div>
           </div>
         </div>
@@ -1006,7 +1057,14 @@ export function NprBaru() {
             <Button variant="outline" onClick={() => setKonfirmasiBatal(false)}>
               Lanjut Mengisi
             </Button>
-            <Button variant="destructive" onClick={() => go("npr")}>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                drafSelesai.current = true;
+                simpanDraf("npr-baru", null);
+                go("npr");
+              }}
+            >
               Buang Isian
             </Button>
           </DialogFooter>
@@ -1130,7 +1188,13 @@ export function NprDetail() {
     api,
     versi,
   );
-  const [jenis, setJenis] = useState<Jenis>("Problem");
+  // Draf form tindakan per NPR: jenis tindakan dan catatan (lampiran tidak ikut).
+  const kunciDraf = `tindakan:${param}`;
+  const [draf] = useState(() =>
+    bacaDraf<{ jenis: Jenis; notes: string }>(kunciDraf),
+  );
+  const [jenis, setJenis] = useState<Jenis>(draf?.jenis ?? "Problem");
+  const [catatanAwal, setCatatanAwal] = useState(draf?.notes ?? "");
   const [konfirmasiTutup, setKonfirmasiTutup] = useState<{
     form: HTMLFormElement;
     online: string;
@@ -1236,7 +1300,11 @@ export function NprDetail() {
         ? "TT berhasil dibuat. PDF dapat diunduh di atas."
         : "Tindakan berhasil disimpan.",
     );
-    if (hasil) setJenis("Problem");
+    if (hasil) {
+      setJenis("Problem");
+      setCatatanAwal("");
+      simpanDraf(kunciDraf, null);
+    }
   }
 
   const pembuatan = actions[0];
@@ -1358,6 +1426,16 @@ export function NprDetail() {
               <form
                 className="space-y-4"
                 onSubmit={ajukan}
+                onInput={(e) => {
+                  const t = e.target;
+                  if (t instanceof HTMLTextAreaElement && t.name === "notes")
+                    simpanDraf(
+                      kunciDraf,
+                      t.value.trim()
+                        ? { jenis: jenisAktif, notes: t.value }
+                        : null,
+                    );
+                }}
                 key={`${n.id}-${actions.length}`}
               >
                 <div>
@@ -1366,7 +1444,13 @@ export function NprDetail() {
                     aria-label="Tindakan"
                     type="single"
                     value={jenisAktif}
-                    onValueChange={(v) => v && setJenis(v as Jenis)}
+                    onValueChange={(v) => {
+                      if (!v) return;
+                      setJenis(v as Jenis);
+                      const lama = bacaDraf<{ notes: string }>(kunciDraf);
+                      if (lama?.notes)
+                        simpanDraf(kunciDraf, { jenis: v, notes: lama.notes });
+                    }}
                     className="flex flex-wrap justify-start gap-1 rounded-md border p-0.5"
                   >
                     {tersedia.map((j) => (
@@ -1473,6 +1557,7 @@ export function NprDetail() {
                   <Textarea
                     name="notes"
                     rows={3}
+                    defaultValue={catatanAwal}
                     required
                     maxLength={BATAS.catatan}
                   />
@@ -1500,6 +1585,7 @@ export function NprDetail() {
                       : "NPR tanpa TT dapat ditutup setelah kondisi lokasi dipastikan normal."}
                   </p>
                 )}
+                <GalatForm />
                 <div className="flex justify-end border-t pt-4">
                   <Button type="submit" disabled={closeTerkunci || sibuk}>
                     {sibuk
