@@ -2,6 +2,8 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { KONDISI_REMOTE, labelJenis } from "@/lib/tipe";
+import { SelectGroup, SelectItem, SelectLabel } from "@/components/ui/select";
 import { useApp } from "@/lib/app";
 import { Button } from "@/components/ui/button";
 import {
@@ -318,6 +320,24 @@ export function FieldLabel({
  * Dialog konfirmasi menutup NPR atau TT Gamas. "Kembali" menutup dialog tanpa
  * mengirim apa pun, jadi isian form tetap utuh.
  */
+/** Isi dropdown Kondisi Remote: grup Gangguan dan Pekerjaan. */
+export function IsiKondisiRemote() {
+  return (
+    <>
+      {KONDISI_REMOTE.map((g) => (
+        <SelectGroup key={g.judul}>
+          <SelectLabel>{g.judul}</SelectLabel>
+          {g.isi.map((j) => (
+            <SelectItem key={j} value={j}>
+              {labelJenis(j)}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      ))}
+    </>
+  );
+}
+
 export function KonfirmasiTutup({
   buka,
   judul,

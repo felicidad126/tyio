@@ -457,13 +457,13 @@ async function cekIsianClose(page, url, label, tutupSungguhan = false) {
   await page.waitForTimeout(200);
   const eskalasi = {
     pending: await punya("Pending oleh"),
-    status: await punya("Status Remote"),
+    status: await punya("Kondisi Remote"),
   };
   await pilihTab("Close");
   await page.waitForTimeout(200);
   const close = {
     pending: await punya("Pending oleh"),
-    status: await punya("Status Remote"),
+    status: await punya("Kondisi Remote"),
     online: await form1.locator("input[name=online_at]").count(),
   };
   const nilaiOnline = await form1
@@ -538,12 +538,12 @@ async function cekIsianClose(page, url, label, tutupSungguhan = false) {
   page.off("request", hitung2);
   cek(
     !close.pending && !close.status && close.online > 0,
-    `Tab Close (${label}): Status Remote dan Pending oleh tersembunyi`,
+    `Tab Close (${label}): Kondisi Remote dan Pending oleh tersembunyi`,
     JSON.stringify(close),
   );
   cek(
     !eskalasi.pending && eskalasi.status,
-    `Tab Eskalasi (${label}): Pending oleh tersembunyi, Status Remote tetap`,
+    `Tab Eskalasi (${label}): Pending oleh tersembunyi, Kondisi Remote tetap`,
     JSON.stringify(eskalasi),
   );
   cek(
@@ -977,12 +977,22 @@ async function cekLabelJenis(page, urlNpr) {
     teks.includes("NPR Dibuat") && !teks.includes("Create NPR"),
     'Riwayat NPR: "NPR Dibuat", bukan "Create NPR"',
   );
-  await page.getByRole("combobox", { name: "Status Remote" }).click();
+  await page.getByRole("combobox", { name: "Kondisi Remote" }).click();
   const pilihan = await page.getByRole("option").allInnerTexts();
   cek(
     pilihan.includes("Lainnya") && !pilihan.includes("Other"),
-    'Pilihan Status Remote memakai "Lainnya"',
+    'Pilihan Kondisi Remote memakai "Lainnya"',
     pilihan.join(", "),
+  );
+  const grup = await page.getByRole("group").allInnerTexts();
+  cek(
+    grup.length === 2 &&
+      grup[0].startsWith("Gangguan") &&
+      grup[0].includes("Remote Idle") &&
+      grup[1].startsWith("Pekerjaan") &&
+      grup[1].includes("Lainnya"),
+    "Kondisi Remote: grup Gangguan dan Pekerjaan",
+    grup.map((g) => g.replaceAll("\n", ", ")).join(" | "),
   );
   await page.getByRole("option", { name: "Lainnya" }).click();
   await catatan.fill("Uji label Lainnya");
@@ -1005,6 +1015,30 @@ async function cekLabelJenis(page, urlNpr) {
     badan?.remote_status === "Other",
     'Pilih "Lainnya": yang dikirim ke server tetap "Other"',
     JSON.stringify(badan?.remote_status),
+  );
+  await page.evaluate(() => sessionStorage.clear());
+}
+
+// Langkah 5.2: satu label Kondisi Remote di NPR Baru, dengan grup dan hint Jarkom.
+async function cekKondisiNprBaru(page) {
+  await page.goto(BASE + "/npr/baru");
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(BASE + "/npr/baru");
+  const pilih = page.getByRole("combobox", { name: "Kondisi Remote" });
+  await pilih.waitFor();
+  const lama = await page.getByText("Jenis Gangguan", { exact: true }).count();
+  await pilih.click();
+  const grup = await page.getByRole("group").allInnerTexts();
+  await page.keyboard.press("Escape");
+  const hint = await page.getByText("Jenis jaringan: VSAT atau M2M").count();
+  cek(
+    lama === 0 &&
+      grup.length === 2 &&
+      grup[0].startsWith("Gangguan") &&
+      grup[1].startsWith("Pekerjaan") &&
+      hint === 1,
+    "NPR Baru: Kondisi Remote dengan grup Gangguan dan Pekerjaan, hint Jarkom",
+    `${grup.length} grup, hint ${hint}`,
   );
   await page.evaluate(() => sessionStorage.clear());
 }
@@ -1689,6 +1723,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekPeringatanSiteAktif(page, "laptop");
   await cekStatusRemote(page);
   await cekLabelJenis(page, urlNprOpen);
+  await cekKondisiNprBaru(page);
 
   // Kolom Gangguan Terakhir di Remote baru tampil mulai lebar 1880 px.
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -1898,7 +1933,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
     .first()
     .getAttribute("href");
   const namaDropdown = await Promise.all(
-    ["Status Remote", "Pending oleh"].map((n) =>
+    ["Kondisi Remote", "Pending oleh"].map((n) =>
       page.getByRole("combobox", { name: n }).count(),
     ),
   );

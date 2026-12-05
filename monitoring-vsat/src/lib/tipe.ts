@@ -168,15 +168,19 @@ export type Akun = {
   tindakan_terakhir_at: string | null;
 };
 
-export const JENIS_GANGGUAN = [
-  "ATM Offline",
-  "Remote Down",
-  "Remote Idle",
-  "Relokasi",
-  "Reposisi",
-  "Maintenance",
-  "Preventive Maintenance",
-  "Other",
+/** Kondisi remote: nilai yang tersimpan, dikelompokkan untuk pilihan. */
+export const KONDISI_REMOTE = [
+  { judul: "Gangguan", isi: ["ATM Offline", "Remote Down", "Remote Idle"] },
+  {
+    judul: "Pekerjaan",
+    isi: [
+      "Relokasi",
+      "Reposisi",
+      "Maintenance",
+      "Preventive Maintenance",
+      "Other",
+    ],
+  },
 ];
 
 /** Label tampilan untuk nilai yang tersimpan. Nilai di database dan yang

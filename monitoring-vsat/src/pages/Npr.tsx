@@ -39,6 +39,7 @@ import {
   StatusBadge,
   Telepon,
   KonfirmasiTutup,
+  IsiKondisiRemote,
   labelStatus,
   lama,
   waktu,
@@ -66,7 +67,6 @@ import { TanggalInput, WaktuInput } from "@/components/tanggal";
 import { useApp } from "@/lib/app";
 import { keAlamat, useFilterAlamat } from "@/lib/alamat";
 import {
-  JENIS_GANGGUAN,
   labelJenis,
   keIso,
   sekarangWib,
@@ -899,7 +899,10 @@ export function NprBaru() {
               </div>
               <div>
                 <dt className="text-xs font-medium text-muted-foreground">
-                  Jarkom
+                  Jarkom{" "}
+                  <span className="font-normal">
+                    (Jenis jaringan: VSAT atau M2M)
+                  </span>
                 </dt>
                 <dd className="mt-0.5 font-semibold" aria-label="Jarkom">
                   {site?.jarkom ?? <Kosong />}
@@ -960,17 +963,13 @@ export function NprBaru() {
           >
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
               <div>
-                <FieldLabel>Jenis Gangguan</FieldLabel>
+                <FieldLabel>Kondisi Remote</FieldLabel>
                 <Select value={jenis} onValueChange={setJenis}>
-                  <SelectTrigger aria-label="Jenis Gangguan">
+                  <SelectTrigger aria-label="Kondisi Remote">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {JENIS_GANGGUAN.map((j) => (
-                      <SelectItem key={j} value={j}>
-                        {labelJenis(j)}
-                      </SelectItem>
-                    ))}
+                    <IsiKondisiRemote />
                   </SelectContent>
                 </Select>
               </div>
@@ -1477,20 +1476,16 @@ export function NprDetail() {
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
                   {jenisAktif !== "Close" && (
                     <div>
-                      <FieldLabel>Status Remote</FieldLabel>
+                      <FieldLabel>Kondisi Remote</FieldLabel>
                       <Select
                         name="remote_status"
                         defaultValue={n.remote_status}
                       >
-                        <SelectTrigger aria-label="Status Remote">
+                        <SelectTrigger aria-label="Kondisi Remote">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {JENIS_GANGGUAN.map((j) => (
-                            <SelectItem key={j} value={j}>
-                              {labelJenis(j)}
-                            </SelectItem>
-                          ))}
+                          <IsiKondisiRemote />
                         </SelectContent>
                       </Select>
                     </div>
