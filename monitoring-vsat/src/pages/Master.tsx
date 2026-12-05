@@ -39,7 +39,7 @@ import {
 } from "@/components/tabel";
 import { useNilaiAlamat } from "@/lib/alamat";
 import { useApp } from "@/lib/app";
-import type { Customer, Remote, Sla } from "@/lib/tipe";
+import { labelJenis, type Customer, type Remote, type Sla } from "@/lib/tipe";
 import { useMuat } from "@/useMuat";
 import { cn } from "@/lib/utils";
 import { BATAS, POLA_KODE_CUSTOMER } from "../../shared/batas";
@@ -835,7 +835,7 @@ export function RemotePage() {
                               {st.terakhir ? (
                                 <>
                                   <div>
-                                    {st.terakhir.remote_status}{" "}
+                                    {labelJenis(st.terakhir.remote_status)}{" "}
                                     <span className="text-muted-foreground">
                                       · {st.terakhir.number}
                                     </span>

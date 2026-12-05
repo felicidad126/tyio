@@ -67,6 +67,7 @@ import { useApp } from "@/lib/app";
 import { keAlamat, useFilterAlamat } from "@/lib/alamat";
 import {
   JENIS_GANGGUAN,
+  labelJenis,
   keIso,
   sekarangWib,
   unduhCsv,
@@ -319,7 +320,7 @@ export function NprList() {
           n.site_id,
           n.location,
           n.jarkom,
-          n.remote_status,
+          labelJenis(n.remote_status),
           n.status,
           n.pending_by || "",
           waktu(n.started_at),
@@ -571,7 +572,7 @@ export function NprList() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <div>{n.remote_status}</div>
+                        <div>{labelJenis(n.remote_status)}</div>
                         <div className="text-xs text-muted-foreground">
                           {n.jarkom}
                         </div>
@@ -627,7 +628,7 @@ export function NprList() {
                       )}
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      {n.site_id} · {n.remote_status} · {n.jarkom}
+                      {n.site_id} · {labelJenis(n.remote_status)} · {n.jarkom}
                     </div>
                     <div className="mt-2 flex items-baseline justify-between gap-2 text-xs">
                       <span className="text-muted-foreground">
@@ -967,7 +968,7 @@ export function NprBaru() {
                   <SelectContent>
                     {JENIS_GANGGUAN.map((j) => (
                       <SelectItem key={j} value={j}>
-                        {j}
+                        {labelJenis(j)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -1331,7 +1332,7 @@ export function NprDetail() {
       <dl className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-border sm:grid-cols-3 xl:grid-cols-6">
         {[
           ["Customer", n.customer_name, `Site ${n.site_id}`],
-          ["Gangguan", n.remote_status, n.jarkom],
+          ["Gangguan", labelJenis(n.remote_status), n.jarkom],
           ["Mulai", waktu(n.started_at), "WIB"],
           n.online_at
             ? [
@@ -1392,7 +1393,9 @@ export function NprDetail() {
                     )}
                   />
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                    <span className="text-sm font-semibold">{a.kind}</span>
+                    <span className="text-sm font-semibold">
+                      {labelJenis(a.kind)}
+                    </span>
                     <span className="text-xs text-muted-foreground">
                       {waktu(a.occurred_at)} oleh {a.created_by}
                     </span>
@@ -1404,7 +1407,7 @@ export function NprDetail() {
                     {/* Satu teks, supaya jarak di kiri dan kanan titik sama
                         (jarak flex hanya untuk tombol lampiran). */}
                     <span>
-                      {a.remote_status}
+                      {labelJenis(a.remote_status)}
                       {a.pending_by && ` · Pending ${a.pending_by}`}
                     </span>
                     {a.attachment_name && (
@@ -1485,7 +1488,7 @@ export function NprDetail() {
                         <SelectContent>
                           {JENIS_GANGGUAN.map((j) => (
                             <SelectItem key={j} value={j}>
-                              {j}
+                              {labelJenis(j)}
                             </SelectItem>
                           ))}
                         </SelectContent>

@@ -44,7 +44,7 @@ import {
 } from "@/components/tabel";
 import { useNilaiAlamat } from "@/lib/alamat";
 import { useApp } from "@/lib/app";
-import type { Akun } from "@/lib/tipe";
+import { labelJenis, type Akun } from "@/lib/tipe";
 import { useMuat } from "@/useMuat";
 import { cn } from "@/lib/utils";
 import { BATAS } from "../../shared/batas";
@@ -453,7 +453,7 @@ export function PenggunaPage() {
                         {u.ak.terakhir ? (
                           <>
                             <div>
-                              {u.ak.terakhir.jenis}{" "}
+                              {labelJenis(u.ak.terakhir.jenis)}{" "}
                               <span className="text-muted-foreground">
                                 · {u.ak.terakhir.ref}
                               </span>
@@ -507,7 +507,7 @@ export function PenggunaPage() {
                     <div className="mt-1.5 text-xs text-muted-foreground tabular-nums">
                       {u.ak.npr} NPR dicatat ·{" "}
                       {u.ak.terakhir
-                        ? `terakhir ${u.ak.terakhir.jenis}, ${waktu(u.ak.terakhir.at)}`
+                        ? `terakhir ${labelJenis(u.ak.terakhir.jenis)}, ${waktu(u.ak.terakhir.at)}`
                         : "belum ada tindakan"}
                     </div>
                   </div>

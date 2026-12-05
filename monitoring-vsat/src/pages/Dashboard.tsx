@@ -11,7 +11,7 @@ import {
 } from "@/components/npr";
 import { TautanDetail } from "@/components/tabel";
 import { useApp } from "@/lib/app";
-import type { Dashboard as DataDashboard } from "@/lib/tipe";
+import { labelJenis, type Dashboard as DataDashboard } from "@/lib/tipe";
 import { cn } from "@/lib/utils";
 import { useMuat } from "@/useMuat";
 
@@ -395,7 +395,7 @@ export function Dashboard() {
                                 </TautanDetail>
                               </div>
                               <div className="mt-0.5 text-xs text-muted-foreground">
-                                {n.remote_status}
+                                {labelJenis(n.remote_status)}
                               </div>
                             </td>
                             <td className="min-w-[200px] px-3 py-3">
@@ -451,7 +451,7 @@ export function Dashboard() {
                             </span>
                           </div>
                           <div className="mt-1 text-sm">
-                            {n.site_id} · {n.remote_status}
+                            {n.site_id} · {labelJenis(n.remote_status)}
                           </div>
                           <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
                             <span className="truncate">{n.customer_name}</span>

@@ -965,6 +965,50 @@ async function cekFilterHalamanLain(page, label) {
   }
 }
 // Langkah 3.3: nomor dokumen di tabel (laptop) dan kartu (HP) adalah tautan <a href>.
+// Langkah 5.1: label tampilan untuk nilai yang tersimpan; nilai kirim tetap.
+async function cekLabelJenis(page, urlNpr) {
+  await page.goto(urlNpr);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(urlNpr);
+  const catatan = page.locator("textarea[name=notes]").first();
+  await catatan.waitFor();
+  const teks = await page.locator("main").innerText();
+  cek(
+    teks.includes("NPR Dibuat") && !teks.includes("Create NPR"),
+    'Riwayat NPR: "NPR Dibuat", bukan "Create NPR"',
+  );
+  await page.getByRole("combobox", { name: "Status Remote" }).click();
+  const pilihan = await page.getByRole("option").allInnerTexts();
+  cek(
+    pilihan.includes("Lainnya") && !pilihan.includes("Other"),
+    'Pilihan Status Remote memakai "Lainnya"',
+    pilihan.join(", "),
+  );
+  await page.getByRole("option", { name: "Lainnya" }).click();
+  await catatan.fill("Uji label Lainnya");
+  // Permintaan ditahan dan dijawab tiruan supaya NPR uji tidak berubah.
+  let badan = null;
+  const awalKonsol = galatKonsol.length;
+  await page.route("**/api/nprs/*/actions", (r) => {
+    badan = r.request().postDataJSON();
+    return r.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ message: "tiruan" }),
+    });
+  });
+  await page.getByRole("button", { name: "Simpan Tindakan" }).click();
+  await page.waitForTimeout(600);
+  await page.unroute("**/api/nprs/*/actions");
+  galatKonsol.splice(awalKonsol);
+  cek(
+    badan?.remote_status === "Other",
+    'Pilih "Lainnya": yang dikirim ke server tetap "Other"',
+    JSON.stringify(badan?.remote_status),
+  );
+  await page.evaluate(() => sessionStorage.clear());
+}
+
 async function cekStatusRemote(page) {
   // Langkah 4.5: di bawah 1660 px kolom ringkas Status menggantikan kolom angka.
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -1644,6 +1688,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekCariSite(page, "laptop", true);
   await cekPeringatanSiteAktif(page, "laptop");
   await cekStatusRemote(page);
+  await cekLabelJenis(page, urlNprOpen);
 
   // Kolom Gangguan Terakhir di Remote baru tampil mulai lebar 1880 px.
   await page.setViewportSize({ width: 1920, height: 1080 });

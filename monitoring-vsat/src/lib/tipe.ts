@@ -179,6 +179,17 @@ export const JENIS_GANGGUAN = [
   "Other",
 ];
 
+/** Label tampilan untuk nilai yang tersimpan. Nilai di database dan yang
+ *  dikirim ke server tidak berubah ("Other" dicek server, "Create NPR" dipakai
+ *  hitung SLA); hanya teks di layar, PDF, dan CSV yang memakai label ini. */
+const LABEL_JENIS: Record<string, string> = {
+  "Create NPR": "NPR Dibuat",
+  "Create Gamas": "Gamas Dibuat",
+  Other: "Lainnya",
+};
+export const labelJenis = (nilai: string | null | undefined) =>
+  LABEL_JENIS[nilai ?? ""] ?? nilai ?? "";
+
 /** "2026-11-25T09:05" (WIB, dari isian) → ISO UTC untuk server. */
 export const keIso = (wib: string) => new Date(wib + ":00+07:00").toISOString();
 

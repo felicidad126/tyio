@@ -56,6 +56,7 @@ import { useHalamanAlamat, useNilaiAlamat } from "@/lib/alamat";
 import { useApp } from "@/lib/app";
 import {
   keIso,
+  labelJenis,
   sekarangWib,
   type Gamas,
   type GamasDetail as DataGamasDetail,
@@ -965,7 +966,7 @@ export function GamasDetail() {
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                     <span className="text-sm font-semibold">
                       {i === 0
-                        ? "Create Gamas"
+                        ? labelJenis("Create Gamas")
                         : a.report
                           ? "Report Teknisi"
                           : "Perkembangan"}

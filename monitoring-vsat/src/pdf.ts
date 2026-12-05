@@ -1,6 +1,7 @@
 // PDF Trouble Ticket untuk teknisi: kop perusahaan, tabel data, kotak hasil
 // pekerjaan, dan tempat tanda tangan. jsPDF dimuat hanya saat PDF dibuat.
 import type { jsPDF as JsPDF } from "jspdf";
+import { labelJenis } from "./lib/tipe";
 import logoTm from "./aset/logo-tm.png";
 
 const NAVY: [number, number, number] = [3, 36, 89];
@@ -299,7 +300,7 @@ export async function pdfTicket(t: DataTicket, pencetak: string) {
   ]);
   h.judulBagian("Gangguan");
   h.tabelData([
-    ["Jenis gangguan", t.remote_status ?? ""],
+    ["Jenis gangguan", labelJenis(t.remote_status)],
     ["Mulai gangguan", waktuWib(t.npr_started_at)],
     ["Catatan NOC", t.notes],
   ]);
