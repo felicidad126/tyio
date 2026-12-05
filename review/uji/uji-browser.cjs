@@ -3,8 +3,7 @@
 // link /npr/<id> di tab baru, PDF TT dan Gamas, /sla?bulan=… lalu F5,
 // durasi di bawah 1 jam dalam menit, riwayat "jam oleh nama", kolom
 // Gangguan Terakhir di Remote (1920 px), kategori pending hanya TM atau
-// Customer beserta pengingat Pending Customer, grafik Dashboard di atas NPR
-// Aktif, berkas halaman yang hilang setelah pembaruan server, serta kartu di
+// Customer beserta pengingat Pending Customer, NPR Aktif di atas grafik Dashboard, berkas halaman yang hilang setelah pembaruan server, serta kartu di
 // HP. Jalankan pada
 // database uji yang sudah diisi data demo (DB_PATH=<db-uji> node
 // dist/server/demo.js).
@@ -1819,8 +1818,9 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   );
   await page.screenshot({ path: path.join(OUT, "laptop-remote-1920.png") });
 
-  // 8. Dashboard: grafik "NPR Masuk per Hari" di atas daftar NPR Aktif. Di
-  // 1920 px grafik sejajar dengan panel Pihak yang Ditunggu di kolom kanan.
+  // 8. Dashboard (langkah 6.1): daftar NPR Aktif di atas grafik "NPR Masuk per
+  // Hari". Di 1920 px NPR Aktif sejajar dengan panel Pihak yang Ditunggu, dan
+  // di 1366x820 judul serta baris pertama NPR Aktif terlihat tanpa scroll.
   const atasPanel = async (judul) =>
     (await page.locator("h2", { hasText: judul }).first().boundingBox())?.y ??
     -1;
@@ -1837,19 +1837,34 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   const laptop = {
     grafik: await atasPanel("NPR Masuk per Hari"),
     aktif: await atasPanel("NPR Aktif"),
+    barisPertama: await page.evaluate(() => {
+      const h = [...document.querySelectorAll("h2")].find((e) =>
+        e.textContent.includes("NPR Aktif"),
+      );
+      const baris = h
+        ?.closest("section")
+        ?.querySelector("table tbody tr, ul li");
+      const b = baris?.getBoundingClientRect();
+      return b ? Math.round(b.bottom) : -1;
+    }),
   };
   await page.screenshot({
     path: path.join(OUT, "laptop-dashboard.png"),
     fullPage: true,
   });
   cek(
-    lebar.grafik >= 0 &&
-      lebar.grafik < lebar.aktif &&
-      Math.abs(lebar.grafik - lebar.pihak) <= 2 &&
-      laptop.grafik >= 0 &&
-      laptop.grafik < laptop.aktif,
-    "Dashboard: grafik di atas NPR Aktif (1920 px sejajar Pihak yang Ditunggu)",
-    `1920: grafik ${lebar.grafik}, NPR Aktif ${lebar.aktif}, Pihak ${lebar.pihak}; 1366: grafik ${laptop.grafik}, NPR Aktif ${laptop.aktif}`,
+    lebar.aktif >= 0 &&
+      lebar.aktif < lebar.grafik &&
+      Math.abs(lebar.aktif - lebar.pihak) <= 2 &&
+      laptop.aktif >= 0 &&
+      laptop.aktif < laptop.grafik,
+    "Dashboard: NPR Aktif di atas grafik (1920 px sejajar Pihak yang Ditunggu)",
+    `1920: NPR Aktif ${lebar.aktif}, grafik ${lebar.grafik}, Pihak ${lebar.pihak}; 1366: NPR Aktif ${laptop.aktif}, grafik ${laptop.grafik}`,
+  );
+  cek(
+    laptop.barisPertama > 0 && laptop.barisPertama <= 820,
+    "Dashboard 1366x820: judul dan baris pertama NPR Aktif terlihat tanpa scroll",
+    `bawah baris pertama ${laptop.barisPertama} px dari 820`,
   );
 
   // 9. Berkas halaman versi lama sudah tidak ada (server baru diperbarui).
