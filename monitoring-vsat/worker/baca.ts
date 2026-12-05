@@ -234,9 +234,12 @@ async function detailGamas(db: DB, id: number) {
   const [sites, actions] = await db.batch([
     db
       .prepare(
-        `SELECT r.*, c.name AS customer_name FROM gamas_sites s
+        `SELECT r.*, c.name AS customer_name,
+           ak.id AS npr_aktif_id, ak.number AS npr_aktif_number, ak.status AS npr_aktif_status
+         FROM gamas_sites s
          JOIN remotes r ON r.id = s.remote_id
          JOIN customers c ON c.id = r.customer_id
+         LEFT JOIN nprs ak ON ak.id = (SELECT id FROM nprs WHERE remote_id = r.id AND status <> 'CLOSED' ORDER BY started_at DESC, id DESC LIMIT 1)
          WHERE s.gamas_id = ? ORDER BY r.site_id`,
       )
       .bind(id),

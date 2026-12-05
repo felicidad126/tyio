@@ -334,6 +334,13 @@ check(
     data.sites.length === 2,
   "Gamas receives a sequential number and its affected sites",
 );
+check(
+  data.sites.every(
+    (s) =>
+      "npr_aktif_id" in s && "npr_aktif_number" in s && "npr_aktif_status" in s,
+  ),
+  "Gamas detail sites carry the site's active NPR (number and status, or null)",
+);
 const earlyGamas = await request(`/api/gamas/${gamas.id}/actions`, {
   notes: "Premature",
   close: true,

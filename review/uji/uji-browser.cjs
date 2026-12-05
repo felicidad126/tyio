@@ -60,6 +60,54 @@ async function masuk(page) {
     .waitFor({ state: "detached", timeout: 10000 });
   await page.waitForTimeout(500);
 }
+// Langkah 4.2: status NPR aktif per site di panel Site Terdampak (detail Gamas).
+async function cekNprPerSiteGamas(page, label) {
+  await page.goto(BASE + "/gamas");
+  await page
+    .locator("a[href^='/gamas/']")
+    .locator("visible=true")
+    .first()
+    .waitFor();
+  // Pilih Gamas yang ada site dengan NPR aktif (data demo: Gamas campuran).
+  const hrefs = await page
+    .locator("a[href^='/gamas/']")
+    .evaluateAll((a) => [...new Set(a.map((x) => x.getAttribute("href")))]);
+  let ditemukan = null;
+  let tanpa = 0;
+  for (const h of hrefs) {
+    await page.goto(BASE + h);
+    const kotak = page.getByTestId("npr-site");
+    await kotak.first().waitFor();
+    const tautan = kotak.locator("a[href^='/npr/']");
+    if (await tautan.count()) {
+      tanpa = await kotak.filter({ hasText: "Tanpa NPR aktif" }).count();
+      ditemukan = h;
+      break;
+    }
+  }
+  if (!ditemukan) {
+    cek(
+      false,
+      `Detail Gamas (${label}): NPR aktif per site`,
+      "tidak ada Gamas dengan NPR aktif di data",
+    );
+    return;
+  }
+  const tautan = page
+    .getByTestId("npr-site")
+    .locator("a[href^='/npr/']")
+    .first();
+  const href = await tautan.getAttribute("href");
+  const teks = (await tautan.textContent()).replace(/\s+/g, " ");
+  await tautan.click();
+  await page.waitForURL(BASE + href, { timeout: 4000 }).catch(() => {});
+  cek(
+    /^NPR\/\d{4}\/\d{2}\/\d{4}\s*\([A-Za-z ]+\)$/.test(teks.trim()) &&
+      page.url() === BASE + href,
+    `Detail Gamas (${label}): NPR aktif per site berupa tautan ke NPR`,
+    `${ditemukan}; "${teks.trim()}" -> ${href}; tanpa NPR aktif=${tanpa}`,
+  );
+}
 // Langkah 4.1: cari dan saring remote di dialog TT Gamas Baru.
 async function cekGamasBaruCari(page, label) {
   await page.goto(BASE + "/gamas");
@@ -1423,6 +1471,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekMuatUlang(page, "laptop");
   await cekGalatDanDraf(page, urlNprOpen, "laptop");
   await cekGamasBaruCari(page, "laptop");
+  await cekNprPerSiteGamas(page, "laptop");
   await cekCariSite(page, "laptop", true);
   await cekPeringatanSiteAktif(page, "laptop");
 
@@ -1839,6 +1888,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekFilterHalamanLain(p, "hp");
   await cekTautanBaris(p, "hp", true);
   await cekGamasBaruCari(p, "hp");
+  await cekNprPerSiteGamas(p, "hp");
   await cekPeringatanSiteAktif(p, "hp");
 
   await browser.close();

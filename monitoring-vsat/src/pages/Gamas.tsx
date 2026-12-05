@@ -26,6 +26,7 @@ import {
   KonfirmasiTutup,
   Panel,
   StatusBadge,
+  labelStatus,
   lama,
   waktu,
   warnaDurasi,
@@ -1089,19 +1090,39 @@ export function GamasDetail() {
           >
             <ul className="divide-y">
               {sites.map((r) => (
-                <li
-                  key={r.id}
-                  className="flex items-start justify-between gap-3 px-4 py-2.5 text-sm sm:px-5"
-                >
-                  <div className="min-w-0">
-                    <div className="font-medium tabular-nums">{r.site_id}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {r.customer_name} · {r.location}
+                <li key={r.id} className="px-4 py-2.5 text-sm sm:px-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="font-medium tabular-nums">
+                        {r.site_id}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {r.customer_name} · {r.location}
+                      </div>
                     </div>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {r.jarkom}
+                    </span>
                   </div>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {r.jarkom}
-                  </span>
+                  {/* Status NPR site ini: tautan ke NPR aktif, atau keterangan kosong. */}
+                  <div className="mt-1 text-xs" data-testid="npr-site">
+                    {r.npr_aktif_id ? (
+                      <TautanDetail
+                        page="npr-detail"
+                        id={r.npr_aktif_id}
+                        className="inline-flex items-center gap-1.5 font-semibold tabular-nums hover:underline focus-visible:underline"
+                      >
+                        {r.npr_aktif_number}
+                        <span className="font-normal text-muted-foreground">
+                          ({labelStatus(r.npr_aktif_status ?? "")})
+                        </span>
+                      </TautanDetail>
+                    ) : (
+                      <span className="text-muted-foreground">
+                        Tanpa NPR aktif
+                      </span>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
