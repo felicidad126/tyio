@@ -7,7 +7,7 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 ## 1. Posisi sekarang
 
 - **Selesai:** langkah 1.1 sampai 3.5 dan 4.1 (3.4 di commit dengan pesan "Muat ulang otomatis ... (langkah 3.4)").
-- **Berikutnya:** langkah 4.4, lalu sisa fase 4 sampai 8.
+- **Berikutnya:** langkah 4.5, lalu fase 5 sampai 8 sampai 8.
 - **Tidak ada pekerjaan setengah jalan.** Semua sudah di-commit dan di-push ke `Rev-NPR-Tyio`.
 
 | Langkah | Isi | Commit | Uji browser | `test:api` |
@@ -25,7 +25,8 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 | 3.5 | Galat di atas tombol simpan, draf form (sessionStorage), tautan Lewati ke konten | `8519bf7` | 117 | 52 |
 | 4.1 | Gamas Baru: cari, saring Customer dan Jarkom, Pilih semua hasil, Kosongkan | `a988b54` | 120 | 52 |
 | 4.2 | Detail Gamas: NPR aktif per site (tautan dan status, atau "Tanpa NPR aktif"); perbaikan jam bawaan form Gamas | `95864a3`, `c49f879`, `fcbf1c9` | 123 | 53 |
-| 4.3 | Laporan SLA bulan berjalan: label "Sementara", capaian netral (abu), CSV "Sementara: ..." | lihat `git log` | 127 | 53 |
+| 4.3 | Laporan SLA bulan berjalan: label "Sementara", capaian netral (abu), CSV "Sementara: ..." | `eb95625` | 127 | 53 |
+| 4.4 | Trouble Ticket: "sejak ..." di bawah Menunggu Report (laptop dan kartu HP), warna umur | lihat `git log` | 129 | 53 |
 
 Angka di `CLAUDE.md` dan `HANDOVER-SESI.md` ("51/51", "53/53") sudah usang. Perbarui di fase 8.
 

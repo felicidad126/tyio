@@ -19,7 +19,9 @@ import {
   FieldLabel,
   PageHeader,
   StatusBadge,
+  lama,
   waktu,
+  warnaDurasi,
 } from "@/components/npr";
 import {
   BarisRingkasan,
@@ -434,9 +436,22 @@ export function TroubleTicket() {
                               </div>
                             </>
                           ) : (
-                            <span className="text-amber-700">
-                              Menunggu Report
-                            </span>
+                            <>
+                              <div className="text-amber-700">
+                                Menunggu Report
+                              </div>
+                              {/* Lama menunggu sejak TT dibuat; warna umur sama seperti durasi NPR. */}
+                              <div
+                                data-testid="sejak"
+                                className={cn(
+                                  "text-xs tabular-nums",
+                                  warnaDurasi(t.created_at) ||
+                                    "text-muted-foreground",
+                                )}
+                              >
+                                sejak {lama(t.created_at)}
+                              </div>
+                            </>
                           )}
                         </td>
                         <td className="px-4 py-3">
@@ -496,9 +511,22 @@ export function TroubleTicket() {
                             : "font-medium text-amber-700",
                         )}
                       >
-                        {t.report
-                          ? `Report diterima · ${t.technician}`
-                          : "Menunggu Report"}
+                        {t.report ? (
+                          `Report diterima · ${t.technician}`
+                        ) : (
+                          <>
+                            Menunggu Report ·{" "}
+                            <span
+                              data-testid="sejak"
+                              className={cn(
+                                "tabular-nums",
+                                warnaDurasi(t.created_at),
+                              )}
+                            >
+                              sejak {lama(t.created_at)}
+                            </span>
+                          </>
+                        )}
                       </div>
                     </TautanDetail>
                     <Button

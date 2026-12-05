@@ -60,6 +60,37 @@ async function masuk(page) {
     .waitFor({ state: "detached", timeout: 10000 });
   await page.waitForTimeout(500);
 }
+// Langkah 4.4: lama menunggu report di Trouble Ticket ("sejak 1 hari 4 jam").
+async function cekSejakTt(page, label) {
+  await page.goto(BASE + "/tt");
+  await page.locator("main h1").waitFor();
+  await page.waitForFunction(() => !document.body.innerText.includes("Memuat"));
+  await page.waitForTimeout(500);
+  const hasil = await page.evaluate(() => {
+    const terlihat = (el) => el.getClientRects().length > 0;
+    const sejak = [...document.querySelectorAll("[data-testid=sejak]")].filter(
+      terlihat,
+    );
+    const menunggu = [...document.querySelectorAll("main td, main li")]
+      .filter(terlihat)
+      .filter(
+        (e) => e.children.length < 6 && /Menunggu Report/.test(e.textContent),
+      ).length;
+    return {
+      teks: sejak.map((e) => e.textContent.replace(/\s+/g, " ").trim()),
+      menunggu,
+    };
+  });
+  cek(
+    hasil.teks.length > 0 &&
+      hasil.teks.every((t) =>
+        /^sejak \d+ (menit|jam|hari)( \d+ jam)?$/.test(t),
+      ),
+    `Trouble Ticket (${label}): TT tanpa report menampilkan "sejak ..."`,
+    `${hasil.teks.length} baris; contoh="${hasil.teks[0]}"`,
+  );
+}
+
 // Langkah 4.3: bulan berjalan di Laporan SLA berlabel Sementara dan tanpa merah/hijau.
 async function cekSlaSementara(page, label) {
   const wib = new Date(Date.now() + 7 * 3600_000);
@@ -1562,6 +1593,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekNprPerSiteGamas(page, "laptop");
   await cekJamGamasSama(page, urlGamasAktif);
   await cekSlaSementara(page, "laptop");
+  await cekSejakTt(page, "laptop");
   await cekCariSite(page, "laptop", true);
   await cekPeringatanSiteAktif(page, "laptop");
 
@@ -1980,6 +2012,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekGamasBaruCari(p, "hp");
   await cekNprPerSiteGamas(p, "hp");
   await cekSlaSementara(p, "hp");
+  await cekSejakTt(p, "hp");
   await cekPeringatanSiteAktif(p, "hp");
 
   await browser.close();
