@@ -1043,6 +1043,69 @@ async function cekKondisiNprBaru(page) {
   await page.evaluate(() => sessionStorage.clear());
 }
 
+// Langkah 5.3: satu nama "Site Terdampak" dan contoh isian di form Remote dan Customer.
+async function cekNamaSiteDanContoh(page) {
+  await page.goto(BASE + "/gamas");
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(BASE + "/gamas");
+  await page
+    .getByRole("button", { name: /TT Gamas Baru/ })
+    .first()
+    .click();
+  const dialogGamas = page.getByRole("dialog");
+  await dialogGamas.locator("textarea").first().waitFor();
+  const isi = await dialogGamas.innerText();
+  cek(
+    isi.includes("Site Terdampak") && !isi.includes("Remote Terdampak"),
+    'Gamas Baru: "Site Terdampak", tanpa "Remote Terdampak"',
+  );
+  await page.keyboard.press("Escape");
+  await page.goto(BASE + "/remote");
+  await page.getByRole("button", { name: "Tambah Remote" }).first().click();
+  const dialog = page.getByRole("dialog");
+  const siteId = dialog.locator("input[name=site_id]");
+  const awal = await siteId.getAttribute("placeholder");
+  await dialog.getByRole("combobox", { name: "Customer" }).click();
+  const opsi = page.getByRole("option").last();
+  const namaCustomer = (await opsi.innerText()).trim();
+  await opsi.click();
+  const kode = await page.evaluate(async (nama) => {
+    const r = await fetch("/api/master");
+    const d = await r.json();
+    return d.customers.find((c) => c.name === nama)?.code ?? "";
+  }, namaCustomer);
+  const sesudah = await siteId.getAttribute("placeholder");
+  const warna = await dialog
+    .locator("input[name=site_id], input[name=ip_lan]")
+    .evaluateAll((els) =>
+      els.map((e) => getComputedStyle(e, "::placeholder").color),
+    );
+  cek(
+    awal === "Mis. BSK-0404" &&
+      !!kode &&
+      kode !== "BSK" &&
+      sesudah === `Mis. ${kode}-0404` &&
+      warna.length === 2 &&
+      warna[0] === warna[1],
+    "Tambah Remote: contoh Site ID mengikuti customer; warna placeholder IP sama",
+    `${awal} -> ${sesudah}; ${warna.join(" / ")}`,
+  );
+  await page.keyboard.press("Escape");
+  await page.goto(BASE + "/customer");
+  await page.getByRole("button", { name: "Tambah Customer" }).first().click();
+  const d2 = page.getByRole("dialog");
+  const contoh = [
+    await d2.locator("input[name=code]").getAttribute("placeholder"),
+    await d2.locator("input[name=name]").getAttribute("placeholder"),
+  ];
+  cek(
+    contoh[0] === "Mis. BSK" && contoh[1] === "Mis. Bank Baskara",
+    "Tambah Customer: contoh tidak memakai nama bank sungguhan",
+    contoh.join(" / "),
+  );
+  await page.keyboard.press("Escape");
+}
+
 async function cekStatusRemote(page) {
   // Langkah 4.5: di bawah 1660 px kolom ringkas Status menggantikan kolom angka.
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -1724,6 +1787,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekStatusRemote(page);
   await cekLabelJenis(page, urlNprOpen);
   await cekKondisiNprBaru(page);
+  await cekNamaSiteDanContoh(page);
 
   // Kolom Gangguan Terakhir di Remote baru tampil mulai lebar 1880 px.
   await page.setViewportSize({ width: 1920, height: 1080 });

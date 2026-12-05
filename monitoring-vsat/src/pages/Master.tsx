@@ -480,7 +480,7 @@ export function CustomerPage() {
                 required
                 maxLength={BATAS.kodeCustomer}
                 pattern={POLA_KODE_CUSTOMER}
-                placeholder="Mis. BRI"
+                placeholder="Mis. BSK"
                 className="uppercase placeholder:normal-case"
               />
             </label>
@@ -490,7 +490,7 @@ export function CustomerPage() {
                 name="name"
                 required
                 maxLength={BATAS.namaCustomer}
-                placeholder="Mis. Bank Rakyat Nusantara"
+                placeholder="Mis. Bank Baskara"
               />
             </label>
             <Footer onBatal={() => setForm(false)} sibuk={sibuk} />
@@ -586,6 +586,10 @@ export function RemotePage() {
     customers.find((c) => c.id === id) ?? { name: "…" };
   const [form, setForm] = useState(false);
   const [jarkomBaru, setJarkomBaru] = useState("VSAT");
+  // Customer yang dipilih di form Tambah Remote: contoh Site ID mengikuti kodenya.
+  const [customerBaru, setCustomerBaru] = useState("");
+  const kodeContoh =
+    customers.find((c) => String(c.id) === customerBaru)?.code ?? "BSK";
   const [cari, setCari] = useNilaiAlamat("q");
   // Dari halaman Customer: langsung tersaring ke customer yang diklik.
   // Cari, filter, dan urutan tersimpan di alamat: /remote?customer=3.
@@ -988,7 +992,13 @@ export function RemotePage() {
         )}
       </div>
 
-      <Dialog open={form} onOpenChange={setForm}>
+      <Dialog
+        open={form}
+        onOpenChange={(buka) => {
+          setForm(buka);
+          if (!buka) setCustomerBaru("");
+        }}
+      >
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Tambah Remote</DialogTitle>
@@ -1019,7 +1029,12 @@ export function RemotePage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
                 <div>
                   <FieldLabel>Customer</FieldLabel>
-                  <Select name="customer_id" required>
+                  <Select
+                    name="customer_id"
+                    required
+                    value={customerBaru}
+                    onValueChange={setCustomerBaru}
+                  >
                     <SelectTrigger aria-label="Customer">
                       <SelectValue placeholder="Pilih Customer" />
                     </SelectTrigger>
@@ -1058,7 +1073,7 @@ export function RemotePage() {
                     name="site_id"
                     required
                     maxLength={BATAS.siteId}
-                    placeholder="Mis. BRI-SBY-014"
+                    placeholder={`Mis. ${kodeContoh}-0404`}
                   />
                 </label>
                 <label>
@@ -1102,7 +1117,7 @@ export function RemotePage() {
                     required
                     maxLength={BATAS.ipLan}
                     placeholder="192.0.2.10"
-                    className="font-mono"
+                    className="font-mono placeholder:text-muted-foreground"
                   />
                 </label>
                 <label>

@@ -182,7 +182,7 @@ function FormGamas({
             <FieldLabel
               hint={`${dipilih.length} dipilih, minimal 1, maks. ${BATAS.siteGamas}`}
             >
-              Remote Terdampak
+              Site Terdampak
             </FieldLabel>
             <div className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] [&>*]:min-w-0">
               <div className="relative">
