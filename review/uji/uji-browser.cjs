@@ -60,6 +60,62 @@ async function masuk(page) {
     .waitFor({ state: "detached", timeout: 10000 });
   await page.waitForTimeout(500);
 }
+// Langkah 3.4: muat ulang otomatis tiap 60 detik di Dashboard, daftar NPR, TT,
+// dan Gamas (jam Playwright dimajukan). Detail NPR tidak boleh dimuat ulang.
+async function cekMuatUlang(page, label) {
+  const daftar = [
+    ["Dashboard", "/", "/api/dashboard"],
+    ["NPR", "/npr", "/api/nprs"],
+    ["TT", "/tt", "/api/tickets"],
+    ["Gamas", "/gamas", "/api/gamas"],
+  ];
+  await page.clock.install({ time: new Date() });
+  let jumlah = 0;
+  let pathDetail = 0;
+  const hitung = (r) => {
+    const u = new URL(r.url()).pathname;
+    if (u === daftar.find((d) => d[0] === aktif)?.[2]) jumlah++;
+    if (/^\/api\/nprs\/\d+$/.test(u)) pathDetail++;
+  };
+  let aktif = "";
+  page.on("request", hitung);
+  for (const [nama, alamat] of daftar) {
+    aktif = nama;
+    await page.goto(BASE + alamat);
+    const tanda = page.getByTestId("diperbarui");
+    await tanda.waitFor({ timeout: 8000 });
+    const awal = await tanda.textContent();
+    const sebelum = jumlah;
+    await page.clock.runFor(61000);
+    await page.waitForTimeout(800);
+    const akhir = await tanda.textContent();
+    const tanpaMemuat = !(await page.getByText("Memuat data").count());
+    cek(
+      jumlah === sebelum + 1 && awal !== akhir && tanpaMemuat,
+      `Muat ulang otomatis ${nama} (${label})`,
+      `permintaan +${jumlah - sebelum}; "${awal}" -> "${akhir}"`,
+    );
+  }
+  // Detail NPR: tidak ada muat ulang otomatis (isian form bisa terhapus).
+  await page.goto(BASE + "/npr");
+  const baris = page
+    .locator("a[href^='/npr/']")
+    .locator("visible=true")
+    .first();
+  await baris.waitFor();
+  await baris.click();
+  await page.waitForURL(/\/npr\/\d+$/);
+  await page.waitForTimeout(500);
+  const awalDetail = pathDetail;
+  await page.clock.runFor(130000);
+  await page.waitForTimeout(500);
+  cek(
+    pathDetail === awalDetail,
+    `Detail NPR tidak dimuat ulang otomatis (${label})`,
+    `permintaan detail +${pathDetail - awalDetail}`,
+  );
+  page.off("request", hitung);
+}
 // Langkah 1.1: isian tab Close dan Eskalasi di detail NPR yang belum Closed.
 async function cekIsianClose(page, url, label, tutupSungguhan = false) {
   await page.goto(url);
@@ -1198,6 +1254,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekFilterAlamat(page, "laptop");
   await cekFilterHalamanLain(page, "laptop");
   await cekTautanBaris(page, "laptop", false);
+  await cekMuatUlang(page, "laptop");
   await cekCariSite(page, "laptop", true);
   await cekPeringatanSiteAktif(page, "laptop");
 

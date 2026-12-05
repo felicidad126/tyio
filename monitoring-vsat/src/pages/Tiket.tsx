@@ -145,7 +145,12 @@ export function TroubleTicket() {
   const [per, setPer] = useNilaiAlamat("per", "25", ["10", "25", "50"]);
   const [halaman, setHalaman] = useHalamanAlamat();
   // Semua TT (maks. 500 terbaru) diambil sekali; cari, filter, dan urut di browser.
-  const data = useMuat<{ rows: TicketRow[] }>("/api/tickets", api, versi);
+  const data = useMuat<{ rows: TicketRow[] }>(
+    "/api/tickets",
+    api,
+    versi,
+    60_000,
+  );
 
   const hasil = useMemo(() => {
     const semua = (data.data?.rows ?? []).map(keBaris);
@@ -219,6 +224,7 @@ export function TroubleTicket() {
       <PageHeader
         title="Trouble Ticket"
         desc="TT dibuat dari tindakan Eskalasi Service pada NPR."
+        diperbarui={data.diperbarui}
       />
 
       <div className="rounded-md border bg-card">

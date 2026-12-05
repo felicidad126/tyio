@@ -254,6 +254,7 @@ export function NprList() {
     `/api/nprs?${query}`,
     api,
     versi,
+    60_000,
   );
   const hasil = daftar.data?.rows ?? [];
   const total = daftar.data?.total ?? 0;
@@ -333,6 +334,7 @@ export function NprList() {
       <PageHeader
         title="NPR"
         desc="Semua laporan gangguan jaringan."
+        diperbarui={daftar.diperbarui}
         actions={
           <>
             <Button

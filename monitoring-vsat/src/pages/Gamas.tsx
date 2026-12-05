@@ -276,7 +276,7 @@ export function GamasList() {
   const { go, api, versi } = useApp();
   const unduhPdf = usePdfGamas();
   // Semua TT Gamas (maks. 500 terbaru) diambil sekali; cari, filter, dan urut di browser.
-  const data = useMuat<{ rows: Gamas[] }>("/api/gamas", api, versi);
+  const data = useMuat<{ rows: Gamas[] }>("/api/gamas", api, versi, 60_000);
   const [form, setForm] = useState(false);
   // Cari, filter, urutan, dan halaman tersimpan di alamat (/gamas?status=…).
   const [cari, setCari] = useNilaiAlamat("q");
@@ -362,6 +362,7 @@ export function GamasList() {
       <PageHeader
         title="TT Gamas"
         desc="Gangguan massal yang mengenai banyak site sekaligus."
+        diperbarui={data.diperbarui}
         actions={tombolBaru}
       />
 

@@ -125,11 +125,14 @@ export function PageHeader({
   desc,
   actions,
   back,
+  diperbarui,
 }: {
   title: ReactNode;
   desc?: ReactNode;
   actions?: ReactNode;
   back?: ReactNode;
+  // Waktu data terakhir diterima (ms); 0 atau kosong = tidak ditampilkan.
+  diperbarui?: number;
 }) {
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -139,6 +142,19 @@ export function PageHeader({
           {title}
         </h1>
         {desc && <p className="mt-1 text-sm text-muted-foreground">{desc}</p>}
+        {!!diperbarui && (
+          <p
+            className="mt-0.5 text-xs text-muted-foreground"
+            data-testid="diperbarui"
+          >
+            Diperbarui{" "}
+            {new Date(diperbarui).toLocaleTimeString("id-ID", {
+              timeZone: "Asia/Jakarta",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </p>
+        )}
       </div>
       {actions && (
         <div className="flex flex-wrap items-center gap-2">{actions}</div>

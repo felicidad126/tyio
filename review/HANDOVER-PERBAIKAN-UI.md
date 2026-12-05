@@ -6,9 +6,8 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 
 ## 1. Posisi sekarang
 
-- **Selesai dan terpasang:** langkah 1.1 sampai 3.3. Commit terakhir `3bdb7d2`, CI "Periksa NPR"
-  hijau, `/api/health` menunjukkan `3bdb7d2`.
-- **Berikutnya:** langkah 3.4 (muat ulang otomatis), lalu 3.5, lalu fase 4 sampai 8.
+- **Selesai:** langkah 1.1 sampai 3.4 (3.4 di commit dengan pesan "Muat ulang otomatis ... (langkah 3.4)").
+- **Berikutnya:** langkah 3.5, lalu fase 4 sampai 8.
 - **Tidak ada pekerjaan setengah jalan.** Semua sudah di-commit dan di-push ke `Rev-NPR-Tyio`.
 
 | Langkah | Isi | Commit | Uji browser | `test:api` |
@@ -22,6 +21,7 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 | 3.1 | Filter daftar NPR di alamat | `47a07dc` | 87 | 52 |
 | 3.2 | Filter di TT, Gamas, Customer, Remote, SLA, Pengguna | `d6d499c` | 99 | 52 |
 | 3.3 | Nomor dokumen dan kartu HP menjadi tautan | `3bdb7d2` | 109 | 52 |
+| 3.4 | Muat ulang otomatis 60 detik (Dashboard, NPR, TT, Gamas), "Diperbarui HH.MM" | lihat `git log` | 114 | 52 |
 
 Angka di `CLAUDE.md` dan `HANDOVER-SESI.md` ("51/51", "53/53") sudah usang. Perbarui di fase 8.
 
@@ -153,7 +153,7 @@ dengan bawaan tidak ditulis. `go()` (pushState) ke halaman yang sama mengosongka
 
 ## 8. Langkah berikutnya
 
-### 3.4 Muat ulang otomatis (S), diblokir oleh 3.1 (sudah selesai)
+### 3.4 Muat ulang otomatis (SELESAI; `useMuat(path, api, versi, segarkan)` mengembalikan `diperbarui`, `PageHeader` punya prop `diperbarui`)
 
 - `useMuat` (`src/useMuat.ts`) mendapat opsi `segarkan` (ms): muat ulang diam-diam, data lama tetap
   tampil, tanda memuat tidak muncul; juga saat tab kembali aktif (`visibilitychange`), berhenti
