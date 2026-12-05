@@ -742,6 +742,9 @@ export function RemotePage() {
                   <col className="hidden w-[100px] min-[1660px]:table-column" />
                   <col className="hidden w-[115px] min-[1660px]:table-column" />
                   <col className="hidden w-[125px] min-[1660px]:table-column" />
+                  {/* Layar laptop (di bawah 1660 px): kolom ringkas Status
+                      menggantikan tiga kolom angka. */}
+                  <col className="w-[120px] min-[1660px]:hidden" />
                 </colgroup>
                 <thead>
                   <tr className="border-b text-left text-xs text-muted-foreground">
@@ -788,6 +791,12 @@ export function RemotePage() {
                     >
                       SLA Bulan Ini
                     </KepalaUrut>
+                    <th
+                      data-testid="kepala-status"
+                      className="px-4 py-2 font-medium min-[1660px]:hidden"
+                    >
+                      Status
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -884,6 +893,25 @@ export function RemotePage() {
                               )}
                             >
                               {st.sla === null ? "—" : persen(st.sla)}
+                            </td>
+                            <td
+                              data-testid="status-site"
+                              className="px-4 py-3 min-[1660px]:hidden"
+                            >
+                              {st.aktif > 0 &&
+                                (r.npr_aktif_id ? (
+                                  <TautanDetail
+                                    page="npr-detail"
+                                    id={r.npr_aktif_id}
+                                    className="inline-block rounded bg-rose-100 px-1.5 py-0.5 text-xs font-medium text-rose-800 hover:underline focus-visible:underline"
+                                  >
+                                    NPR aktif
+                                  </TautanDetail>
+                                ) : (
+                                  <span className="inline-block rounded bg-rose-100 px-1.5 py-0.5 text-xs font-medium text-rose-800">
+                                    NPR aktif
+                                  </span>
+                                ))}
                             </td>
                           </>
                         );

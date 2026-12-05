@@ -965,6 +965,53 @@ async function cekFilterHalamanLain(page, label) {
   }
 }
 // Langkah 3.3: nomor dokumen di tabel (laptop) dan kartu (HP) adalah tautan <a href>.
+async function cekStatusRemote(page) {
+  // Langkah 4.5: di bawah 1660 px kolom ringkas Status menggantikan kolom angka.
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto(BASE + "/remote");
+  await page.waitForSelector("table tbody tr");
+  await page.waitForTimeout(600);
+  const h = await page.evaluate(() => {
+    const th = [...document.querySelectorAll("table thead th")];
+    const status = th.find((t) => t.innerText.trim() === "Status");
+    const sel = [...document.querySelectorAll("[data-testid=status-site]")];
+    const lebar = th
+      .slice(0, 5)
+      .map((t) => Math.round(t.getBoundingClientRect().width));
+    const wrap = document.querySelector("table").parentElement;
+    return {
+      tampil: !!status && status.getBoundingClientRect().width > 0,
+      baris: sel.length,
+      tautan: sel.filter((c) => c.querySelector("a[href^='/npr/']")).length,
+      kosong: sel.filter((c) => c.innerText.trim() === "").length,
+      lebar,
+      meluber: wrap.scrollWidth > wrap.clientWidth + 1,
+    };
+  });
+  const lebarTetap = [145, 250, 80, 205, 120].every(
+    (w, i) => Math.abs(w - h.lebar[i]) <= 1,
+  );
+  cek(
+    h.tampil && h.baris > 0 && h.tautan > 0 && h.tautan + h.kosong === h.baris,
+    "Remote 1366 px: kolom Status berisi tautan NPR aktif atau kosong",
+    `${h.baris} site, ${h.tautan} tautan, ${h.kosong} kosong`,
+  );
+  cek(
+    lebarTetap && !h.meluber,
+    "Remote 1366 px: lebar kolom lain tetap dan tabel tidak meluber",
+    `lebar ${h.lebar.join("/")}, meluber ${h.meluber}`,
+  );
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.waitForTimeout(300);
+  const tersembunyi = await page.evaluate(() => {
+    const th = [...document.querySelectorAll("table thead th")].find(
+      (t) => t.innerText.trim() === "Status",
+    );
+    return !th || th.getBoundingClientRect().width === 0;
+  });
+  cek(tersembunyi, "Remote 1920 px: kolom Status ringkas tersembunyi");
+}
+
 async function cekTautanBaris(page, label, hp) {
   const daftar = hp
     ? [
@@ -1596,6 +1643,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekSejakTt(page, "laptop");
   await cekCariSite(page, "laptop", true);
   await cekPeringatanSiteAktif(page, "laptop");
+  await cekStatusRemote(page);
 
   // Kolom Gangguan Terakhir di Remote baru tampil mulai lebar 1880 px.
   await page.setViewportSize({ width: 1920, height: 1080 });
