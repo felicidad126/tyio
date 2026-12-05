@@ -828,6 +828,10 @@ export function GamasDetail() {
     versi,
   );
   const [tutup, setTutup] = useState(false);
+  // Satu jam untuk Waktu Perkembangan dan Kembali Online. Bila dihitung terpisah,
+  // menit yang berganti di antaranya membuat Kembali Online lebih akhir dari
+  // waktu Close dan server menolaknya.
+  const [jamForm] = useState(() => sekarangWib());
   const [konfirmasiTutup, setKonfirmasiTutup] = useState<{
     form: HTMLFormElement;
     online: string;
@@ -1009,7 +1013,7 @@ export function GamasDetail() {
                     <WaktuInput
                       label="Waktu Perkembangan"
                       name="occurred_at"
-                      defaultValue={sekarangWib()}
+                      defaultValue={jamForm}
                       required
                     />
                   </div>
@@ -1019,7 +1023,7 @@ export function GamasDetail() {
                       <WaktuInput
                         label="Kembali Online"
                         name="online_at"
-                        defaultValue={sekarangWib()}
+                        defaultValue={jamForm}
                         required
                       />
                     </div>

@@ -24,7 +24,7 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 | 3.4 | Muat ulang otomatis 60 detik (Dashboard, NPR, TT, Gamas), "Diperbarui HH.MM" | `b20d5b5` | 114 | 52 |
 | 3.5 | Galat di atas tombol simpan, draf form (sessionStorage), tautan Lewati ke konten | `8519bf7` | 117 | 52 |
 | 4.1 | Gamas Baru: cari, saring Customer dan Jarkom, Pilih semua hasil, Kosongkan | `a988b54` | 120 | 52 |
-| 4.2 | Detail Gamas: NPR aktif per site (tautan dan status, atau "Tanpa NPR aktif") | lihat `git log` | 122 | 53 |
+| 4.2 | Detail Gamas: NPR aktif per site (tautan dan status, atau "Tanpa NPR aktif"); perbaikan jam bawaan form Gamas | `95864a3` + perbaikan (lihat `git log`) | 123 | 53 |
 
 Angka di `CLAUDE.md` dan `HANDOVER-SESI.md` ("51/51", "53/53") sudah usang. Perbarui di fase 8.
 

@@ -60,6 +60,35 @@ async function masuk(page) {
     .waitFor({ state: "detached", timeout: 10000 });
   await page.waitForTimeout(500);
 }
+// Jam bawaan form Gamas: Waktu Perkembangan dan Kembali Online harus sama walau
+// menit berganti sebelum kotak Tutup dicentang (dulu server menolak dengan 400).
+async function cekJamGamasSama(page, url) {
+  const ctx = await page
+    .context()
+    .browser()
+    .newContext({
+      storageState: await page.context().storageState(),
+      viewport: { width: 1366, height: 820 },
+    });
+  const p2 = await ctx.newPage();
+  await p2.clock.install({ time: new Date() });
+  await p2.goto(url);
+  const form = p2.locator("main form").last();
+  await form.waitFor();
+  await p2.clock.runFor(61000);
+  await form.getByRole("checkbox").click();
+  const jam = form.locator("input[placeholder='hh:mm']");
+  await jam.nth(1).waitFor();
+  const a = await jam.nth(0).inputValue();
+  const b = await jam.nth(1).inputValue();
+  await ctx.close();
+  cek(
+    a !== "" && a === b,
+    "Gamas: Waktu Perkembangan dan Kembali Online berjam sama walau menit berganti",
+    `perkembangan=${a}; online=${b}`,
+  );
+}
+
 // Langkah 4.2: status NPR aktif per site di panel Site Terdampak (detail Gamas).
 async function cekNprPerSiteGamas(page, label) {
   await page.goto(BASE + "/gamas");
@@ -1472,6 +1501,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekGalatDanDraf(page, urlNprOpen, "laptop");
   await cekGamasBaruCari(page, "laptop");
   await cekNprPerSiteGamas(page, "laptop");
+  await cekJamGamasSama(page, urlGamasAktif);
   await cekCariSite(page, "laptop", true);
   await cekPeringatanSiteAktif(page, "laptop");
 
