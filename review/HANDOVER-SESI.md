@@ -8,6 +8,10 @@ commit `a7db2b6` (batas isian bersama), dipasang otomatis (build ulang) oleh cro
 
 Tidak ada pekerjaan yang setengah jalan. Semua sudah di-commit, di-push, dan terpasang di server.
 
+**Perbaikan UI/UX hasil critique (4 Desember 2026) sedang berjalan.** Baca
+`review/HANDOVER-PERBAIKAN-UI.md` lebih dulu: posisi terakhir (langkah 1.1 sampai 3.3 selesai),
+cara push, cara uji, dan langkah berikutnya (3.4). Rencananya di `review/RENCANA-PERBAIKAN-UI.md`.
+
 **Langkah pertama sesi baru:**
 
 1. `git fetch origin Rev-NPR-Tyio && git status -sb`. Harus di branch `Rev-NPR-Tyio` dan sama
