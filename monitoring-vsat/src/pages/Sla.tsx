@@ -227,11 +227,37 @@ export function LaporanSla() {
   const [hariIni] = useState(() =>
     new Date(Date.now() + 7 * 3600_000).getUTCDate(),
   );
+  // Bulan berjalan belum final: capaian netral (abu) dan berlabel "Sementara",
+  // supaya angka yang masih berubah tidak terbaca sebagai hasil akhir.
+  const warnaCapaian = (capai: boolean) =>
+    berjalan
+      ? { teks: "text-muted-foreground", tanda: "bg-slate-400" }
+      : capai
+        ? { teks: "text-emerald-700", tanda: "bg-emerald-600" }
+        : { teks: "text-rose-700", tanda: "bg-rose-600" };
+  const labelCapaian = (capai: boolean) =>
+    berjalan
+      ? `Sementara: ${capai ? "tercapai" : "di bawah target"}`
+      : capai
+        ? "Tercapai"
+        : "Di Bawah Target";
 
   return (
     <>
       <PageHeader
-        title="Laporan SLA"
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            Laporan SLA
+            {berjalan && (
+              <span
+                data-testid="label-sementara"
+                className="rounded-sm bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
+              >
+                Sementara
+              </span>
+            )}
+          </span>
+        }
         desc="Ketersediaan layanan tiap site dalam satu bulan, dihitung otomatis dari data NPR dan TT Gamas."
         actions={
           <>
@@ -258,7 +284,7 @@ export function LaporanSla() {
                     Math.round(r.total_minutes),
                     Math.round(r.downtime_minutes),
                     r.sla.toFixed(2),
-                    r.sla >= target ? "Tercapai" : "Di bawah target",
+                    `${berjalan ? "Sementara: " : ""}${r.sla >= target ? (berjalan ? "tercapai" : "Tercapai") : berjalan ? "di bawah target" : "Di bawah target"}`,
                   ]),
                 ])
               }
@@ -288,13 +314,13 @@ export function LaporanSla() {
               "Rata-rata SLA",
               persen(rata),
               `${semua.length} site`,
-              rata < target ? "text-rose-700" : "",
+              rata < target && !berjalan ? "text-rose-700" : "",
             ],
             [
               "Di Bawah Target",
               `${dibawah} site`,
               `dari ${semua.length} site`,
-              dibawah ? "text-rose-700" : "",
+              dibawah && !berjalan ? "text-rose-700" : "",
             ],
             [
               "Total Downtime TM",
@@ -475,7 +501,7 @@ export function LaporanSla() {
                         <td
                           className={cn(
                             "px-4 py-3 text-right font-semibold tabular-nums",
-                            !capai && "text-rose-700",
+                            !capai && !berjalan && "text-rose-700",
                           )}
                         >
                           {persen(r.sla)}
@@ -484,18 +510,18 @@ export function LaporanSla() {
                           <span
                             className={cn(
                               "inline-flex items-center gap-2 font-semibold",
-                              capai ? "text-emerald-700" : "text-rose-700",
+                              warnaCapaian(capai).teks,
                             )}
                           >
                             <span
                               className={cn(
                                 "size-2 shrink-0",
-                                capai ? "bg-emerald-600" : "bg-rose-600",
+                                warnaCapaian(capai).tanda,
                               )}
                             />
-                            {capai ? "Tercapai" : "Di Bawah Target"}
+                            {labelCapaian(capai)}
                           </span>
-                          {!capai && (
+                          {!capai && !berjalan && (
                             <div className="mt-0.5 pl-4 text-xs text-muted-foreground tabular-nums">
                               selisih{" "}
                               {(target - r.sla).toLocaleString("id-ID", {
@@ -525,7 +551,7 @@ export function LaporanSla() {
                       <span
                         className={cn(
                           "text-sm font-semibold tabular-nums",
-                          !capai && "text-rose-700",
+                          !capai && !berjalan && "text-rose-700",
                         )}
                       >
                         {persen(r.sla)}
@@ -545,10 +571,10 @@ export function LaporanSla() {
                       <span
                         className={cn(
                           "font-semibold",
-                          capai ? "text-emerald-700" : "text-rose-700",
+                          warnaCapaian(capai).teks,
                         )}
                       >
-                        {capai ? "Tercapai" : "Di Bawah Target"}
+                        {labelCapaian(capai)}
                       </span>
                     </div>
                   </li>

@@ -60,6 +60,59 @@ async function masuk(page) {
     .waitFor({ state: "detached", timeout: 10000 });
   await page.waitForTimeout(500);
 }
+// Langkah 4.3: bulan berjalan di Laporan SLA berlabel Sementara dan tanpa merah/hijau.
+async function cekSlaSementara(page, label) {
+  const wib = new Date(Date.now() + 7 * 3600_000);
+  const lalu = new Date(
+    Date.UTC(wib.getUTCFullYear(), wib.getUTCMonth() - 1, 1),
+  );
+  const bulanLalu = `${lalu.getUTCFullYear()}-${String(lalu.getUTCMonth() + 1).padStart(2, "0")}`;
+  const ukur = async (alamat) => {
+    await page.goto(BASE + alamat);
+    await page.locator("main h1").waitFor();
+    await page.waitForFunction(
+      () => !document.body.innerText.includes("Memuat"),
+      null,
+      { timeout: 8000 },
+    );
+    await page.waitForTimeout(400);
+    return page.evaluate(() => {
+      const main = document.querySelector("main");
+      const terlihat = (el) => el.getClientRects().length > 0;
+      const hitung = (kelas) =>
+        [...main.querySelectorAll(kelas)].filter(terlihat).length;
+      const capaian = [...main.querySelectorAll("tbody td, li span")]
+        .filter(terlihat)
+        .map((e) => e.textContent.trim())
+        .filter((t) => /^(Sementara: )?(tercapai|di bawah target)$/i.test(t));
+      return {
+        sementara: !!main.querySelector("[data-testid=label-sementara]"),
+        merah: hitung(".text-rose-700"),
+        hijau: hitung(".text-emerald-700"),
+        capaian,
+      };
+    });
+  };
+  const ini = await ukur("/sla");
+  const sebelumnya = await ukur(`/sla?bulan=${bulanLalu}`);
+  cek(
+    ini.sementara &&
+      ini.merah === 0 &&
+      ini.hijau === 0 &&
+      ini.capaian.length > 0 &&
+      ini.capaian.every((t) => t.startsWith("Sementara: ")),
+    `Laporan SLA bulan ini (${label}): berlabel Sementara, capaian netral`,
+    `merah=${ini.merah}; hijau=${ini.hijau}; capaian=${ini.capaian.length}; contoh="${ini.capaian[0]}"`,
+  );
+  cek(
+    !sebelumnya.sementara &&
+      sebelumnya.merah + sebelumnya.hijau > 0 &&
+      sebelumnya.capaian.every((t) => !t.startsWith("Sementara")),
+    `Laporan SLA bulan lalu (${label}): tanpa label Sementara, tetap merah/hijau`,
+    `${bulanLalu}; merah=${sebelumnya.merah}; hijau=${sebelumnya.hijau}; capaian=${sebelumnya.capaian.length}`,
+  );
+}
+
 // Jam bawaan form Gamas: Waktu Perkembangan dan Kembali Online harus sama walau
 // menit berganti sebelum kotak Tutup dicentang (dulu server menolak dengan 400).
 async function cekJamGamasSama(page, url) {
@@ -1508,6 +1561,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekGamasBaruCari(page, "laptop");
   await cekNprPerSiteGamas(page, "laptop");
   await cekJamGamasSama(page, urlGamasAktif);
+  await cekSlaSementara(page, "laptop");
   await cekCariSite(page, "laptop", true);
   await cekPeringatanSiteAktif(page, "laptop");
 
@@ -1925,6 +1979,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekTautanBaris(p, "hp", true);
   await cekGamasBaruCari(p, "hp");
   await cekNprPerSiteGamas(p, "hp");
+  await cekSlaSementara(p, "hp");
   await cekPeringatanSiteAktif(p, "hp");
 
   await browser.close();
