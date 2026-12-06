@@ -18,6 +18,7 @@ import {
   EmptyState,
   FieldLabel,
   PageHeader,
+  Penanda,
   StatusBadge,
   lama,
   waktu,
@@ -437,8 +438,8 @@ export function TroubleTicket() {
                             </>
                           ) : (
                             <>
-                              <div className="text-amber-700">
-                                Menunggu Report
+                              <div>
+                                <Penanda nada="amber">Menunggu Report</Penanda>
                               </div>
                               {/* Lama menunggu sejak TT dibuat; warna umur sama seperti durasi NPR. */}
                               <div
@@ -515,7 +516,7 @@ export function TroubleTicket() {
                           `Report diterima · ${t.technician}`
                         ) : (
                           <>
-                            Menunggu Report ·{" "}
+                            <Penanda nada="amber">Menunggu Report</Penanda> ·{" "}
                             <span
                               data-testid="sejak"
                               className={cn(

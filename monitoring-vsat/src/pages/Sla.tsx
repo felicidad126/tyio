@@ -14,7 +14,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { EmptyState, FieldLabel, PageHeader } from "@/components/npr";
+import {
+  EmptyState,
+  FieldLabel,
+  PageHeader,
+  Penanda,
+  Ringkasan,
+} from "@/components/npr";
 import {
   BarisRingkasan,
   KepalaUrut,
@@ -229,12 +235,8 @@ export function LaporanSla() {
   );
   // Bulan berjalan belum final: capaian netral (abu) dan berlabel "Sementara",
   // supaya angka yang masih berubah tidak terbaca sebagai hasil akhir.
-  const warnaCapaian = (capai: boolean) =>
-    berjalan
-      ? { teks: "text-muted-foreground", tanda: "bg-slate-400" }
-      : capai
-        ? { teks: "text-emerald-700", tanda: "bg-emerald-600" }
-        : { teks: "text-rose-700", tanda: "bg-rose-600" };
+  const nadaCapaian = (capai: boolean) =>
+    berjalan ? "abu" : capai ? "emerald" : "rose";
   const labelCapaian = (capai: boolean) =>
     berjalan
       ? `Sementara: ${capai ? "tercapai" : "di bawah target"}`
@@ -299,59 +301,42 @@ export function LaporanSla() {
       />
 
       {semua.length > 0 && (
-        <dl className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-border md:grid-cols-5">
-          {[
-            [
-              "Periode",
-              namaBulan(bulan),
-              berjalan
-                ? `1–${hariIni} ${NAMA_BULAN[Number(bulan.slice(5, 7)) - 1].slice(0, 3)}, masih berjalan`
-                : "Satu bulan penuh",
-              "",
-            ],
-            ["Target SLA", persen(target), "Per site, per bulan", ""],
-            [
-              "Rata-rata SLA",
-              persen(rata),
-              `${semua.length} site`,
-              rata < target && !berjalan ? "text-rose-700" : "",
-            ],
-            [
-              "Di Bawah Target",
-              `${dibawah} site`,
-              `dari ${semua.length} site`,
-              dibawah && !berjalan ? "text-rose-700" : "",
-            ],
-            [
-              "Total Downtime TM",
-              jamMenit(totalDown),
-              `${angka(totalDown)} menit`,
-              "",
-            ],
-          ].map(([label, nilai, ket, warna]) => (
-            // HP: 5 kotak dalam 2 kolom, kotak terakhir dibuat selebar 2 kolom
-            // supaya tidak ada kotak kosong.
-            <div
-              key={label}
-              className="min-w-0 bg-card px-4 py-3 last:col-span-2 md:last:col-span-1"
-            >
-              <dt className="text-xs font-medium text-muted-foreground">
-                {label}
-              </dt>
-              <dd
-                className={cn(
-                  "mt-1 break-words text-sm font-semibold tabular-nums",
-                  warna,
-                )}
-              >
-                {nilai}
-              </dd>
-              <dd className="mt-0.5 break-words text-xs text-muted-foreground">
-                {ket}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <div className="mb-5">
+          <Ringkasan
+            titik="md"
+            items={[
+              {
+                label: "Periode",
+                value: namaBulan(bulan),
+                hint: berjalan
+                  ? `1–${hariIni} ${NAMA_BULAN[Number(bulan.slice(5, 7)) - 1].slice(0, 3)}, masih berjalan`
+                  : "Satu bulan penuh",
+              },
+              {
+                label: "Target SLA",
+                value: persen(target),
+                hint: "Per site, per bulan",
+              },
+              {
+                label: "Rata-rata SLA",
+                value: persen(rata),
+                hint: `${semua.length} site`,
+                warna: rata < target && !berjalan ? "text-rose-700" : "",
+              },
+              {
+                label: "Di Bawah Target",
+                value: `${dibawah} site`,
+                hint: `dari ${semua.length} site`,
+                warna: dibawah && !berjalan ? "text-rose-700" : "",
+              },
+              {
+                label: "Total Downtime TM",
+                value: jamMenit(totalDown),
+                hint: `${angka(totalDown)} menit`,
+              },
+            ]}
+          />
+        </div>
       )}
 
       <div className="rounded-md border bg-card">
@@ -507,20 +492,9 @@ export function LaporanSla() {
                           {persen(r.sla)}
                         </td>
                         <td className="px-4 py-3">
-                          <span
-                            className={cn(
-                              "inline-flex items-center gap-2 font-semibold",
-                              warnaCapaian(capai).teks,
-                            )}
-                          >
-                            <span
-                              className={cn(
-                                "size-2 shrink-0",
-                                warnaCapaian(capai).tanda,
-                              )}
-                            />
+                          <Penanda nada={nadaCapaian(capai)}>
                             {labelCapaian(capai)}
-                          </span>
+                          </Penanda>
                           {!capai && !berjalan && (
                             <div className="mt-0.5 pl-4 text-xs text-muted-foreground tabular-nums">
                               selisih{" "}
@@ -568,14 +542,9 @@ export function LaporanSla() {
                           ? jamMenit(r.downtime_minutes)
                           : "tidak ada"}
                       </span>
-                      <span
-                        className={cn(
-                          "font-semibold",
-                          warnaCapaian(capai).teks,
-                        )}
-                      >
+                      <Penanda nada={nadaCapaian(capai)}>
                         {labelCapaian(capai)}
-                      </span>
+                      </Penanda>
                     </div>
                   </li>
                 );

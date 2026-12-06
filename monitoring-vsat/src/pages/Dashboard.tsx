@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { ArrowRight, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   PageHeader,
   Panel,
+  Ringkasan,
   StatusBadge,
   lama,
   waktu,
@@ -14,53 +15,6 @@ import { useApp } from "@/lib/app";
 import { labelJenis, type Dashboard as DataDashboard } from "@/lib/tipe";
 import { cn } from "@/lib/utils";
 import { useMuat } from "@/useMuat";
-
-// Ringkasan: satu strip bersekat empat. Angka diberi warna hanya jika
-// perlu perhatian.
-function Ringkasan({
-  items,
-}: {
-  items: {
-    label: string;
-    value: number;
-    hint: string;
-    warna?: string;
-    onClick: () => void;
-  }[];
-}) {
-  return (
-    <div className="grid grid-cols-2 overflow-hidden rounded-md border bg-card xl:grid-cols-4">
-      {items.map((it, i) => (
-        <button
-          key={it.label}
-          onClick={it.onClick}
-          className={cn(
-            "group flex flex-col items-start px-5 py-4 text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/60 focus-visible:outline-none",
-            i % 2 === 1 && "border-l",
-            i >= 2 && "border-t xl:border-t-0",
-            i === 2 && "xl:border-l",
-          )}
-        >
-          <span className="text-[13px] font-medium text-muted-foreground">
-            {it.label}
-          </span>
-          <span
-            className={cn(
-              "mt-1.5 text-[28px] font-bold leading-none tabular-nums",
-              it.value > 0 && it.warna,
-            )}
-          >
-            {it.value}
-          </span>
-          <span className="mt-2 flex w-full items-center justify-between gap-2 text-xs text-muted-foreground">
-            {it.hint}
-            <ArrowRight className="size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
-          </span>
-        </button>
-      ))}
-    </div>
-  );
-}
 
 // Grafik batang dengan sumbu angka dan garis bantu, supaya tinggi batang
 // bisa dibaca nilainya.

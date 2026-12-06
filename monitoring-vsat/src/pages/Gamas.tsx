@@ -25,6 +25,7 @@ import {
   PageHeader,
   KonfirmasiTutup,
   Panel,
+  Penanda,
   StatusBadge,
   labelStatus,
   lama,
@@ -666,9 +667,7 @@ export function GamasList() {
                         {g.report ? (
                           "Sudah Diterima"
                         ) : (
-                          <span className="text-amber-700">
-                            Menunggu Report
-                          </span>
+                          <Penanda nada="amber">Menunggu Report</Penanda>
                         )}
                       </td>
                       <td className="px-4 py-3">
@@ -724,9 +723,11 @@ export function GamasList() {
                           : "font-medium text-amber-700",
                       )}
                     >
-                      {g.report
-                        ? `Selesai dalam ${lama(g.started_at, g.online_at)}`
-                        : "Menunggu Report"}
+                      {g.report ? (
+                        `Selesai dalam ${lama(g.started_at, g.online_at)}`
+                      ) : (
+                        <Penanda nada="amber">Menunggu Report</Penanda>
+                      )}
                     </div>
                   </TautanDetail>
                   <Button
@@ -933,10 +934,13 @@ export function GamasDetail() {
             <dd
               className={cn(
                 "mt-1 break-words text-sm font-semibold leading-snug tabular-nums",
-                nilai === "Menunggu Report" && "text-amber-700",
               )}
             >
-              {nilai}
+              {nilai === "Menunggu Report" ? (
+                <Penanda nada="amber">{nilai}</Penanda>
+              ) : (
+                nilai
+              )}
             </dd>
             <dd className="mt-0.5 break-words text-xs text-muted-foreground">
               {ket}

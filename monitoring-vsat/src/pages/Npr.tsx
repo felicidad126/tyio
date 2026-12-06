@@ -39,6 +39,7 @@ import {
   StatusBadge,
   Telepon,
   KonfirmasiTutup,
+  Penanda,
   IsiKondisiRemote,
   labelStatus,
   lama,
@@ -1630,9 +1631,7 @@ export function NprDetail() {
                   [
                     "Report",
                     t.report || (
-                      <span className="text-amber-700">
-                        Menunggu Report Teknisi
-                      </span>
+                      <Penanda nada="amber">Menunggu Report Teknisi</Penanda>
                     ),
                   ],
                 ]}

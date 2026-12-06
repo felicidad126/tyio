@@ -1,6 +1,6 @@
 // Komponen kecil yang dipakai di semua halaman, supaya tampilannya seragam.
 import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import { ArrowRight, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { KONDISI_REMOTE, labelJenis } from "@/lib/tipe";
 import { SelectGroup, SelectItem, SelectLabel } from "@/components/ui/select";
@@ -94,6 +94,115 @@ export function StatusBadge({ status }: { status: string }) {
       <span className={cn("size-2 shrink-0", g.tanda)} />
       {g.label}
     </span>
+  );
+}
+
+const NADA_PENANDA = {
+  amber: { teks: "text-amber-700", tanda: "bg-amber-500" },
+  rose: { teks: "text-rose-700", tanda: "bg-rose-600" },
+  emerald: { teks: "text-emerald-700", tanda: "bg-emerald-600" },
+  abu: { teks: "text-muted-foreground", tanda: "bg-slate-400" },
+};
+
+/** Penanda status: kotak kecil + teks, sama dengan StatusBadge. Dipakai untuk
+ *  "Menunggu Report", capaian SLA, dan keadaan lain yang perlu ditandai. */
+export function Penanda({
+  nada,
+  children,
+  className,
+}: {
+  nada: keyof typeof NADA_PENANDA;
+  children: ReactNode;
+  className?: string;
+}) {
+  const g = NADA_PENANDA[nada];
+  return (
+    <span
+      data-testid="penanda"
+      className={cn(
+        "inline-flex items-center gap-2 font-semibold",
+        g.teks,
+        className,
+      )}
+    >
+      <span className={cn("size-2 shrink-0", g.tanda)} />
+      {children}
+    </span>
+  );
+}
+
+/** Kotak ringkasan satu strip bersekat (Dashboard dan Laporan SLA). Angka
+ *  utama selalu sama besar; diberi warna hanya jika perlu perhatian. Kotak
+ *  yang punya onClick menjadi tombol. */
+export function Ringkasan({
+  items,
+  titik = "xl",
+}: {
+  items: {
+    label: string;
+    value: ReactNode;
+    hint: ReactNode;
+    warna?: string;
+    onClick?: () => void;
+  }[];
+  /** Lebar layar tempat semua kotak sebaris. Di bawahnya 2 kolom. */
+  titik?: "md" | "xl";
+}) {
+  const kolom = titik === "md" ? "md:grid-cols-5" : "xl:grid-cols-4";
+  // Kotak terakhir selebar 2 kolom hanya di tampilan 2 kolom (jumlah ganjil).
+  const akhir =
+    titik === "md"
+      ? "max-md:last:odd:col-span-2"
+      : "max-xl:last:odd:col-span-2";
+  return (
+    <div
+      className={cn(
+        "grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-border",
+        kolom,
+      )}
+    >
+      {items.map((it) => {
+        const isi = (
+          <>
+            <span className="block text-[13px] font-medium text-muted-foreground">
+              {it.label}
+            </span>
+            <span
+              data-testid="angka-utama"
+              className={cn(
+                "mt-1.5 block break-words text-[24px] font-bold leading-tight tabular-nums",
+                it.warna,
+              )}
+            >
+              {it.value}
+            </span>
+            <span className="mt-2 flex w-full items-center justify-between gap-2 break-words text-xs text-muted-foreground">
+              {it.hint}
+              {it.onClick && (
+                <ArrowRight className="size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
+              )}
+            </span>
+          </>
+        );
+        const kelas = cn("min-w-0 bg-card px-5 py-4 text-left", akhir);
+        return it.onClick ? (
+          <button
+            key={it.label}
+            onClick={it.onClick}
+            className={cn(
+              kelas,
+              "group flex flex-col items-start transition-colors hover:bg-muted/40 focus-visible:bg-muted/60 focus-visible:outline-none",
+            )}
+          >
+            {isi}
+          </button>
+        ) : (
+          <div key={it.label} className={kelas}>
+            {isi}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 

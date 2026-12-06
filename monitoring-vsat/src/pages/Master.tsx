@@ -23,6 +23,7 @@ import {
   EmptyState,
   FieldLabel,
   PageHeader,
+  Penanda,
   Telepon,
   lama,
   waktu,
@@ -367,16 +368,11 @@ export function CustomerPage() {
                       >
                         {c.st.bulanIni}
                       </td>
-                      <td
-                        className={cn(
-                          "border-l px-4 py-3 text-right tabular-nums",
-                          c.st.sla !== null &&
-                            c.st.sla < target &&
-                            "font-semibold text-rose-700",
-                        )}
-                      >
+                      <td className="border-l px-4 py-3 text-right tabular-nums">
                         {c.st.sla === null ? (
                           <span className="text-muted-foreground">—</span>
+                        ) : c.st.sla < target ? (
+                          <Penanda nada="rose">{persen(c.st.sla)}</Penanda>
                         ) : (
                           persen(c.st.sla)
                         )}
@@ -400,18 +396,19 @@ export function CustomerPage() {
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-2">
                         <span className="text-sm font-semibold">{c.code}</span>
-                        {c.st.sla !== null && (
-                          <span
-                            className={cn(
-                              "text-xs tabular-nums",
-                              c.st.sla < target
-                                ? "font-semibold text-rose-700"
-                                : "text-muted-foreground",
-                            )}
-                          >
-                            SLA {persen(c.st.sla)}
-                          </span>
-                        )}
+                        {c.st.sla !== null &&
+                          (c.st.sla < target ? (
+                            <Penanda
+                              nada="rose"
+                              className="text-xs tabular-nums"
+                            >
+                              SLA {persen(c.st.sla)}
+                            </Penanda>
+                          ) : (
+                            <span className="text-xs tabular-nums text-muted-foreground">
+                              SLA {persen(c.st.sla)}
+                            </span>
+                          ))}
                       </span>
                       <span className="block text-sm">{c.name}</span>
                       <span className="mt-1 block text-xs text-muted-foreground tabular-nums">

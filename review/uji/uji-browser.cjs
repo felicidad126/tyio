@@ -1105,6 +1105,59 @@ async function cekNamaSiteDanContoh(page) {
   await page.keyboard.press("Escape");
 }
 
+// Langkah 6.2: penanda status (kotak + teks) dan angka utama ringkasan seragam.
+async function cekPenandaSeragam(page) {
+  await page.setViewportSize({ width: 1366, height: 820 });
+  const ukuran = async (url, tunggu) => {
+    await page.goto(BASE + url);
+    await page.locator(tunggu).first().waitFor();
+    await page.waitForTimeout(500);
+    return page.evaluate(() => {
+      const angka = [
+        ...document.querySelectorAll("[data-testid=angka-utama]"),
+      ].map((e) => getComputedStyle(e).fontSize);
+      const barisAngka = [
+        ...new Set(
+          [...document.querySelectorAll("[data-testid=angka-utama]")].map((e) =>
+            Math.round(e.getBoundingClientRect().top),
+          ),
+        ),
+      ].length;
+      const penanda = [...document.querySelectorAll("[data-testid=penanda]")]
+        .filter((e) => e.getBoundingClientRect().width > 0)
+        .map((e) => ({
+          teks: e.textContent.trim(),
+          kotak: Math.round(e.firstElementChild.getBoundingClientRect().width),
+        }));
+      return { angka, penanda, barisAngka };
+    });
+  };
+  const dash = await ukuran("/", "[data-testid=angka-utama]");
+  const sla = await ukuran("/sla", "[data-testid=angka-utama]");
+  const tt = await ukuran("/tt", "table tbody tr");
+  const gamas = await ukuran("/gamas", "table tbody tr");
+  const sama = (a) => a.length > 0 && a.every((x) => x === a[0]);
+  cek(
+    sama([...dash.angka, ...sla.angka]) &&
+      dash.barisAngka === 1 &&
+      sla.barisAngka === 1 &&
+      dash.angka.length === 4 &&
+      sla.angka.length === 5,
+    "Ringkasan Dashboard dan Laporan SLA (1366 px): angka utama sama besar dan sebaris",
+    `Dashboard ${dash.angka[0]} x${dash.angka.length}; SLA ${sla.angka[0]} x${sla.angka.length}`,
+  );
+  const menunggu = (x) => x.penanda.filter((p) => p.teks === "Menunggu Report");
+  const semuaPenanda = [...menunggu(tt), ...menunggu(gamas), ...sla.penanda];
+  cek(
+    menunggu(tt).length > 0 &&
+      menunggu(gamas).length > 0 &&
+      sla.penanda.length > 0 &&
+      semuaPenanda.every((p) => p.kotak === 8),
+    "Penanda status: Menunggu Report (TT, Gamas) dan capaian SLA memakai kotak + teks yang sama",
+    `TT ${menunggu(tt).length}, Gamas ${menunggu(gamas).length}, SLA ${sla.penanda.length}; kotak ${[...new Set(semuaPenanda.map((p) => p.kotak))].join(",")} px`,
+  );
+}
+
 async function cekStatusRemote(page) {
   // Langkah 4.5: di bawah 1660 px kolom ringkas Status menggantikan kolom angka.
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -1784,6 +1837,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekCariSite(page, "laptop", true);
   await cekPeringatanSiteAktif(page, "laptop");
   await cekStatusRemote(page);
+  await cekPenandaSeragam(page);
   await cekLabelJenis(page, urlNprOpen);
   await cekKondisiNprBaru(page);
   await cekNamaSiteDanContoh(page);
