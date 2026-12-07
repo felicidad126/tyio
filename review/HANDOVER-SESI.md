@@ -2,7 +2,7 @@
 
 Dokumen ini untuk sesi Claude Code berikutnya, supaya bisa melanjutkan tanpa membaca ulang
 percakapan lama. Keadaan per 7 Desember 2026 di branch `Rev-NPR-Tyio`. Server menjalankan
-commit `223054e` (perbaikan UI/UX fase 1–8 dan 21 temuan critique ulang), dipasang otomatis
+commit `03c7f88` (perbaikan UI/UX fase 1–8 dan 21 temuan critique ulang), dipasang otomatis
 (build ulang) oleh cron pembaruan; lihat bagian 6.
 
 ## 0. Mulai di sini (serah terima terakhir: 7 Desember 2026)
@@ -25,7 +25,7 @@ fitur baru atau perlu keputusan pengguna). Berikutnya persiapan pengiriman sourc
 1. `git fetch origin Rev-NPR-Tyio && git status -sb`. Harus di branch `Rev-NPR-Tyio` dan sama
    dengan `origin` (sesi bisa dimulai di branch bawaan `claude/...`; lihat
    `HANDOVER-PERBAIKAN-UI.md` bagian 3 untuk cara pindah dan push).
-2. `curl -s https://kp.helonoia.com/api/health`. Saat serah terima: versi = `223054e`
+2. `curl -s https://kp.helonoia.com/api/health`. Saat serah terima: versi = `03c7f88`
    (perbaikan kelompok P-3). Commit
    dokumen sesudahnya dipasang tanpa build, jadi versinya tetap.
 3. Cek CI terakhir lewat REST (alat MCP github sering gagal tersambung):
@@ -266,7 +266,7 @@ yang job ini lulus, jadi **jangan mengganti nama job** tanpa mengganti `NAMA_CEK
 Sejak `a617a82` (7 Desember 2026, akhir perbaikan UI/UX fase 1–7): uji browser 159/159,
 `test:api` 60/60. Sejak `f82c88d` (7 Desember, perbaikan F1 critique ulang): uji browser
 161/161, `test:api` 60/60. Sejak `795c605` (F14, F26): 164/164. Sejak `f05db06` (F6, F7): 168/168.
-Sejak `bebda6a` (F3, F4): 170/170. Sejak `a5c338e` (F5, F10, F11): 173/173. Sejak `223054e`
+Sejak `bebda6a` (F3, F4): 170/170. Sejak `a5c338e` (F5, F10, F11): 173/173. Sejak `03c7f88`
 (kelompok perbaikan P-3: F12–F44): uji browser **205/205**, `test:api` **61/61**.
 
 Pemeriksaan yang sama bisa dijalankan lokal dari folder `monitoring-vsat/`:
@@ -311,7 +311,7 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
   fungsinya di `HANDOVER-PERBAIKAN-UI.md` bagian 5. **Selalu pakai database baru dengan data demo
   untuk setiap putaran**, jalankan `uji-browser.cjs` dulu baru `test:api`, dan buka daftar NPR yang
   butuh NPR Closed atau halaman 2 dengan `/npr?status=semua` (sejak 7.3 `/npr` menyaring Aktif).
-- **Hasil terakhir (7 Desember 2026, `223054e`, kelompok perbaikan P-3 critique ulang):**
+- **Hasil terakhir (7 Desember 2026, `03c7f88`, kelompok perbaikan P-3 critique ulang):**
   - `uji-browser.cjs` 205/205 di atas data demo, tanpa galat konsol, lalu `test:api` 61/61.
     CI "Periksa NPR" hijau untuk setiap commit fase 1–7.
   - Uji lengkap dan uji alamat sesi lalu (31/32 dan 21/21) skripnya hilang bersama container.

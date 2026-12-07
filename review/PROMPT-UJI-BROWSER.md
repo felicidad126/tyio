@@ -2,7 +2,7 @@
 
 Prompt untuk agent browser yang menguji NPR dari sisi pemakai: login, NPR dari dibuat sampai
 Close, TT, TT Gamas, Laporan SLA, akun pengguna, dan tampilan HP. Isinya sesuai aplikasi di commit
-`223054e` (7 Desember 2026): kategori pending hanya Pending TM dan Pending Customer, ditambah hasil
+`03c7f88` (7 Desember 2026): kategori pending hanya Pending TM dan Pending Customer, ditambah hasil
 perbaikan UI/UX fase 1–8 dan perbaikan critique ulang (`RENCANA-PERBAIKAN-UI.md`,
 `HANDOVER-PERBAIKAN-UI.md` bagian 8): dialog konfirmasi Tutup NPR dan Tutup TT Gamas, kotak cari
 site di NPR Baru (tombol "Buka NPR/…" bila site masih punya NPR aktif), daftar NPR dan daftar TT
@@ -10,7 +10,7 @@ yang dibuka dengan saringan Aktif (dengan petunjuk bila yang dicari berstatus la
 dan Customer, pintasan keyboard, dan panel Gamas aktif di atas Dashboard.
 
 Versi 27 November sudah dicoba utuh di server lokal berisi data demo. Harapan yang berubah sejak itu
-diambil dari kode `223054e` (kelompok perbaikan P-3), dan hampir semuanya juga diperiksa
+diambil dari kode `03c7f88` (kelompok perbaikan P-3), dan hampir semuanya juga diperiksa
 `uji-browser.cjs` (205 cek). Alur
 lengkap prompt versi ini belum dijalankan ulang oleh agent.
 

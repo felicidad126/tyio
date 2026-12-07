@@ -13,7 +13,8 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
   utama dan perbaikan kecil F21, F29, F22, F44, F12, F27, F36, F37 oleh empat sub-agent paralel
   (bagian 3). **21 dari 44 temuan critique ulang sudah diperbaiki**; sisanya fitur baru (P-3) atau
   perlu keputusan pengguna (bagian 8).
-- **Commit kode terakhir:** `223054e` (F36, F37 dan placeholder 360 px). Sebelumnya `1aab63c` (F36,
+- **Commit kode terakhir:** `03c7f88` (placeholder pendek Customer di HP; CI `223054e` gagal karena
+  kurang 1 px di 360 px). Sebelumnya `223054e` (placeholder 360 px), `1aab63c` (F36,
   F37), `144ad43` (F12, F27), `e3cc88a` (F22, F44), `c2fe35a` (F21, F29), `e415d8b` dan `dfcf537`
   (F16, F17, F41), `a5c338e` (F5, F10, F11). Status CI dan versi server: lihat `HANDOVER-SESI.md`
   bagian 0. Commit dokumen sesudahnya dipasang tanpa build.
@@ -74,7 +75,7 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 | F21, F29 (agen A) | Detail NPR/Gamas yang tidak ada atau gagal dimuat: `EmptyState` dengan "Coba lagi" dan "Kembali ke daftar …". Durasi di ringkasan detail NPR aktif memakai `warnaDurasi` | `c2fe35a` | 179 | 61 |
 | F22, F44 (agen C) | Label Report Teknisi Gamas "Diisi saat menutup" (tanpa "(opsional)"). Catatan Cara hitung SLA `max-w-[40em]` (≈80 karakter; `80ch` di huruf ini ≈115) | `e3cc88a` | 183 | 61 |
 | F12, F27 (agen B) | Dashboard: panel Gangguan Massal Aktif naik tepat di bawah kotak angka bila ada Gamas aktif (Pihak yang Ditunggu lalu selebar penuh di 1366); panah kotak angka selalu tampak samar | `144ad43` | 187 | 61 |
-| F36, F37 (agen D) | HP: `Toolbar` prop `placeholderPendek` (< 640 px; `aria-label` tetap lengkap), pola "Cari NPR, Site", muat di 360 px. Kartu Customer HP: tombol Ubah 44 px dengan garis pemisah | `1aab63c`, `223054e` | 205 | 61 |
+| F36, F37 (agen D) | HP: `Toolbar` prop `placeholderPendek` (< 640 px; `aria-label` tetap lengkap), pola "Cari NPR, Site", muat di 360 px. Kartu Customer HP: tombol Ubah 44 px dengan garis pemisah | `1aab63c`, `223054e`, `03c7f88` | 205 | 61 |
 
 Angka di `CLAUDE.md` dan `HANDOVER-SESI.md` sudah diperbarui (205/205 dan 61/61).
 
@@ -536,6 +537,8 @@ Pola yang tetap berlaku untuk pekerjaan berikutnya:
 - Lebar placeholder tidak terbaca dari `scrollWidth`/`clientWidth` di Chrome; ukur dengan canvas
   (`measureText`, huruf isian itu sendiri) dibanding lebar isi kotak (F36). Lebar HP yang perlu
   dicek bukan hanya Pixel 7 (412 px): banyak HP Android memakai 360 px.
+- Ukuran teks di CI bisa berbeda 1 px dari lokal (render huruf). Cek lebar yang lulus tipis di
+  lokal bisa gagal di CI (pernah: placeholder Customer 238/237 px di 360 px); beri ruang cadangan.
 - Jangan build ulang (`npm run build`) selama uji browser berjalan: server uji menyajikan
   `dist/client`, jadi isi aplikasi berubah di tengah uji. Mengubah `src` atau commit tidak apa-apa.
 
