@@ -20,12 +20,18 @@ const KONDISI: Record<string, string> = {
 const KOLOM_NPR = `n.id, n.number, n.remote_id, n.remote_status, n.status, n.pending_by,
   n.started_at, n.online_at, n.closed_at, n.last_action, u.full_name AS created_by,
   r.site_id, r.location, r.jarkom, r.customer_id, c.name AS customer_name,
-  t.number AS ticket_number, t.report AS ticket_report`;
+  t.number AS ticket_number, t.report AS ticket_report,
+  la.occurred_at AS tindakan_terakhir_at, lu.full_name AS tindakan_terakhir_oleh`;
+// Tindakan terakhir per NPR (waktu dan pelaku) untuk kolom Tindakan Terakhir
+// (critique ulang F10). Memakai indeks idx_actions_npr(npr_id, occurred_at, id).
 const SUMBER_NPR = `FROM nprs n
   JOIN remotes r ON r.id = n.remote_id
   JOIN customers c ON c.id = r.customer_id
   LEFT JOIN tickets t ON t.npr_id = n.id
-  LEFT JOIN users u ON u.id = n.user_id`;
+  LEFT JOIN users u ON u.id = n.user_id
+  LEFT JOIN actions la ON la.id = (SELECT id FROM actions WHERE npr_id = n.id
+    ORDER BY occurred_at DESC, id DESC LIMIT 1)
+  LEFT JOIN users lu ON lu.id = la.user_id`;
 
 function angka(nilai: string | null, awal: number, min: number, max: number) {
   const n = Number(nilai ?? awal);
@@ -80,6 +86,7 @@ async function daftarNpr(db: DB, q: URLSearchParams) {
     status:
       "CASE n.status WHEN 'OPEN' THEN 0 WHEN 'PENDING' THEN 1 WHEN 'ESKALASI' THEN 2 ELSE 3 END",
     pending: "CASE n.status WHEN 'CLOSED' THEN 'zzz' ELSE n.pending_by END",
+    tindakan: "la.occurred_at",
   };
   const arah = q.get("arah") === "naik" ? "ASC" : "DESC";
   const urut =

@@ -25,7 +25,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { AppCtx, type AppState, type Page } from "@/lib/app";
+import { AppCtx, type AppState, type NamaDetail, type Page } from "@/lib/app";
 import { ikutiTautan, Kbd } from "@/components/tabel";
 import { pasangValidasiIsian } from "@/lib/validasi";
 import { keAlamat, lokasiSekarang, type Lokasi } from "@/lib/alamat";
@@ -210,7 +210,16 @@ function KakiSidebar() {
   );
 }
 
-function Breadcrumb({ page, go }: { page: Page; go: (p: Page) => void }) {
+function Breadcrumb({
+  page,
+  go,
+  nama,
+}: {
+  page: Page;
+  go: (p: Page) => void;
+  /** Nama halaman detail (mis. nomor NPR) menggantikan "Detail". */
+  nama?: string;
+}) {
   const induk = indukHalaman[page];
   const garis = (
     <span className="mx-1.5 text-border" aria-hidden>
@@ -240,7 +249,7 @@ function Breadcrumb({ page, go }: { page: Page; go: (p: Page) => void }) {
         aria-current="page"
         className="truncate font-medium text-foreground"
       >
-        {judulHalaman[page]}
+        {nama ?? judulHalaman[page]}
       </span>
     </nav>
   );
@@ -272,6 +281,14 @@ export default function App() {
   const [versi, setVersi] = useState(0);
   const [sibuk, setSibuk] = useState(false);
   const [galatSimpan, setGalatSimpan] = useState({ pesan: "", di: "" });
+  // Nama detail yang dilaporkan halaman detail (F5); dipakai bila id-nya cocok.
+  const [namaDetail, setNamaDetail] = useState<NamaDetail | null>(null);
+  const namaKini =
+    (page === "npr-detail" || page === "gamas-detail") &&
+    namaDetail &&
+    namaDetail.param === param
+      ? namaDetail
+      : null;
   const lokasiKini = `${page}/${param ?? ""}`;
   // Galat simpan hanya berlaku untuk halaman tempat galat itu terjadi.
   const galatForm = galatSimpan.di === lokasiKini ? galatSimpan.pesan : "";
@@ -392,11 +409,14 @@ export default function App() {
     return () => window.removeEventListener("keydown", tekan);
   }, [user, page, go]);
 
-  // Judul tab mengikuti halaman, mis. "NPR Baru | PT. Tangara Mitrakom".
+  // Judul tab mengikuti halaman, mis. "NPR Baru | PT. Tangara Mitrakom". Halaman
+  // detail memakai nomornya (critique ulang F5), supaya banyak tab NPR yang
+  // terbuka bisa dibedakan.
+  const judulKini = namaKini?.tab;
   useEffect(() => {
-    const judul = !user ? "Masuk" : judulTab[page];
+    const judul = !user ? "Masuk" : (judulKini ?? judulTab[page]);
     document.title = `${judul} | PT. Tangara Mitrakom`;
-  }, [user, page]);
+  }, [user, page, judulKini]);
 
   async function kirim<T = { id?: number }>(
     path: string,
@@ -473,6 +493,7 @@ export default function App() {
     sibuk,
     galatForm,
     galat: (pesan) => toast.error(pesan),
+    setNamaDetail,
   };
 
   return (
@@ -521,7 +542,7 @@ export default function App() {
             >
               <Menu className="size-5" />
             </button>
-            <Breadcrumb page={page} go={go} />
+            <Breadcrumb page={page} go={go} nama={namaKini?.jejak} />
 
             <DropdownMenu>
               <DropdownMenuTrigger

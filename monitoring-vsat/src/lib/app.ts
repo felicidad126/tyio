@@ -41,6 +41,20 @@ export type AppState = {
   galatForm: string;
   /** Tampilkan pesan galat (mis. PDF gagal dibuat). */
   galat: (pesan: string) => void;
+  /**
+   * Nama halaman detail yang sedang dibuka, untuk judul tab dan breadcrumb
+   * (critique ulang F5). `param` = id detail itu, supaya nama halaman lain tidak
+   * terbawa saat pindah detail.
+   */
+  setNamaDetail: (nama: NamaDetail) => void;
+};
+
+export type NamaDetail = {
+  param: string | number;
+  /** Judul tab, mis. "NPR/2026/12/0012 · PMD-0303". */
+  tab: string;
+  /** Teks breadcrumb, mis. "NPR/2026/12/0012". */
+  jejak: string;
 };
 
 export const AppCtx = createContext<AppState | null>(null);

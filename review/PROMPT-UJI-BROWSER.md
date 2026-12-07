@@ -9,8 +9,8 @@ NPR dan Tutup TT Gamas, kotak cari site di NPR Baru, daftar NPR yang dibuka deng
 keyboard.
 
 Versi 27 November sudah dicoba utuh di server lokal berisi data demo. Harapan yang berubah sejak itu
-diambil dari kode sesudah `f05db06` (F3 dan F4), dan hampir semuanya juga diperiksa
-`uji-browser.cjs` (170 cek). Alur
+diambil dari kode sesudah `bebda6a` (F5, F10, F11), dan hampir semuanya juga diperiksa
+`uji-browser.cjs` (173 cek). Alur
 lengkap prompt versi ini belum dijalankan ulang oleh agent.
 
 Uji otomatis `review/uji/uji-browser.cjs` sudah dijalankan CI di setiap push. Prompt ini melengkapinya
@@ -173,9 +173,14 @@ LANGKAH UJI
       mengembalikan semua NPR (semua status).
    e. Ganti jumlah baris (10, 25, 50, atau 100 Baris) dan pindah halaman
       dengan tombol panah. Harapan: penanda halaman (mis. "1 / 3") sesuai.
-   f. Klik kepala kolom "Mulai" dua kali. Harapan: klik pertama mengurutkan
-      dari gangguan terbaru (panah turun), klik kedua dari yang terlama
-      (panah naik, NPR paling lama di atas).
+   f. Hapus pencarian dan buka menu NPR lagi. Harapan: daftar Aktif sudah
+      berurut dari gangguan terlama (panah naik di kolom "Mulai"), sama
+      dengan tabel NPR Aktif di Dashboard. Klik kepala kolom "Mulai" dua
+      kali. Harapan: klik pertama mengurutkan dari gangguan terbaru (panah
+      turun), klik kedua kembali ke yang terlama (panah naik).
+      Kolom "Tindakan Terakhir" berisi catatan terakhir dan di bawahnya
+      waktu dan pelakunya (mis. "3 jam lalu · Admin"). Klik kepala kolom itu.
+      Harapan: NPR yang paling lama tidak ditindaklanjuti tampil paling atas.
    g. Klik "Ekspor CSV". Harapan: berkas Laporan-NPR.csv terunduh, berisi
       semua NPR yang cocok dengan filter (bukan hanya satu halaman).
    h. Klik di luar isian (mis. judul "NPR"), lalu tekan "/". Harapan: kursor
@@ -288,7 +293,9 @@ LANGKAH UJI
 
 11. Alamat per halaman
     a. Login sebagai admin, buka detail salah satu NPR, lalu tekan F5.
-       Harapan: tetap di detail NPR yang sama.
+       Harapan: tetap di detail NPR yang sama. Judul tab browser berisi
+       nomor NPR dan Site ID (mis. "NPR/2026/12/0012 · PMD-0303"), dan
+       breadcrumb di atas bertuliskan "NPR / NPR/2026/12/0012".
     b. Salin alamat detail NPR itu, buka di tab baru. Harapan: detail yang
        sama terbuka.
 

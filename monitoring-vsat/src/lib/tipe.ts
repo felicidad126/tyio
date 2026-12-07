@@ -61,6 +61,9 @@ export type NprRow = {
   customer_name: string;
   ticket_number: string | null;
   ticket_report: string | null;
+  // Tindakan terakhir (waktu dan pelaku), untuk kolom Tindakan Terakhir.
+  tindakan_terakhir_at?: string | null;
+  tindakan_terakhir_oleh?: string | null;
 };
 export type Action = {
   id: number;

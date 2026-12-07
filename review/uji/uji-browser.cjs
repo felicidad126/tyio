@@ -1950,6 +1950,96 @@ async function cekGagalDanTindakanBaru(page) {
   );
 }
 
+// Critique ulang F5, F10, F11: judul tab dan breadcrumb detail berisi nomor;
+// kolom Tindakan Terakhir menyebut kapan dan oleh siapa, dan bisa diurutkan;
+// daftar NPR Aktif bawaan berurut Mulai terlama dulu, sama dengan Dashboard.
+async function cekJudulTindakanUrut(page) {
+  await page.setViewportSize({ width: 1366, height: 820 });
+  // F11: urutan /npr (Aktif bawaan) sama dengan tabel NPR Aktif Dashboard.
+  await page.goto(BASE + "/");
+  await page.locator("table tbody tr").first().waitFor();
+  const nomorDashboard = await page.$$eval("table tbody tr", (tr) =>
+    tr.map((r) => r.querySelector("a[href^='/npr/']")?.textContent.trim()),
+  );
+  await page.goto(BASE + "/npr");
+  await page.locator("table tbody tr").first().waitFor();
+  await page.waitForTimeout(500);
+  const nomorDaftar = await page.$$eval("table tbody tr", (tr) =>
+    tr.map((r) => r.querySelector("a[href^='/npr/']")?.textContent.trim()),
+  );
+  const arahMulai = await page
+    .locator("th", { hasText: "Mulai" })
+    .first()
+    .getAttribute("aria-sort");
+  cek(
+    arahMulai === "ascending" &&
+      nomorDashboard.length > 0 &&
+      nomorDashboard.every((n, i) => n === nomorDaftar[i]),
+    "Daftar NPR Aktif bawaan berurut Mulai terlama dulu, sama dengan Dashboard",
+    `${nomorDaftar[0]} … (${nomorDaftar.length} baris), Mulai ${arahMulai}`,
+  );
+  // F10: baris "… lalu · nama" dan urutan menurut tindakan terakhir.
+  const meta = await page.getByTestId("tindakan-terakhir").allInnerTexts();
+  await page
+    .locator("th", { hasText: "Tindakan Terakhir" })
+    .locator("button")
+    .click();
+  await page.waitForFunction(() =>
+    location.search.includes("urut=tindakan%3Anaik"),
+  );
+  await page.waitForTimeout(600);
+  const lamaMenit = (
+    await page.getByTestId("tindakan-terakhir").allInnerTexts()
+  ).map((t) => {
+    const hari = Number(t.match(/(\d+)\shari/)?.[1] ?? 0);
+    const jam = Number(t.match(/(\d+)\sjam/)?.[1] ?? 0);
+    const menit = Number(t.match(/(\d+)\smenit/)?.[1] ?? 0);
+    return hari * 1440 + jam * 60 + menit;
+  });
+  cek(
+    meta.length > 0 &&
+      meta.every((t) => /\slalu · \S/.test(t)) &&
+      lamaMenit.every((m, i) => i === 0 || lamaMenit[i - 1] >= m),
+    "Kolom Tindakan Terakhir: kapan dan oleh siapa; urut naik = paling lama tidak disentuh dulu",
+    `"${(meta[0] ?? "").replaceAll("\u00a0", " ")}"; ${lamaMenit.slice(0, 3).join(", ")} menit …`,
+  );
+  // F5: judul tab dan breadcrumb di detail NPR dan Gamas.
+  await page.locator("table tbody a[href^='/npr/']").first().click();
+  await page.waitForURL(/\/npr\/\d+$/);
+  await page.locator("main h1").waitFor();
+  await page.waitForFunction(() => /^NPR\//.test(document.title));
+  const judulNpr = await page.title();
+  const jejakNpr = await page
+    .locator("nav[aria-label=Breadcrumb] [aria-current=page]")
+    .innerText();
+  const nomorH1 = (
+    await page.locator("main h1 .tabular-nums").first().innerText()
+  ).trim();
+  await page.goto(BASE + "/gamas");
+  await page
+    .locator("a[href^='/gamas/']")
+    .filter({ visible: true })
+    .first()
+    .click();
+  await page.waitForURL(/\/gamas\/\d+$/);
+  await page.waitForFunction(() => /^GAMAS\//.test(document.title));
+  const judulGamas = await page.title();
+  const jejakGamas = await page
+    .locator("nav[aria-label=Breadcrumb] [aria-current=page]")
+    .innerText();
+  cek(
+    judulNpr.startsWith(`${nomorH1} · `) &&
+      judulNpr.endsWith(" | PT. Tangara Mitrakom") &&
+      jejakNpr === nomorH1 &&
+      /^GAMAS\/\d{4}\/\d{2}\/\d{4} · .+ \| PT\. Tangara Mitrakom$/.test(
+        judulGamas,
+      ) &&
+      /^GAMAS\//.test(jejakGamas),
+    "Judul tab dan breadcrumb detail NPR dan Gamas memakai nomornya",
+    `"${judulNpr}" / "${jejakNpr}"; "${judulGamas}"`,
+  );
+}
+
 async function cekStatusRemote(page) {
   // Langkah 4.5: di bawah 1660 px kolom ringkas Status menggantikan kolom angka.
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -2630,6 +2720,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekJamGamasSama(page, urlGamasAktif);
   await cekWaktuDanWajibIsi(page, urlNprOpen, urlGamasAktif);
   await cekGagalDanTindakanBaru(page);
+  await cekJudulTindakanUrut(page);
   await cekSlaSementara(page, "laptop");
   await cekSejakTt(page, "laptop");
   await cekCariSite(page, "laptop", true);

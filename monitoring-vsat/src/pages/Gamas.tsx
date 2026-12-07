@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -825,13 +825,24 @@ export function GamasList() {
 }
 
 export function GamasDetail() {
-  const { param, api, versi, kirim, sibuk } = useApp();
+  const { param, api, versi, kirim, sibuk, setNamaDetail } = useApp();
   const unduhPdf = usePdfGamas();
   const { data, error } = useMuat<DataGamasDetail>(
     `/api/gamas/${param}`,
     api,
     versi,
   );
+  // Critique ulang F5: judul tab dan breadcrumb memakai nomor Gamas.
+  const nomorGamas = data?.gamas.number;
+  const lokasiGamas = data?.gamas.location;
+  useEffect(() => {
+    if (param !== undefined && nomorGamas)
+      setNamaDetail({
+        param,
+        tab: `${nomorGamas} · ${lokasiGamas}`,
+        jejak: nomorGamas,
+      });
+  }, [param, nomorGamas, lokasiGamas, setNamaDetail]);
   const [tutup, setTutup] = useState(false);
   // Satu jam untuk Waktu Perkembangan dan Kembali Online. Bila dihitung terpisah,
   // menit yang berganti di antaranya membuat Kembali Online lebih akhir dari

@@ -101,7 +101,8 @@ type KolomUrut =
   | "gangguan"
   | "mulai"
   | "status"
-  | "pending";
+  | "pending"
+  | "tindakan";
 
 const KOLOM_URUT_SAH: KolomUrut[] = [
   "nomor",
@@ -110,6 +111,7 @@ const KOLOM_URUT_SAH: KolomUrut[] = [
   "mulai",
   "status",
   "pending",
+  "tindakan",
 ];
 
 const URUTAN_STATUS = ["OPEN", "PENDING", "ESKALASI", "CLOSED"] as const;
@@ -120,6 +122,15 @@ const LABEL_STATUS: Record<string, string> = {
   CLOSED: "Closed",
   AKTIF: "Aktif (belum Closed)",
 };
+
+/** "3 jam lalu", "2 hari lalu": satu satuan saja, supaya nama pelaku di kolom
+ *  Tindakan Terakhir tetap muat (critique ulang F10). */
+function laluSingkat(iso: string) {
+  const menit = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
+  if (menit >= 1440) return `${Math.floor(menit / 1440)}\u00a0hari lalu`;
+  if (menit >= 60) return `${Math.floor(menit / 60)}\u00a0jam lalu`;
+  return `${menit}\u00a0menit lalu`;
+}
 
 /** Durasi di daftar NPR: berwarna bila masih berjalan 24 jam atau lebih. */
 function teksDurasi(n: NprRow) {
@@ -166,6 +177,11 @@ const PILIHAN_URUT: { value: string; label: string; urut: Urut<KolomUrut> }[] =
       value: "status-naik",
       label: "Status, Open dulu",
       urut: { kolom: "status", arah: "naik" },
+    },
+    {
+      value: "tindakan-naik",
+      label: "Tindakan Terakhir, Terlama",
+      urut: { kolom: "tindakan", arah: "naik" },
     },
   ];
 
@@ -220,8 +236,10 @@ export function NprList() {
   // yang sedang berlaku ikut ditulis di alamat.
   const setKondisi = (v: string) =>
     ubahAlamat(v || f.status ? { kondisi: v } : { kondisi: v, status: status });
-  // Dari Dashboard (ada kondisi) tanpa urutan yang dipilih: yang paling lama
-  // terganggu dulu, dan panahnya tampil di kolom Mulai (↑).
+  // Dari Dashboard (ada kondisi) atau dengan saringan Aktif bawaan, tanpa urutan
+  // yang dipilih: yang paling lama terganggu dulu, sama dengan tabel NPR Aktif di
+  // Dashboard (critique ulang F11), dan panahnya tampil di kolom Mulai (↑).
+  // Semua status: nomor terbaru dulu.
   const [kolomUrut, arahUrut] = f.urut.split(":");
   const urutAlamat: Urut<KolomUrut> | null =
     KOLOM_URUT_SAH.includes(kolomUrut as KolomUrut) &&
@@ -229,7 +247,7 @@ export function NprList() {
       ? { kolom: kolomUrut as KolomUrut, arah: arahUrut }
       : null;
   const [urut, gantiUrut, setUrut] = useUrut<KolomUrut>(
-    kondisi
+    kondisi || status === "AKTIF"
       ? { kolom: "mulai", arah: "naik" }
       : { kolom: "nomor", arah: "turun" },
     ["nomor", "mulai"],
@@ -343,6 +361,8 @@ export function NprList() {
           "Mulai WIB",
           "Online WIB",
           "Catatan Terakhir",
+          "Tindakan Terakhir WIB",
+          "Tindakan Terakhir oleh",
         ],
         ...rows.map((n) => [
           n.number,
@@ -357,6 +377,8 @@ export function NprList() {
           waktu(n.started_at),
           n.online_at ? waktu(n.online_at) : "",
           n.last_action || "",
+          n.tindakan_terakhir_at ? waktu(n.tindakan_terakhir_at) : "",
+          n.tindakan_terakhir_oleh || "",
         ]),
       ]);
     } catch (e) {
@@ -574,7 +596,9 @@ export function NprList() {
                     >
                       Pending
                     </KepalaUrut>
-                    <th className="px-4 py-2 font-medium">Tindakan Terakhir</th>
+                    <KepalaUrut kolom="tindakan" urut={urut} onUrut={gantiUrut}>
+                      Tindakan Terakhir
+                    </KepalaUrut>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -624,10 +648,22 @@ export function NprList() {
                       <td className="px-4 py-3 text-muted-foreground">
                         {(n.status !== "CLOSED" && n.pending_by) || "—"}
                       </td>
-                      <td className="px-4 py-3">
-                        <p className="line-clamp-2 text-muted-foreground">
+                      <td className="px-4 py-3" title={n.last_action}>
+                        <p className="line-clamp-1 text-muted-foreground">
                           {n.last_action}
                         </p>
+                        {/* Critique ulang F10: kapan terakhir disentuh dan oleh
+                            siapa (pertanyaan utama saat serah terima shift). */}
+                        {n.tindakan_terakhir_at && (
+                          <p
+                            data-testid="tindakan-terakhir"
+                            className="truncate text-xs text-muted-foreground"
+                          >
+                            {laluSingkat(n.tindakan_terakhir_at)}
+                            {n.tindakan_terakhir_oleh &&
+                              ` · ${n.tindakan_terakhir_oleh}`}
+                          </p>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -1224,7 +1260,8 @@ function PilihPending({ awal, jenis }: { awal: string; jenis: Jenis }) {
 }
 
 export function NprDetail() {
-  const { param, api, versi, kirim, sibuk, user, galat } = useApp();
+  const { param, api, versi, kirim, sibuk, user, galat, setNamaDetail } =
+    useApp();
   // `segar` dinaikkan saat pengguna memilih menampilkan tindakan baru (F4).
   const [segar, setSegar] = useState(0);
   const { data, error } = useMuat<DataNprDetail>(
@@ -1236,6 +1273,17 @@ export function NprDetail() {
   // terhapus), tetapi riwayatnya diperiksa di latar tiap 60 detik dan saat tab
   // aktif lagi. Bila ada tindakan baru (mis. dari rekan), muncul pemberitahuan;
   // data baru baru dipakai setelah pengguna memilih "Tampilkan".
+  // Critique ulang F5: judul tab dan breadcrumb memakai nomor NPR dan site.
+  const nomorNpr = data?.npr.number;
+  const siteNpr = data?.npr.site_id;
+  useEffect(() => {
+    if (param !== undefined && nomorNpr)
+      setNamaDetail({
+        param,
+        tab: `${nomorNpr} · ${siteNpr}`,
+        jejak: nomorNpr,
+      });
+  }, [param, nomorNpr, siteNpr, setNamaDetail]);
   const [diServer, setDiServer] = useState<{
     jumlah: number;
     oleh: string;

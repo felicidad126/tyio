@@ -649,6 +649,21 @@ check(
   "data master memuat NPR aktif terbaru per site",
 );
 
+// Critique ulang F10: daftar NPR membawa waktu dan pelaku tindakan terakhir,
+// dan bisa diurutkan menurut tindakan terakhir (paling lama disentuh dulu).
+const urutTindakan = await get(
+  "/api/nprs?halaman=1&per=100&status=AKTIF&urut=tindakan&arah=naik",
+);
+const waktuTindakan = urutTindakan.rows.map((r) => r.tindakan_terakhir_at);
+check(
+  urutTindakan.rows.length > 0 &&
+    urutTindakan.rows.every(
+      (r) => r.tindakan_terakhir_at && r.tindakan_terakhir_oleh,
+    ) &&
+    waktuTindakan.every((w, i) => i === 0 || waktuTindakan[i - 1] <= w),
+  "daftar NPR memuat tindakan terakhir dan bisa diurutkan menurutnya",
+);
+
 await post("/api/logout", {});
 check(
   (await request("/api/master")).response.status === 401,
