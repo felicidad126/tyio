@@ -83,8 +83,8 @@ Angka di `CLAUDE.md` dan `HANDOVER-SESI.md` sudah diperbarui (205/205 dan 61/61)
 
 ## 2. Aturan kerja yang berlaku
 
-- Kerjakan dan push hanya ke **`Rev-NPR-Tyio`**. Jangan menyentuh `main` atau branch lain, jangan
-  membuat pull request.
+- Kerjakan dan push ke **`Rev-NPR-Tyio`**. `main` hanya disamakan lewat merge bila pengguna
+  memintanya (P-5, `HANDOVER-SESI.md`). Jangan menyentuh branch lain, jangan membuat pull request.
 - Repo publik: jangan menulis password, cookie, nama asli, atau ID database asli.
 - Bahasa Indonesia untuk balasan, label, komentar kode, dan pesan commit. Huruf awal besar saja,
   tanpa tanda pisah panjang di judul.

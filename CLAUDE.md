@@ -6,8 +6,9 @@ uji, dan keadaan server.
 Aturan singkat (rincian di dokumen itu):
 
 - **Branch:**
-  - Kerjakan dan push hanya ke `Rev-NPR-Tyio`.
-  - Jangan merge atau membuat pull request ke `main`.
+  - Kerjakan dan push ke `Rev-NPR-Tyio` (server memasang dari branch ini).
+  - `main` hanya disamakan dengan `Rev-NPR-Tyio` lewat merge bila pengguna memintanya
+    (keputusan P-5, 7 Desember 2026). Jangan membuat pull request.
   - Jangan mengubah branch lain.
 - **Data rahasia:** repo ini publik. Jangan menulis password, cookie, nama asli, atau ID
   database asli.

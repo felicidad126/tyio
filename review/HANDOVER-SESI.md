@@ -160,9 +160,10 @@ per halaman (43 halaman A4, tiap gambar muat satu halaman).
 ## 2. Aturan wajib (dari pengguna)
 
 1. **Branch:**
-   - Kerjakan hanya di branch `Rev-NPR-Tyio`.
-   - Jangan merge ke `main` dan jangan membuat pull request.
-   - Jangan mengubah `main` atau branch lain. Branch ini harus tetap terpisah.
+   - Kerjakan hanya di branch `Rev-NPR-Tyio`; server memasang dari branch ini.
+   - `main` hanya disamakan dengan `Rev-NPR-Tyio` lewat merge (lalu push ke `main`) bila pengguna
+     memintanya (P-5). Jangan membuat pull request.
+   - Jangan mengubah branch lain.
 2. **Data rahasia:** repo ini publik.
    - Jangan menulis password, isi cookie, atau ID database asli di kode, dokumen, atau prompt.
      ID D1 di `wrangler.jsonc` sengaja diisi `ISI_ID_DATABASE`.
@@ -203,6 +204,7 @@ per halaman (43 halaman A4, tiap gambar muat satu halaman).
 | K-1–K-6 | 4 Desember 2026, untuk perbaikan UI/UX hasil critique (`RENCANA-PERBAIKAN-UI.md`). K-1: isian pertama NPR Baru berupa kotak cari site; Customer dan Jarkom terisi dari site. K-2: NPR Aktif di atas grafik di Dashboard (membalik `e60a767`). K-3: ukuran huruf 14/13/12 px. K-4: F6, F25, F36 ikut dikerjakan (Ubah Remote/Customer, daftar NPR dibuka dengan saringan Aktif, pintasan keyboard). K-5: tanpa migrasi; menonaktifkan remote ditunda. K-6: Site ID, customer pemilik remote, dan kode customer tidak bisa diubah |
 
 | P-3 | 7 Desember 2026. Tidak menambah fitur baru; yang dikerjakan hanya perbaikan aplikasi NPR. Setelah perbaikan selesai, source code dikirim ke user. Daftar perbaikan yang tersisa dan persiapan pengiriman ada di `HANDOVER-PERBAIKAN-UI.md` bagian 8 |
+| P-5 | 7 Desember 2026, menggantikan aturan "jangan merge ke `main`". Atas permintaan pengguna, `Rev-NPR-Tyio` digabung ke `main` (commit merge, isi `main` sama dengan `Rev-NPR-Tyio`) dan di-push, supaya halaman repo dan "Download ZIP" GitHub memakai versi terbaru. Pengembangan tetap di `Rev-NPR-Tyio`; `main` disamakan lagi hanya bila pengguna meminta. Workflow lama `ci.yml` berjalan di `main` dan gagal di langkah Lint sejak PR #20: `pnpm lint` proyek lama ikut membaca `monitoring-vsat/eslint.config.js` dan tidak menemukan `eslint-plugin-react-hooks`. Tidak diperbaiki (proyek lama, di luar P-3); `npr.yml` hanya untuk `Rev-NPR-Tyio` |
 | P-4 | 7 Desember 2026, pengiriman source code. Penerima mengunggahnya ke GitHub miliknya sendiri, butuh ZIP, dan nanti mungkin memasang di server sungguhan. Isi: ZIP dari commit terakhir, isi `monitoring-vsat/` saja (folder `npr/`), tanpa dua skrip pembaruan otomatis server ini; data dummy lewat `npm run demo`. Panduan PDF tidak disertakan. HASIL-PEMERIKSAAN.md, PANDUAN-MULAI.md, dan PASANG-SERVER.md diperbarui (PASANG-SERVER.md dibuat umum) |
 
 Rincian keputusan ada di `review/RENCANA-REVISI.md` (D-, T-, P-) dan `review/RENCANA-PERBAIKAN-UI.md`
