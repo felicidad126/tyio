@@ -435,21 +435,22 @@ mengubah keputusannya.
 | Perlu keputusan | F8 (P2), F39 (P3) | Satu nama untuk "Pending"/"Pihak yang Ditunggu"; pisahkan jenis gangguan dan pekerjaan. Menyentuh istilah kerja (D-8); tidak dikerjakan tanpa keputusan pengguna | — | — |
 | Fitur baru (tidak dikerjakan, P-3) | F13, F18, F38 | Tutup massal NPR saat menutup Gamas; koreksi tindakan; mode gelap | — | — |
 
-**Sebelum source code dikirim ke user** (P-3; berikutnya):
+**Pengiriman source code** (P-3 dan P-4; dikerjakan 7 Desember 2026, rincian di `HANDOVER-SESI.md`
+bagian 7 "ZIP pengiriman"):
 
-1. **Panduan PDF usang.** `review/PANDUAN-PENGGUNAAN-NPR.pdf` dibuat dari kode `a7db2b6`
-   (28 November). Sejak itu banyak layar dan alur berubah: NPR Baru (cari site), Tutup NPR dan Tutup
-   TT Gamas (dialog konfirmasi, Kembali Online kosong), daftar NPR yang dibuka dengan saringan Aktif,
-   Ubah Remote dan Customer, pesan validasi, istilah ("Kondisi Remote", "NPR Dibuat"). Perbarui
-   dengan skrip di `review/panduan/` (cara di `HANDOVER-SESI.md` bagian 7) bila panduan ikut dikirim.
-2. **Pilah isi kiriman.** Aplikasinya di `monitoring-vsat/` (README, `MULAI-WINDOWS.cmd`). Folder
-   `review/` berisi dokumen internal (serah terima, prompt agent, critique, rencana, uji);
-   `REVIEW-NPR.md` memuat akun dan password demo dari kode asli. Folder `apps/`, `packages/`,
-   `deploy/` milik proyek lama. Tanyakan pengguna apa saja yang ikut dikirim.
-3. **README dan cara menjalankan** diperiksa ulang terhadap kode terbaru; `MULAI-WINDOWS.cmd`
-   belum pernah dicoba di Windows.
-4. **Pemeriksaan akhir** pada commit yang dikirim: semua pemeriksaan di bagian 4, CI hijau, dan
-   critique ulang bila pengguna memintanya.
+1. **Isi kiriman (P-4):** ZIP dari commit terakhir berisi isi `monitoring-vsat/` saja, dengan folder
+   teratas `npr/`, tanpa `scripts/perbarui-otomatis.sh` dan `scripts/uji-perbarui-otomatis.sh`
+   (terikat ke repo, branch, CI, dan server ini). Penerima mengunggahnya ke GitHub miliknya sendiri
+   dan nanti mungkin memasangnya di server sungguhan. Data dummy lewat `npm run demo` (dibuat
+   relatif terhadap tanggal saat dijalankan, jadi tidak usang).
+2. **Panduan PDF tidak disertakan** (pilihan pengguna). `review/PANDUAN-PENGGUNAAN-NPR.pdf` tetap
+   versi `a7db2b6` (28 November); bila suatu saat diperbarui, caranya di `HANDOVER-SESI.md` bagian 7.
+3. **Dokumen aplikasi diperbarui** (`9522adc`): README (data dummy, unggah ke GitHub sendiri,
+   validasi), PANDUAN-MULAI.md (nama menu dan tombol sekarang), PASANG-SERVER.md (umum, contoh
+   `/opt/npr`, Nginx atau aaPanel, pembaruan manual), HASIL-PEMERIKSAAN.md (hasil 7 Desember).
+4. **Pemeriksaan akhir:** ZIP diuji dari salinan bersih mengikuti README (install, build, setup, data
+   dummy, start), lalu uji browser lengkap dan `test:api` terhadap server dari ZIP itu; CI hijau.
+   `MULAI-WINDOWS.cmd` masih belum pernah dicoba di Windows.
 
 Temuan yang bertentangan dengan keputusan pengguna (jangan dikerjakan tanpa keputusan baru): F24 dan
 F25 (status Open/Pending/Closed dan tab "Problem", D-8), F19 (Site ID terkunci, K-6), F33 (teks login
