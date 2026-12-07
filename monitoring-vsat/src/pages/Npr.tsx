@@ -1287,11 +1287,11 @@ function PilihPending({ awal, jenis }: { awal: string; jenis: Jenis }) {
 }
 
 export function NprDetail() {
-  const { param, api, versi, kirim, sibuk, user, galat, setNamaDetail } =
+  const { go, param, api, versi, kirim, sibuk, user, galat, setNamaDetail } =
     useApp();
   // `segar` dinaikkan saat pengguna memilih menampilkan tindakan baru (F4).
   const [segar, setSegar] = useState(0);
-  const { data, error } = useMuat<DataNprDetail>(
+  const { data, error, muatUlang } = useMuat<DataNprDetail>(
     `/api/nprs/${param}`,
     api,
     versi + segar,
@@ -1360,16 +1360,26 @@ export function NprDetail() {
   }>({});
 
   if (!data || data.npr.id !== param) {
-    return (
-      <p
-        className={cn(
-          "text-sm",
-          error ? "text-rose-700" : "text-muted-foreground",
-        )}
-      >
-        {error || "Memuat NPR…"}
-      </p>
-    );
+    // F21: NPR gagal dimuat atau tidak ditemukan. Tampilkan pesan dari server
+    // beserta jalan keluar, bukan hanya teks merah.
+    if (error)
+      return (
+        <div className="rounded-md border bg-card">
+          <EmptyState
+            icon={FileWarning}
+            title={error}
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button variant="outline" onClick={muatUlang}>
+                  Coba lagi
+                </Button>
+                <Button onClick={() => go("npr")}>Kembali ke daftar NPR</Button>
+              </div>
+            }
+          />
+        </div>
+      );
+    return <p className="text-sm text-muted-foreground">Memuat NPR…</p>;
   }
   const { npr: n, remote: r, ticket: t, actions } = data;
   const tersedia: Jenis[] = [
@@ -1549,7 +1559,14 @@ export function NprDetail() {
                 waktu(n.online_at),
                 `Selesai dalam ${lama(n.started_at, n.online_at)}`,
               ]
-            : ["Durasi", lama(n.started_at), "Masih berjalan"],
+            : [
+                "Durasi",
+                lama(n.started_at),
+                "Masih berjalan",
+                // F29: warna sama dengan daftar NPR dan Dashboard (≥24 jam),
+                // hanya untuk NPR yang belum Closed.
+                n.status === "CLOSED" ? "" : warnaDurasi(n.started_at),
+              ],
           // NPR Closed tidak lagi menunggu siapa pun (sama dengan daftar NPR).
           n.status === "CLOSED"
             ? ["Pending", "—", "NPR sudah ditutup"]
@@ -1565,12 +1582,17 @@ export function NprDetail() {
             n.created_by || "—",
             waktu(pembuatan?.occurred_at ?? n.started_at),
           ],
-        ].map(([label, nilai, ket]) => (
+        ].map(([label, nilai, ket, warna]) => (
           <div key={label} className="min-w-0 bg-card px-4 py-3">
             <dt className="text-xs font-medium text-muted-foreground">
               {label}
             </dt>
-            <dd className="mt-1 break-words text-sm font-semibold leading-snug tabular-nums">
+            <dd
+              className={cn(
+                "mt-1 break-words text-sm font-semibold leading-snug tabular-nums",
+                warna,
+              )}
+            >
               {nilai}
             </dd>
             <dd className="mt-0.5 break-words text-xs text-muted-foreground">

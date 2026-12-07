@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FileDown,
+  FileWarning,
   Plus,
   RadioTower,
   Search,
@@ -825,9 +826,9 @@ export function GamasList() {
 }
 
 export function GamasDetail() {
-  const { param, api, versi, kirim, sibuk, setNamaDetail } = useApp();
+  const { go, param, api, versi, kirim, sibuk, setNamaDetail } = useApp();
   const unduhPdf = usePdfGamas();
-  const { data, error } = useMuat<DataGamasDetail>(
+  const { data, error, muatUlang } = useMuat<DataGamasDetail>(
     `/api/gamas/${param}`,
     api,
     versi,
@@ -881,16 +882,28 @@ export function GamasDetail() {
   }
 
   if (!data || data.gamas.id !== param) {
-    return (
-      <p
-        className={cn(
-          "text-sm",
-          error ? "text-rose-700" : "text-muted-foreground",
-        )}
-      >
-        {error || "Memuat TT Gamas…"}
-      </p>
-    );
+    // F21: TT Gamas gagal dimuat atau tidak ditemukan. Tampilkan pesan dari
+    // server beserta jalan keluar, bukan hanya teks merah.
+    if (error)
+      return (
+        <div className="rounded-md border bg-card">
+          <EmptyState
+            icon={FileWarning}
+            title={error}
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button variant="outline" onClick={muatUlang}>
+                  Coba lagi
+                </Button>
+                <Button onClick={() => go("gamas")}>
+                  Kembali ke daftar TT Gamas
+                </Button>
+              </div>
+            }
+          />
+        </div>
+      );
+    return <p className="text-sm text-muted-foreground">Memuat TT Gamas…</p>;
   }
   const { gamas: g, sites } = data;
   // Server mengirim riwayat terbaru dulu; garis waktu ditampilkan dari yang pertama.
