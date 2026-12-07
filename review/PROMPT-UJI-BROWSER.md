@@ -2,13 +2,14 @@
 
 Prompt untuk agent browser yang menguji NPR dari sisi pemakai: login, NPR dari dibuat sampai
 Close, TT, TT Gamas, Laporan SLA, akun pengguna, dan tampilan HP. Isinya sesuai aplikasi di commit
-`a617a82` (7 Desember 2026) ditambah perbaikan F1 critique ulang: kategori pending hanya Pending TM dan Pending Customer, ditambah hasil
-perbaikan UI/UX fase 1–7 (`RENCANA-PERBAIKAN-UI.md`): dialog konfirmasi Tutup NPR dan Tutup TT Gamas,
-kotak cari site di NPR Baru, daftar NPR yang dibuka dengan saringan Aktif, Ubah Remote dan Customer,
-serta pintasan keyboard.
+`f82c88d` (7 Desember 2026): kategori pending hanya Pending TM dan Pending Customer, ditambah hasil
+perbaikan UI/UX fase 1–8 dan F1 critique ulang (`RENCANA-PERBAIKAN-UI.md`): dialog konfirmasi Tutup
+NPR dan Tutup TT Gamas, kotak cari site di NPR Baru, daftar NPR yang dibuka dengan saringan Aktif
+(dengan petunjuk bila NPR yang dicari berstatus lain), Ubah Remote dan Customer, serta pintasan
+keyboard.
 
 Versi 27 November sudah dicoba utuh di server lokal berisi data demo. Harapan yang berubah sejak itu
-diambil dari kode `a617a82`, dan hampir semuanya juga diperiksa `uji-browser.cjs` (159 cek). Alur
+diambil dari kode `f82c88d`, dan hampir semuanya juga diperiksa `uji-browser.cjs` (161 cek). Alur
 lengkap prompt versi ini belum dijalankan ulang oleh agent.
 
 Uji otomatis `review/uji/uji-browser.cjs` sudah dijalankan CI di setiap push. Prompt ini melengkapinya
