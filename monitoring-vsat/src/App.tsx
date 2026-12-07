@@ -26,7 +26,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { AppCtx, type AppState, type Page } from "@/lib/app";
-import { ikutiTautan } from "@/components/tabel";
+import { ikutiTautan, Kbd } from "@/components/tabel";
 import { keAlamat, lokasiSekarang, type Lokasi } from "@/lib/alamat";
 import type { User } from "@/lib/tipe";
 import { cn } from "@/lib/utils";
@@ -349,6 +349,45 @@ export default function App() {
 
   useUnduhSemuaHalaman(!!user);
 
+  // Langkah 7.4: pintasan keyboard. "/" memfokuskan kotak cari di halaman
+  // daftar, "N" membuka NPR Baru. Tidak bereaksi saat mengetik di isian, saat
+  // dialog, menu, dropdown, atau popover terbuka, dan bersama Ctrl/Alt/Meta
+  // (supaya pintasan browser seperti Ctrl+N tetap milik browser).
+  useEffect(() => {
+    if (!user) return;
+    const tekan = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat) return;
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      const sasaran = e.target instanceof Element ? e.target : null;
+      if (
+        sasaran?.closest(
+          "input, textarea, select, [contenteditable=''], [contenteditable='true'], [role=combobox], [role=listbox], [role=menu], [role=dialog], [role=alertdialog]",
+        )
+      )
+        return;
+      if (
+        document.querySelector(
+          "[role=dialog], [role=alertdialog], [role=menu], [role=listbox], [data-radix-popper-content-wrapper]",
+        )
+      )
+        return;
+      if (e.key === "/") {
+        const cari = document.querySelector<HTMLInputElement>(
+          "[data-pintasan-cari]",
+        );
+        if (!cari || !cari.offsetParent) return;
+        e.preventDefault();
+        cari.focus();
+        cari.select();
+      } else if ((e.key === "n" || e.key === "N") && page !== "npr-baru") {
+        e.preventDefault();
+        go("npr-baru");
+      }
+    };
+    window.addEventListener("keydown", tekan);
+    return () => window.removeEventListener("keydown", tekan);
+  }, [user, page, go]);
+
   // Judul tab mengikuti halaman, mis. "NPR Baru | PT. Tangara Mitrakom".
   useEffect(() => {
     const judul = !user ? "Masuk" : judulTab[page];
@@ -506,6 +545,22 @@ export default function App() {
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                {/* Daftar pintasan keyboard (langkah 7.4); tidak di HP. */}
+                <div
+                  className="hidden px-2 py-1.5 text-sm sm:block"
+                  data-testid="daftar-pintasan"
+                >
+                  <div className="mb-1 text-xs font-medium text-muted-foreground">
+                    Pintasan keyboard
+                  </div>
+                  <div className="flex items-center justify-between py-0.5">
+                    Cari di daftar <Kbd>/</Kbd>
+                  </div>
+                  <div className="flex items-center justify-between py-0.5">
+                    NPR Baru <Kbd>N</Kbd>
+                  </div>
+                </div>
+                <DropdownMenuSeparator className="hidden sm:block" />
                 <DropdownMenuItem onClick={() => setGantiPassword(true)}>
                   <KeyRound className="mr-2 size-4" /> Ganti Password
                 </DropdownMenuItem>

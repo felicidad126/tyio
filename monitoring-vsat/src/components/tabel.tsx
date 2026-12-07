@@ -1,4 +1,9 @@
-import { useState, type MouseEvent, type ReactNode } from "react";
+import {
+  useState,
+  type ComponentProps,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -143,6 +148,19 @@ export function KepalaUrut<K extends string>({
 }
 
 /** Toolbar: kotak cari mengisi ruang di kiri, satu tombol Filter di kanan. */
+/** Tombol keyboard yang ditampilkan sebagai petunjuk, mis. "/" atau "N". */
+export function Kbd({ className, ...props }: ComponentProps<"kbd">) {
+  return (
+    <kbd
+      {...props}
+      className={cn(
+        "inline-grid min-w-5 place-items-center rounded border bg-muted px-1.5 font-sans text-[12px] font-medium leading-5 text-muted-foreground",
+        className,
+      )}
+    />
+  );
+}
+
 export function Toolbar({
   cari,
   onCari,
@@ -163,13 +181,25 @@ export function Toolbar({
     <div className="flex items-center gap-2 border-b p-3">
       <div className="relative min-w-0 flex-1">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        {/* data-pintasan-cari: tombol "/" memfokuskan isian ini (App.tsx). */}
         <Input
           value={cari}
           onChange={(e) => onCari(e.target.value)}
           placeholder={placeholder}
           className="h-9 pl-9 pr-9"
           aria-label={placeholder}
+          aria-keyshortcuts="/"
+          data-pintasan-cari=""
         />
+        {/* Petunjuk pintasan, hanya di layar dengan keyboard (bukan HP). */}
+        {!cari && (
+          <Kbd
+            className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 md:inline-grid"
+            aria-hidden
+          >
+            /
+          </Kbd>
+        )}
         {cari && (
           <button
             type="button"

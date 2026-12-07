@@ -1446,6 +1446,89 @@ async function cekNprAktifBawaan(page) {
   );
 }
 
+// Langkah 7.4: pintasan "/" (fokus ke cari) dan "N" (NPR Baru); tidak
+// bereaksi di isian, textarea, dialog, atau bersama Alt/Ctrl/Meta.
+async function cekPintasan(page, urlNpr) {
+  const lokasi = () => new URL(page.url()).pathname;
+  // 1. "/" di daftar NPR memfokuskan kotak cari; "n" di kotak cari tetap teks.
+  await page.goto(BASE + "/npr");
+  await page.locator("table tbody tr").first().waitFor();
+  await page.locator("h1").first().click();
+  await page.keyboard.press("/");
+  const fokusCari = await page.evaluate(
+    () => document.activeElement?.hasAttribute("data-pintasan-cari") ?? false,
+  );
+  await page.keyboard.type("n");
+  await page.waitForTimeout(300);
+  const nilaiCari = await page
+    .getByPlaceholder("Cari NPR, TT, Site, atau Lokasi")
+    .inputValue();
+  const tetapDiDaftar = lokasi() === "/npr";
+  cek(
+    fokusCari && nilaiCari === "n" && tetapDiDaftar,
+    'Pintasan "/" di daftar NPR memfokuskan cari; mengetik "n" di sana tidak pindah halaman',
+    `fokus=${fokusCari}, isi="${nilaiCari}", ${lokasi()}`,
+  );
+  // 2. "N" di Dashboard membuka NPR Baru; Alt+N tidak.
+  await page.goto(BASE + "/");
+  await page.locator("h1").first().waitFor();
+  await page.locator("h1").first().click();
+  await page.keyboard.press("Alt+n");
+  await page.waitForTimeout(300);
+  const denganAlt = lokasi();
+  await page.keyboard.press("n");
+  await page.waitForURL(/\/npr\/baru$/, { timeout: 4000 }).catch(() => {});
+  cek(
+    denganAlt === "/" && lokasi() === "/npr/baru",
+    'Pintasan "N" di Dashboard membuka NPR Baru; Alt+N tidak',
+    `Alt+N -> ${denganAlt}; N -> ${lokasi()}`,
+  );
+  // 3. "n" di kotak catatan form tindakan tidak pindah halaman.
+  await page.goto(urlNpr);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(urlNpr);
+  const catatan = page.locator("textarea[name=notes]").first();
+  await catatan.waitFor();
+  await catatan.click();
+  await page.keyboard.type("n");
+  await page.waitForTimeout(300);
+  const isiCatatan = await catatan.inputValue();
+  const tetapDiDetail = page.url() === urlNpr;
+  await catatan.fill("");
+  await page.evaluate(() => sessionStorage.clear());
+  // 4. Dialog terbuka (Tambah Remote): "n" dan "/" tidak bereaksi.
+  await page.goto(BASE + "/remote");
+  await page.getByRole("button", { name: "Tambah Remote" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("heading", { name: "Tambah Remote" }).click();
+  await page.keyboard.press("n");
+  await page.keyboard.press("/");
+  await page.waitForTimeout(300);
+  const dialogTetap =
+    lokasi() === "/remote" &&
+    (await dialog.isVisible()) &&
+    !(await page.evaluate(
+      () => document.activeElement?.hasAttribute("data-pintasan-cari") ?? false,
+    ));
+  await page.keyboard.press("Escape");
+  cek(
+    isiCatatan === "n" && tetapDiDetail && dialogTetap,
+    'Pintasan tidak bereaksi saat mengetik "n" di catatan atau saat dialog terbuka',
+    `catatan="${isiCatatan}", detail=${tetapDiDetail}, dialog=${dialogTetap}`,
+  );
+  // 5. Daftar pintasan di menu akun.
+  await page.getByRole("button", { name: "Menu akun" }).click();
+  const daftar = await page.getByTestId("daftar-pintasan").innerText();
+  await page.keyboard.press("Escape");
+  cek(
+    /Pintasan keyboard/.test(daftar) &&
+      /Cari di daftar\s*\//.test(daftar) &&
+      /NPR Baru\s*N/.test(daftar),
+    "Menu akun menampilkan daftar pintasan keyboard",
+    daftar.replaceAll("\n", " | "),
+  );
+}
+
 async function cekStatusRemote(page) {
   // Langkah 4.5: di bawah 1660 px kolom ringkas Status menggantikan kolom angka.
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -2132,6 +2215,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekUbahRemote(page, "laptop", 0, "081234500001");
   await cekUbahCustomer(page);
   await cekNprAktifBawaan(page);
+  await cekPintasan(page, urlNprOpen);
   await cekPenandaSeragam(page);
   await cekBentukStatus(page);
   await cekTidakTerpotong(page);
