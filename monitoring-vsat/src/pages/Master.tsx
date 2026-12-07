@@ -790,7 +790,7 @@ export function RemotePage() {
           cari={cari}
           onCari={setCari}
           placeholder="Cari Site, Lokasi, Kota, PIC, atau IP"
-          placeholderPendek="Cari Site atau Lokasi"
+          placeholderPendek="Cari Site, Lokasi"
           jumlahFilter={chip.length}
           onHapusFilter={hapusFilter}
         >
