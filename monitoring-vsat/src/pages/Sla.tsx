@@ -578,14 +578,21 @@ export function LaporanSla() {
           />
         )}
 
-        {/* Cara hitung: catatan biasa di bawah tabel, bukan kotak info terpisah. */}
+        {/* Cara hitung: catatan biasa di bawah tabel, bukan kotak info terpisah.
+            Garis atas tetap selebar tabel; teksnya dibatasi sekitar 80 karakter
+            per baris supaya mudah dibaca di layar lebar. Lebar huruf rata-rata
+            sekitar 0,5em, jadi 40em ≈ 80 karakter. Bukan 80ch: di huruf ini ch
+            (lebar angka 0) jauh di atas rata-rata, 80ch ≈ 115 karakter. */}
         <div className="border-t px-4 py-3 text-xs leading-relaxed text-muted-foreground">
-          <span className="font-medium text-foreground">Cara hitung.</span> SLA
-          = (waktu periode − downtime TM) ÷ waktu periode × 100%. Downtime TM
-          dihitung dari NPR ber-TT Maintenance selama penanganan ada di PT.
-          Tangara Mitrakom, ditambah TT Gamas per site. Preventive Maintenance
-          dan gangguan yang menunggu customer tidak dihitung. Waktu yang tumpang
-          tindih dihitung sekali. Bulan berjalan dihitung sampai saat ini.
+          <p className="max-w-[40em]">
+            <span className="font-medium text-foreground">Cara hitung.</span>{" "}
+            SLA = (waktu periode − downtime TM) ÷ waktu periode × 100%. Downtime
+            TM dihitung dari NPR ber-TT Maintenance selama penanganan ada di PT.
+            Tangara Mitrakom, ditambah TT Gamas per site. Preventive Maintenance
+            dan gangguan yang menunggu customer tidak dihitung. Waktu yang
+            tumpang tindih dihitung sekali. Bulan berjalan dihitung sampai saat
+            ini.
+          </p>
         </div>
       </div>
     </>

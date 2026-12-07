@@ -1110,7 +1110,7 @@ export function GamasDetail() {
                       Report Teknisi (wajib untuk menutup)
                     </FieldLabel>
                   ) : (
-                    <FieldLabel hint="Wajib sebelum menutup" opsional>
+                    <FieldLabel hint="Diisi saat menutup">
                       Report Teknisi
                     </FieldLabel>
                   )}
