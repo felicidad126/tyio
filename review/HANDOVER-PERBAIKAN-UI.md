@@ -8,17 +8,22 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 
 - **Selesai:** semua langkah 1.1 sampai 7.4, fase 8 (pemeriksaan akhir), lalu dari critique ulang
   F1 (pilihan pengguna setelah fase 8), lalu F14 dan F26, F6 dan F7, F3 dan F4, F5 dan F10 dan F11
-  (permintaan pengguna berikutnya, satu commit per kelompok).
-- **Commit kode terakhir:** `a5c338e` (F5, F10, F11). CI "Periksa NPR" hijau, terpasang di server
-  (`/api/health` = `a5c338e`, dicek 7 Desember 2026). Sebelumnya `bebda6a` (F3, F4), `f05db06`
-  (F6, F7), `795c605` (F14, F26), `f82c88d` (F1). Commit dokumen sesudahnya dipasang tanpa build.
+  (permintaan pengguna berikutnya, satu commit per kelompok). Lalu, sesuai P-3 (pilihan pengguna
+  "c"), **semua baris "perbaikan" di kandidat lanjutan**: perbaikan sedang F16, F17, F41 di sesi
+  utama dan perbaikan kecil F21, F29, F22, F44, F12, F27, F36, F37 oleh empat sub-agent paralel
+  (bagian 3). **21 dari 44 temuan critique ulang sudah diperbaiki**; sisanya fitur baru (P-3) atau
+  perlu keputusan pengguna (bagian 8).
+- **Commit kode terakhir:** `223054e` (F36, F37 dan placeholder 360 px). Sebelumnya `1aab63c` (F36,
+  F37), `144ad43` (F12, F27), `e3cc88a` (F22, F44), `c2fe35a` (F21, F29), `e415d8b` dan `dfcf537`
+  (F16, F17, F41), `a5c338e` (F5, F10, F11). Status CI dan versi server: lihat `HANDOVER-SESI.md`
+  bagian 0. Commit dokumen sesudahnya dipasang tanpa build.
 - **Critique ulang (fase 8, 7 Desember 2026): 28/40 (Good, batas bawah)**, dari 25/40 pada 4 Desember.
   Ringkasan dan kandidat pekerjaan berikutnya di bagian 8, tabel 44 temuan di bagian 11. Laporan
   aslinya di `.impeccable/critique/` (lokal, diabaikan git; hilang bersama container), jadi
   bagian 8 dan 11 adalah catatan resminya.
 - **Arah (keputusan P-3, 7 Desember 2026): tidak menambah fitur baru, hanya perbaikan. Setelah
-  selesai, source code dikirim ke user.** Perbaikan yang tersisa dan persiapan pengiriman ada di
-  bagian 8. Belum ada yang dijadwalkan; tanyakan pengguna.
+  selesai, source code dikirim ke user.** Perbaikan sudah selesai; yang tersisa adalah persiapan
+  pengiriman di bagian 8 (isi kiriman perlu ditanyakan ke pengguna).
 - **Tidak ada pekerjaan setengah jalan.** Semua sudah di-commit dan di-push ke `Rev-NPR-Tyio`.
 - Cabang lokal sesi bernama `Rev-NPR-Tyio` (dibuat dari `origin/Rev-NPR-Tyio`), jadi
   `git push origin HEAD:Rev-NPR-Tyio` tetap cara push yang dipakai.
@@ -65,8 +70,13 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 | F6, F7 (critique ulang) | Waktu diperiksa di browser sebelum kirim atau sebelum dialog Tutup (`cekWaktuForm`, aturan sama dengan server) di form tindakan NPR dan perkembangan Gamas; pesan di bawah isian waktu (`WaktuInput` prop `galat`). Pesan wajib-isi Indonesia di bawah isian untuk semua form (`lib/validasi.ts`, `data-galat`), bubble browser dibatalkan | `f05db06` | 168 | 60 |
 | F3, F4 (critique ulang) | `useMuat` mengembalikan `gagal` dan `muatUlang`; `PageHeader` menampilkan "Gagal memperbarui sejak HH.MM" + Muat ulang (Dashboard, NPR, TT, Gamas). Detail NPR memeriksa riwayat di latar tiap 60 detik dan saat tab aktif lagi; banner "Ada N tindakan baru" + Tampilkan (catatan yang diketik tetap) | `bebda6a` | 170 | 60 |
 | F5, F10, F11 (critique ulang) | Judul tab dan breadcrumb detail NPR/Gamas memakai nomornya (`setNamaDetail`). Server: `tindakan_terakhir_at`/`_oleh` dan `urut=tindakan` di daftar NPR; kolom Tindakan Terakhir menulis "3 jam lalu · nama" dan bisa diurutkan. Daftar NPR Aktif bawaan berurut Mulai ↑ seperti Dashboard | `a5c338e` | 173 | 61 |
+| F16, F17, F41 (critique ulang) | NPR Baru untuk site dengan NPR aktif: tombol utama "Buka NPR/…" (paling kanan), simpan menjadi "Tetap buat NPR baru". Detail Gamas Closed: "NPR aktif saat ini, bukan saat gangguan". `/tt` terbuka dengan saringan Status NPR: Aktif (`?status=semua` di alamat); kata kunci yang hanya cocok di luar saringan memberi "Cari di semua status" | `dfcf537`, `e415d8b` | 176 | 61 |
+| F21, F29 (agen A) | Detail NPR/Gamas yang tidak ada atau gagal dimuat: `EmptyState` dengan "Coba lagi" dan "Kembali ke daftar …". Durasi di ringkasan detail NPR aktif memakai `warnaDurasi` | `c2fe35a` | 179 | 61 |
+| F22, F44 (agen C) | Label Report Teknisi Gamas "Diisi saat menutup" (tanpa "(opsional)"). Catatan Cara hitung SLA `max-w-[40em]` (≈80 karakter; `80ch` di huruf ini ≈115) | `e3cc88a` | 183 | 61 |
+| F12, F27 (agen B) | Dashboard: panel Gangguan Massal Aktif naik tepat di bawah kotak angka bila ada Gamas aktif (Pihak yang Ditunggu lalu selebar penuh di 1366); panah kotak angka selalu tampak samar | `144ad43` | 187 | 61 |
+| F36, F37 (agen D) | HP: `Toolbar` prop `placeholderPendek` (< 640 px; `aria-label` tetap lengkap), pola "Cari NPR, Site", muat di 360 px. Kartu Customer HP: tombol Ubah 44 px dengan garis pemisah | `1aab63c`, `223054e` | 205 | 61 |
 
-Angka di `CLAUDE.md` dan `HANDOVER-SESI.md` sudah diperbarui (173/173 dan 61/61).
+Angka di `CLAUDE.md` dan `HANDOVER-SESI.md` sudah diperbarui (205/205 dan 61/61).
 
 ## 2. Aturan kerja yang berlaku
 
@@ -117,17 +127,27 @@ for i in $(seq 1 40); do v=$(curl -s https://kp.helonoia.com/api/health); case "
 
 `gh api` (REST) berfungsi; GraphQL dan `gh pr` ditolak. Alat MCP github gagal tersambung.
 
-**Kerja paralel (belum pernah dicoba; hanya bila pengguna memintanya).** Kandidat kecil yang
-berkasnya terpisah (kelompok "Kecil, berdiri sendiri" di bagian 8) bisa dikerjakan beberapa
-sub-agent sekaligus di worktree terpisah, lalu digabung satu per satu ke `Rev-NPR-Tyio`. Batasannya:
-- Hanya satu branch. Hasil tiap agen digabung berurutan oleh sesi utama; agen tidak push sendiri.
-- `review/uji/uji-browser.cjs`, `CLAUDE.md`, dan dokumen serah terima disentuh hampir setiap
-  langkah, jadi rawan bentrok. Agen cukup menulis kode dan cek ujinya; angka uji dan dokumen
-  diperbarui sesi utama setelah digabung.
-- Tiap server uji perlu port dan database sendiri (mis. 3101, 3102), dan satu putaran uji browser
-  memakan sekitar 4 menit dan cukup berat; jangan jalankan banyak sekaligus.
-- Workflow CI memakai `cancel-in-progress`: push beruntun membatalkan run sebelumnya. Push setelah
-  semua digabung dan diuji ulang sekali, atau satu per satu sambil menunggu CI hijau.
+**Kerja paralel (sudah dicoba 7 Desember 2026 untuk F12, F21, F22, F27, F29, F36, F37, F44).**
+Empat sub-agent (`Agent` dengan `isolation: "worktree"`) bekerja sekaligus, masing-masing dua temuan
+kecil, sementara sesi utama mengerjakan F16, F17, F41. Hasilnya digabung satu per satu dengan
+`git cherry-pick`, lalu satu putaran uji lengkap. Yang perlu diingat:
+- **Worktree agen dibuat dari `main`, bukan dari `Rev-NPR-Tyio`** (`main` tertinggal 35 commit).
+  Tiga agen menyadarinya dan memindahkan branch worktree-nya sendiri dengan
+  `git reset --hard Rev-NPR-Tyio` sebelum mulai; satu agen (C) bekerja di atas `main`, jadi
+  harness-nya menguji kode lama. Lain kali tulis di brief: "pertama jalankan
+  `git reset --hard Rev-NPR-Tyio` di branch worktree-mu, lalu `git log -1` harus menunjukkan
+  commit itu". Saat menggabungkan, cek `git merge-base --is-ancestor Rev-NPR-Tyio <branch>` dan
+  cherry-pick hanya commit agen.
+- Agen tidak push dan tidak menyentuh `uji-browser.cjs`: cek ujinya ditulis di
+  `review/uji/sementara-agen-*.cjs` (ikut commit agen), lalu sesi utama menempelnya ke
+  `uji-browser.cjs`, menghapus berkas sementara, dan menerapkan perubahan uji lama yang dilaporkan
+  agen (mis. label baru di `cekTutupGamas`).
+- Tiap agen memakai server uji sendiri (port 3101–3104, database di folder scratch-nya) dan harness
+  kecil; uji browser lengkap hanya dijalankan sesi utama.
+- Worktree ada di `.claude/worktrees/` (diabaikan git sejak `d5f1898`). Hapus dengan
+  `git worktree remove --force <path>` dan `git branch -D worktree-agent-…` setelah digabung.
+- Workflow CI memakai `cancel-in-progress`: push beruntun membatalkan run sebelumnya; yang dinilai
+  hanya run commit terakhir.
 
 ## 4. Cara menjalankan pemeriksaan
 
@@ -138,7 +158,7 @@ npx tsc -b && npm run lint && npx prettier --check src server worker scripts ../
 npm run build && npm run build:server
 ```
 
-Harus lulus: uji browser **173/173** dan `test:api` **61/61** (angka yang sama ada di `CLAUDE.md`).
+Harus lulus: uji browser **205/205** dan `test:api` **61/61** (angka yang sama ada di `CLAUDE.md`).
 
 Server uji dengan **database baru dan data demo** (wajib baru setiap kali; uji browser mengubah
 data):
@@ -213,6 +233,19 @@ Tambahan sejak langkah 4.5:
 | `src/components/npr.tsx` | F3: `PageHeader` prop `gagal` dan `onMuatUlang` (`data-testid="gagal-perbarui"`) |
 | `src/pages/Npr.tsx` | F4: `NprDetail` memeriksa `/api/nprs/:id` di latar (`diServer`), banner `data-testid="tindakan-baru"`; "Tampilkan" menaikkan `segar` dan menyalin catatan yang sedang diketik ke `catatanAwal` |
 
+Tambahan sejak kelompok perbaikan P-3 (F12–F44):
+
+| Berkas | Isi |
+|---|---|
+| `src/pages/Npr.tsx` | F16: `nprAktifSite` dan footer NPR Baru (Batal, Tetap buat NPR baru, Buka NPR/… sebaris di ≥640 px). F21: galat detail berupa `EmptyState` + Coba lagi (`muatUlang`) + Kembali ke daftar. F29: elemen ke-4 tuple ringkasan = kelas warna |
+| `src/pages/Gamas.tsx` | F17: `desc` panel Site Terdampak dan awalan "NPR aktif saat ini:" bila `g.status === "CLOSED"`. F21 seperti NPR. F22: label Report Teknisi |
+| `src/pages/Tiket.tsx` | F41: `status` bawaan `AKTIF`; `useMemo` mengembalikan `{ hasil, jumlahLuar }` (fungsi `lolos(n, pakaiStatus)`); empty state "Cari di semua status" / "Hapus Semua Filter" (kata kunci tetap) / "Hapus pencarian" |
+| `src/pages/Dashboard.tsx` | F12: `panelGamas` dibuat sekali; di bawah `Ringkasan` bila `adaGamas`, selain itu di kolom kanan |
+| `src/components/npr.tsx` | F27: panah `Ringkasan` `opacity-50`, penuh saat disorot/fokus |
+| `src/components/tabel.tsx` | F36: `useLayarSempit()` (`matchMedia` < 640 px), `Toolbar` prop `placeholderPendek`; padding kanan kotak cari hanya bila ada isi (× atau petunjuk "/") |
+| `src/pages/Master.tsx` | F37: kartu Customer HP, tombol Ubah `size-11` dalam pembungkus `border-l` |
+| `src/pages/Sla.tsx` | F44: catatan Cara hitung dalam `<p className="max-w-[40em]">` |
+
 Halaman yang berubah: semua halaman di `src/pages/` (ukuran huruf 6.4), terutama `Npr.tsx`,
 `Gamas.tsx`, `Master.tsx`, `Tiket.tsx`, `Sla.tsx`, `Dashboard.tsx`, `Pengguna.tsx`.
 
@@ -227,7 +260,10 @@ Uji: `review/uji/uji-browser.cjs` punya fungsi per langkah: `cekIsianClose`, `ce
 di 1366 px), `cekUbahRemote` (laptop dan HP), `cekUbahCustomer`, `cekNprAktifBawaan`,
 `cekCariLuarSaringan` (F1), `cekWarnaSlaDanTandaRemote` dan `cekTandaRemoteHp` (F14, F26),
 `cekWaktuDanWajibIsi` (F6, F7; konteks baru dengan jam normal), `cekGagalDanTindakanBaru` (F3, F4;
-konteks baru dengan jam Playwright), `cekJudulTindakanUrut` (F5, F10, F11), `cekPintasan`. Cek 3.4 untuk detail NPR kini memastikan isian
+konteks baru dengan jam Playwright), `cekJudulTindakanUrut` (F5, F10, F11), `cekPintasan`,
+`cekTtAktifBawaan` (F41), `cekGamasTutupNprSaatIni` (F17), `cekDetailTidakDitemukanDanDurasi`
+(F21, F29), `cekLabelReportDanCatatanSla` (F22, F44), `cekGamasDashboardDanPanah` (F12, F27; tanpa
+Gamas diuji dengan `page.route`), `cekPlaceholderDanKartuHp` (F36, F37; bagian HP, termasuk 360 px). Cek 3.4 untuk detail NPR kini memastikan isian
 form tetap, bukan nol permintaan (pemeriksaan latar F4 memang meminta data). Urutannya di dalam skrip penting: versi HP (yang benar-benar menutup NPR dan Gamas)
 dijalankan paling akhir.
 
@@ -360,8 +396,10 @@ keputusan D-8 dan K-6 tetap berlaku.
   `cekCariLuarSaringan` (2 cek).
 
 Sesudah F1, pengguna meminta kandidat 1, 2, 3, dan 5 di bawah satu per satu (satu commit per
-kelompok). **Status temuan critique ulang: 10 dari 44 diperbaiki** (F1, F3, F4, F5, F6, F7, F10,
-F11, F14, F26); P1 yang tersisa hanya F2. Critique ulang berikutnya bisa dijalankan untuk mengukur
+kelompok). Lalu semua baris "perbaikan" di kandidat lanjutan (P-3, pilihan pengguna "c").
+**Status temuan critique ulang: 21 dari 44 diperbaiki** (F1, F3, F4, F5, F6, F7, F10, F11, F12,
+F14, F16, F17, F21, F22, F26, F27, F29, F36, F37, F41, F44); P1 yang tersisa hanya F2 (fitur baru,
+tidak dikerjakan). Critique ulang berikutnya bisa dijalankan untuk mengukur
 hasilnya (cara di bawah).
 
 **Kandidat pekerjaan berikutnya.** Urutan saran: dari yang paling kecil dan paling berdampak. Semua
@@ -375,28 +413,28 @@ tanpa migrasi kecuali disebut.
 | ~~4~~ | F2, F13 (P1/P2), **tidak dikerjakan (P-3: fitur baru)** | Gamas terlihat dari NPR (banner, penanda, peringatan) dan tutup NPR terkait saat menutup Gamas menambah fungsi baru. F12 (urutan kartu Dashboard) dipindah ke kandidat lanjutan sebagai perbaikan tata letak | M–L | — |
 | ~~5~~ | F5, F10, F11 (P2), **selesai** | Judul tab berisi nomor NPR; Tindakan Terakhir dengan waktu dan pelaku; urutan daftar Aktif sama dengan Dashboard (terlama dulu) | S | `App.tsx`, `Npr.tsx` |
 
-**Kandidat lanjutan** (dipilah dari lampiran bagian 11; belum dikerjakan). Sesuai P-3, hanya
-baris "perbaikan" yang dikerjakan; baris "fitur baru" tidak dikerjakan kecuali pengguna mengubah
-keputusannya.
+**Kandidat lanjutan** (dipilah dari lampiran bagian 11). Sesuai P-3, hanya baris "perbaikan" yang
+dikerjakan, dan **semuanya sudah selesai**; baris "fitur baru" tidak dikerjakan kecuali pengguna
+mengubah keputusannya.
 
 | Kelompok | Temuan | Isi | Ukuran | Berkas |
 |---|---|---|---|---|
-| Perbaikan kecil | F12 (P2) | Kartu "Gangguan Massal Aktif" di Dashboard dinaikkan bila ada Gamas aktif (kini paling bawah, di HP sekitar tiga layar ke bawah) | XS–S | `Dashboard.tsx` |
-| Perbaikan kecil | F21 (P3) | `/npr/<id>` yang tidak ada: empty state dengan "Kembali ke daftar NPR", galat muat dengan "Coba lagi" | XS | `Npr.tsx` (`NprDetail`) |
-| Perbaikan kecil | F29 (P3) | Sel Durasi di ringkasan detail NPR memakai `warnaDurasi` seperti daftar | XS | `Npr.tsx` |
-| Perbaikan kecil | F22 (P3) | Label Report Teknisi di form Gamas: "Diisi saat menutup", bukan "(opsional)" + "Wajib sebelum menutup" | XS | `Gamas.tsx` |
-| Perbaikan kecil | F27 (P3) | Panah di kartu angka Dashboard selalu tampak (kini hanya saat disorot) | XS | `components/npr.tsx` (`Ringkasan`) |
-| Perbaikan kecil | F36, F37 (P3) | HP: placeholder cari lebih pendek; jarak chevron dan pensil di kartu Customer | XS | halaman daftar, `Master.tsx` |
-| Perbaikan kecil | F44 (P3) | Catatan "Cara hitung" di Laporan SLA dibatasi sekitar 80 karakter per baris | XS | `Sla.tsx` |
-| Perbaikan sedang | F16 (P2) | Site dengan NPR aktif di NPR Baru: "Buka NPR/…" jadi tombol utama, simpan jadi sekunder | S | `Npr.tsx` (`NprBaru`) |
-| Perbaikan sedang | F17 (P2) | Gamas yang sudah ditutup: label "NPR aktif saat ini" (atau NPR selama jendela Gamas) | S | `Gamas.tsx`, mungkin `worker/baca.ts` |
-| Perbaikan sedang | F41 (P3) | Daftar TT dibuka dengan saringan "Belum selesai", pola sama dengan 7.3 | S | `Tiket.tsx` |
+| Perbaikan kecil | F12 (P2), **selesai** | Kartu "Gangguan Massal Aktif" di Dashboard dinaikkan bila ada Gamas aktif (kini paling bawah, di HP sekitar tiga layar ke bawah) | XS–S | `Dashboard.tsx` |
+| Perbaikan kecil | F21 (P3), **selesai** | `/npr/<id>` yang tidak ada: empty state dengan "Kembali ke daftar NPR", galat muat dengan "Coba lagi" | XS | `Npr.tsx` (`NprDetail`) |
+| Perbaikan kecil | F29 (P3), **selesai** | Sel Durasi di ringkasan detail NPR memakai `warnaDurasi` seperti daftar | XS | `Npr.tsx` |
+| Perbaikan kecil | F22 (P3), **selesai** | Label Report Teknisi di form Gamas: "Diisi saat menutup", bukan "(opsional)" + "Wajib sebelum menutup" | XS | `Gamas.tsx` |
+| Perbaikan kecil | F27 (P3), **selesai** | Panah di kartu angka Dashboard selalu tampak (kini hanya saat disorot) | XS | `components/npr.tsx` (`Ringkasan`) |
+| Perbaikan kecil | F36, F37 (P3), **selesai** | HP: placeholder cari lebih pendek; jarak chevron dan pensil di kartu Customer | XS | halaman daftar, `Master.tsx` |
+| Perbaikan kecil | F44 (P3), **selesai** | Catatan "Cara hitung" di Laporan SLA dibatasi sekitar 80 karakter per baris | XS | `Sla.tsx` |
+| Perbaikan sedang | F16 (P2), **selesai** | Site dengan NPR aktif di NPR Baru: "Buka NPR/…" jadi tombol utama, simpan jadi sekunder | S | `Npr.tsx` (`NprBaru`) |
+| Perbaikan sedang | F17 (P2), **selesai** | Gamas yang sudah ditutup: label "NPR aktif saat ini" (atau NPR selama jendela Gamas) | S | `Gamas.tsx`, mungkin `worker/baca.ts` |
+| Perbaikan sedang | F41 (P3), **selesai** | Daftar TT dibuka dengan saringan "Belum selesai", pola sama dengan 7.3 | S | `Tiket.tsx` |
 | Fitur baru (tidak dikerjakan, P-3) | F15 (P2) | Riwayat gangguan site di detail NPR ("3 NPR dalam 30 hari" + tautan) | S–M | `worker/baca.ts`, `Npr.tsx` |
 | Fitur baru (tidak dikerjakan, P-3) | F9 (P2) | Mode ringkas tabel NPR (lebih banyak baris per layar) | M | `Npr.tsx`, `components/tabel.tsx` |
 | Perlu keputusan | F8 (P2), F39 (P3) | Satu nama untuk "Pending"/"Pihak yang Ditunggu"; pisahkan jenis gangguan dan pekerjaan. Menyentuh istilah kerja (D-8); tidak dikerjakan tanpa keputusan pengguna | — | — |
 | Fitur baru (tidak dikerjakan, P-3) | F13, F18, F38 | Tutup massal NPR saat menutup Gamas; koreksi tindakan; mode gelap | — | — |
 
-**Sebelum source code dikirim ke user** (P-3; belum dikerjakan):
+**Sebelum source code dikirim ke user** (P-3; berikutnya):
 
 1. **Panduan PDF usang.** `review/PANDUAN-PENGGUNAAN-NPR.pdf` dibuat dari kode `a7db2b6`
    (28 November). Sejak itu banyak layar dan alur berubah: NPR Baru (cari site), Tutup NPR dan Tutup
@@ -491,6 +529,15 @@ Pola yang tetap berlaku untuk pekerjaan berikutnya:
   AskUserQuestion dengan pilihan yang masuk akal, jangan menebak.
 - Mesin container bisa berganti di antara giliran (versi kernel berubah). Cek `git status`,
   cabang, dan `node_modules` di awal giliran.
+- Sub-agent worktree dibuat dari `main`, bukan dari `Rev-NPR-Tyio` (rincian di bagian 3). Periksa
+  dasar commit tiap agen sebelum menggabungkan.
+- `ch` bukan "satu karakter rata-rata": di Plus Jakarta Sans 1ch (lebar angka 0) jauh di atas lebar
+  huruf rata-rata, jadi `max-w-[80ch]` ≈ 115 karakter. Untuk ≈80 karakter pakai `40em` (F44).
+- Lebar placeholder tidak terbaca dari `scrollWidth`/`clientWidth` di Chrome; ukur dengan canvas
+  (`measureText`, huruf isian itu sendiri) dibanding lebar isi kotak (F36). Lebar HP yang perlu
+  dicek bukan hanya Pixel 7 (412 px): banyak HP Android memakai 360 px.
+- Jangan build ulang (`npm run build`) selama uji browser berjalan: server uji menyajikan
+  `dist/client`, jadi isi aplikasi berubah di tengah uji. Mengubah `src` atau commit tidak apa-apa.
 
 ## 10. Gaya kerja pengguna
 
@@ -519,36 +566,36 @@ dengan nomor F di critique 4 Desember yang dipakai `RENCANA-PERBAIKAN-UI.md`.
 | F9 | P2 | H8 | `/npr` 1366×820 | Sekitar 6 baris per layar | Mode ringkas |
 | F10 | P2 (diperbaiki) | H6 | Kolom Tindakan Terakhir | Tanpa waktu dan pelaku | "3 jam lalu · nama", urut terakhir disentuh |
 | F11 | P2 (diperbaiki) | H4 | Dashboard vs `/npr` | Urutan berbeda | Urutan sama (terlama dulu untuk Aktif) |
-| F12 | P2 | H8 | `Dashboard.tsx` | Gamas aktif paling bawah | Strip Gamas di bawah kartu |
+| F12 | P2 (diperbaiki) | H8 | `Dashboard.tsx` | Gamas aktif paling bawah | Strip Gamas di bawah kartu |
 | F13 | P2 | H7 | Detail Gamas, daftar NPR | Tanpa aksi massal | Tutup NPR terkait saat menutup Gamas |
 | F14 | P2 (diperbaiki) | H4 | `/customer` vs `/sla` | SLA bulan berjalan merah vs abu | Satu aturan warna |
 | F15 | P2 | H7 | Data Site detail NPR | Riwayat gangguan site tidak tampil | "3 NPR dalam 30 hari" + tautan |
-| F16 | P2 | H5 | NPR Baru | NPR ganda hanya peringatan | "Buka NPR/…" sebagai tombol utama |
-| F17 | P2 | H2 | `/gamas/1` (Closed) | Menampilkan NPR aktif hari ini | NPR selama jendela Gamas, atau label "saat ini" |
+| F16 | P2 (diperbaiki) | H5 | NPR Baru | NPR ganda hanya peringatan | "Buka NPR/…" sebagai tombol utama |
+| F17 | P2 (diperbaiki) | H2 | `/gamas/1` (Closed) | Menampilkan NPR aktif hari ini | NPR selama jendela Gamas, atau label "saat ini" |
 | F18 | P2 | H3 | Detail NPR dan Gamas | Riwayat tidak bisa dikoreksi | Tindakan "Koreksi" dengan alasan |
 | F19 | P2 | H5 | Tambah Remote | Site ID bebas format, terkunci permanen | Awalan otomatis, validasi pola |
 | F20 | P3 | H6 | Menu akun | Pintasan hanya di menu akun | Tombol "?" daftar pintasan |
-| F21 | P3 | H9 | `/npr/99999` | "NPR tidak ditemukan" buntu | Empty state dengan tautan kembali |
-| F22 | P3 | H2 | Report Teknisi Gamas | "(opsional)" + "Wajib sebelum menutup" | "Diisi saat menutup" |
+| F21 | P3 (diperbaiki) | H9 | `/npr/99999` | "NPR tidak ditemukan" buntu | Empty state dengan tautan kembali |
+| F22 | P3 (diperbaiki) | H2 | Report Teknisi Gamas | "(opsional)" + "Wajib sebelum menutup" | "Diisi saat menutup" |
 | F23 | P3 | H4 | Close NPR vs Gamas | Pola dan kosakata menutup berbeda | Satu pola dan satu kata kerja |
 | F24 | P3 | H4 | `gayaStatus` | Status campur Inggris/Indonesia | (Keputusan D-8: istilah kerja) |
 | F25 | P3 | H2 | Segmen Tindakan | "Problem" ambigu | (Keputusan D-8: istilah kerja) |
 | F26 | P3 (diperbaiki) | H4 | `/remote` | "NPR aktif" berupa pil, kartu HP tanpa penanda | `Penanda` rose di kedua tampilan |
-| F27 | P3 | H6 | Kartu angka Dashboard | Panah hanya saat disorot | Tanda klik selalu tampak |
+| F27 | P3 (diperbaiki) | H6 | Kartu angka Dashboard | Panah hanya saat disorot | Tanda klik selalu tampak |
 | F28 | P3 | H4 | Kartu "TT Menunggu Report" | Membuka daftar NPR, bukan TT | Arahkan ke `/tt` atau ganti label |
-| F29 | P3 | H1 | Ringkasan detail NPR | Durasi tidak berwarna | `warnaDurasi` di sel Durasi |
+| F29 | P3 (diperbaiki) | H1 | Ringkasan detail NPR | Durasi tidak berwarna | `warnaDurasi` di sel Durasi |
 | F30 | P3 | H8 | `/sla` | Kotak Periode mengulang pemilih; "Sementara:" di tiap baris | Pindahkan ke subjudul / judul kolom |
 | F31 | P3 | H8 | NPR Baru | Customer dan Jarkom tampil dua kali | Tampilkan sekali |
 | F32 | P3 | H7 | Kembali Online (Close) | Tanpa pengisian cepat | Chip "Sama dengan waktu tindakan" |
 | F33 | P3 | H2 | Login | "Chat mimin yaa" | (Disengaja) |
 | F34 | P3 | H8 | Dialog Ubah Remote 1366×820 | Simpan di bawah lipatan modal | Footer sticky |
 | F35 | P3 | H8 | HP: TT Gamas Baru | Scroll di dalam scroll, Kirim tersembunyi | Halaman penuh / footer sticky |
-| F36 | P3 | H8 | HP: kotak cari | Placeholder terpotong | Placeholder lebih pendek |
-| F37 | P3 | H5 | HP: kartu Customer | Chevron dan pensil berdempetan | Beri jarak / pindahkan Ubah |
+| F36 | P3 (diperbaiki) | H8 | HP: kotak cari | Placeholder terpotong | Placeholder lebih pendek |
+| F37 | P3 (diperbaiki) | H5 | HP: kartu Customer | Chevron dan pensil berdempetan | Beri jarak / pindahkan Ubah |
 | F38 | P3 | H7 | Seluruh aplikasi | Tanpa mode redup untuk shift malam | Tema gelap |
 | F39 | P3 | H2 | `KONDISI_REMOTE` | Gangguan dan pekerjaan dicampur | Pisahkan jenis dan kondisi |
 | F40 | P3 | H6 | `/customer` laptop | Baris bisa diklik hanya dijelaskan di catatan kaki | Chevron atau tautan selalu tampak |
-| F41 | P3 | H4 | `/tt` | Bawaan semua status, NPR bawaan Aktif | Bawaan "Belum selesai" |
+| F41 | P3 (diperbaiki) | H4 | `/tt` | Bawaan semua status, NPR bawaan Aktif | Bawaan "Belum selesai" |
 | F42 | P3 | H10 | Seluruh aplikasi | Tanpa glosarium atau bantuan terpusat | "?" per panel + halaman Panduan |
 | F43 | P3 | H4 | HP: detail Gamas | Site Terdampak setelah form | Konteks site sebelum form |
-| F44 | P3 | H8 | `/sla`, `Sla.tsx` ~580 | Catatan "Cara hitung" ~160 karakter per baris (detektor) | Batasi lebar teks ~80 karakter |
+| F44 | P3 (diperbaiki) | H8 | `/sla`, `Sla.tsx` ~580 | Catatan "Cara hitung" ~160 karakter per baris (detektor) | Batasi lebar teks ~80 karakter |

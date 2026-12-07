@@ -446,4 +446,4 @@ Temuan: F6, F36, F25.
 | 5. Istilah dan teks | 5.1–5.3 | 5.1–5.3 selesai (fase 5 selesai) |
 | 6. Tata letak dan penanda | 6.1–6.4 | 6.1–6.4 selesai (fase 6 selesai) |
 | 7. Fitur tambahan | 7.1–7.4 | 7.1–7.4 selesai (fase 7 selesai) |
-| 8. Pemeriksaan akhir | | Selesai: critique ulang 28/40 (dari 25/40), dokumen serah terima diperbarui; F1, F14, F26, F6, F7, F3, F4, F5, F10, F11 critique ulang diperbaiki |
+| 8. Pemeriksaan akhir | | Selesai: critique ulang 28/40 (dari 25/40), dokumen serah terima diperbarui; F1, F14, F26, F6, F7, F3, F4, F5, F10, F11 critique ulang diperbaiki; lalu sesuai P-3 F12, F16, F17, F21, F22, F27, F29, F36, F37, F41, F44 (21 dari 44 temuan critique ulang) |

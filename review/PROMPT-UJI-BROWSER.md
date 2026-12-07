@@ -2,15 +2,16 @@
 
 Prompt untuk agent browser yang menguji NPR dari sisi pemakai: login, NPR dari dibuat sampai
 Close, TT, TT Gamas, Laporan SLA, akun pengguna, dan tampilan HP. Isinya sesuai aplikasi di commit
-`f82c88d` (7 Desember 2026): kategori pending hanya Pending TM dan Pending Customer, ditambah hasil
-perbaikan UI/UX fase 1–8 dan F1 critique ulang (`RENCANA-PERBAIKAN-UI.md`): dialog konfirmasi Tutup
-NPR dan Tutup TT Gamas, kotak cari site di NPR Baru, daftar NPR yang dibuka dengan saringan Aktif
-(dengan petunjuk bila NPR yang dicari berstatus lain), Ubah Remote dan Customer, serta pintasan
-keyboard.
+`223054e` (7 Desember 2026): kategori pending hanya Pending TM dan Pending Customer, ditambah hasil
+perbaikan UI/UX fase 1–8 dan perbaikan critique ulang (`RENCANA-PERBAIKAN-UI.md`,
+`HANDOVER-PERBAIKAN-UI.md` bagian 8): dialog konfirmasi Tutup NPR dan Tutup TT Gamas, kotak cari
+site di NPR Baru (tombol "Buka NPR/…" bila site masih punya NPR aktif), daftar NPR dan daftar TT
+yang dibuka dengan saringan Aktif (dengan petunjuk bila yang dicari berstatus lain), Ubah Remote
+dan Customer, pintasan keyboard, dan panel Gamas aktif di atas Dashboard.
 
 Versi 27 November sudah dicoba utuh di server lokal berisi data demo. Harapan yang berubah sejak itu
-diambil dari kode `a5c338e` (F5, F10, F11), dan hampir semuanya juga diperiksa
-`uji-browser.cjs` (173 cek). Alur
+diambil dari kode `223054e` (kelompok perbaikan P-3), dan hampir semuanya juga diperiksa
+`uji-browser.cjs` (205 cek). Alur
 lengkap prompt versi ini belum dijalankan ulang oleh agent.
 
 Uji otomatis `review/uji/uji-browser.cjs` sudah dijalankan CI di setiap push. Prompt ini melengkapinya
@@ -77,9 +78,11 @@ LANGKAH UJI
    b. Ketik sebagian Site ID atau nama lokasi, pilih satu hasil (klik, atau
       panah bawah lalu Enter). Harapan: Customer, Jarkom, dan Data Site
       terisi otomatis dari site itu. Bila site itu masih punya NPR aktif,
-      muncul peringatan kuning "Site ini masih punya NPR aktif: NPR/…"
-      (hanya peringatan, NPR tetap boleh dibuat). Pilih site yang tidak
-      memunculkan peringatan itu.
+      muncul peringatan kuning "Site ini masih punya NPR aktif: NPR/…",
+      tombol utama menjadi "Buka NPR/…" (paling kanan; membuka NPR itu), dan
+      tombol simpan menjadi "Tetap buat NPR baru" (NPR tetap boleh dibuat).
+      Pilih site yang tidak memunculkan peringatan itu. Harapan: tombol
+      kembali "Simpan NPR".
    c. Buka pilihan "Kondisi Remote". Harapan: dikelompokkan "Gangguan" (ATM
       Offline, Remote Down, Remote Idle) dan "Pekerjaan" (Relokasi, Reposisi,
       Maintenance, Preventive Maintenance, Lainnya). Pilih "Remote Down",
@@ -198,7 +201,11 @@ LANGKAH UJI
         per Hari" di bawahnya;
       - panel "Pihak yang Ditunggu" hanya berisi Pending TM dan Pending
         Customer;
-      - panel "Gangguan Massal Aktif".
+      - panel "Gangguan Massal Aktif": bila ada TT Gamas aktif, tepat di
+        bawah kartu angka (di atas tabel NPR Aktif); bila tidak ada, di
+        bawah bersama Pihak yang Ditunggu dengan tulisan "Tidak ada
+        gangguan massal aktif.";
+      - tiap kartu angka menampilkan panah kecil samar di kanan bawah.
    b. Klik kartu "Aktif Lebih dari 48 Jam". Harapan: daftar NPR tersaring
       dengan penanda "Aktif Lebih dari 48 Jam", dan jumlahnya sama dengan
       angka di kartu, tanpa penanda status tambahan. Klik × pada penanda.
@@ -216,10 +223,14 @@ LANGKAH UJI
       "Cari di daftar /" dan "NPR Baru N".
 
 7. Trouble Ticket
-   Buka menu Trouble Ticket. Harapan: TT dari langkah 4 ada di daftar. TT
-   yang report-nya belum masuk menampilkan "Menunggu Report" (kotak kuning)
-   dan di bawahnya "sejak …" (lama menunggu). Klik tombol PDF pada barisnya.
-   Harapan: PDF TT terunduh.
+   Buka menu Trouble Ticket. Harapan: daftar langsung tersaring dengan
+   penanda "Status NPR: Aktif" (bertanda ×). TT yang report-nya belum masuk
+   menampilkan "Menunggu Report" (kotak kuning) dan di bawahnya "sejak …"
+   (lama menunggu). Ketik nomor TT dari langkah 4 (NPR-nya sudah Closed) di
+   kotak cari. Harapan: "Tidak ada TT dengan NPR aktif yang cocok dengan
+   "…". Ada 1 TT lain yang cocok." dan tombol "Cari di semua status". Klik
+   tombol itu. Harapan: TT itu tampil, kata kunci tetap, alamat berisi
+   status=semua. Klik tombol PDF pada barisnya. Harapan: PDF TT terunduh.
 
 8. TT Gamas
    a. Buka TT Gamas, klik "TT Gamas Baru". Harapan: bagian "Site Terdampak"
@@ -237,7 +248,9 @@ LANGKAH UJI
    b. Di panel "Perbarui Penanganan", isi Catatan Perkembangan lalu klik
       "Simpan Perkembangan". Harapan: pesan "Perkembangan Gamas berhasil
       disimpan.", status Ditangani, riwayat bertambah.
-   c. Centang "Tutup TT Gamas". Harapan: muncul isian "Kembali Online"
+   c. Sebelum dicentang, label isian bertuliskan "Report Teknisi" dengan
+      petunjuk "Diisi saat menutup" (tanpa "(opsional)"). Centang "Tutup TT
+      Gamas". Harapan: muncul isian "Kembali Online"
       (terisi waktu sekarang), label menjadi "Report Teknisi (wajib untuk
       menutup)", dan tombol berubah menjadi "Tutup TT Gamas".
    d. Biarkan Report Teknisi kosong, isi catatan, klik "Tutup TT Gamas".
