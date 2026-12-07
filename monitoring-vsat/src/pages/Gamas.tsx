@@ -478,6 +478,7 @@ export function GamasList() {
           cari={cari}
           onCari={setCari}
           placeholder="Cari Gamas, Lokasi, atau Site"
+          placeholderPendek="Cari Gamas atau Site"
           jumlahFilter={chip.length}
           onHapusFilter={hapusFilter}
         >

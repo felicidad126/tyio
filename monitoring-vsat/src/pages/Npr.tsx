@@ -416,6 +416,7 @@ export function NprList() {
           cari={cari}
           onCari={ubah(setCari)}
           placeholder="Cari NPR, TT, Site, atau Lokasi"
+          placeholderPendek="Cari NPR atau Site"
           jumlahFilter={chip.length}
           onHapusFilter={hapusFilter}
         >

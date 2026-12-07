@@ -247,6 +247,7 @@ export function TroubleTicket() {
           cari={cari}
           onCari={setCari}
           placeholder="Cari TT, NPR, Site, atau Teknisi"
+          placeholderPendek="Cari TT atau Site"
           jumlahFilter={chip.length}
           onHapusFilter={hapusFilter}
         >

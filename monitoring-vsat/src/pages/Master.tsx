@@ -477,11 +477,11 @@ export function CustomerPage() {
             </div>
             <ul className="divide-y md:hidden">
               {hasil.map((c) => (
-                <li key={c.id} className="flex items-center">
+                <li key={c.id} className="flex items-stretch">
                   <TautanDetail
                     page="remote"
                     id={c.id}
-                    className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-4 pr-2 text-left active:bg-muted/60"
+                    className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-4 pr-3 text-left active:bg-muted/60"
                   >
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-2">
@@ -508,11 +508,15 @@ export function CustomerPage() {
                     </span>
                     <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
                   </TautanDetail>
-                  <TombolUbah
-                    label={`Ubah ${c.name}`}
-                    onClick={() => setUbah(c)}
-                    className="mr-2 size-9"
-                  />
+                  {/* Garis pemisah dan area ketuk 44 px, supaya tombol Ubah
+                      tidak tertukar dengan tautan kartu (chevron) di sebelahnya. */}
+                  <div className="my-3 flex items-center border-l px-1.5">
+                    <TombolUbah
+                      label={`Ubah ${c.name}`}
+                      onClick={() => setUbah(c)}
+                      className="size-11"
+                    />
+                  </div>
                 </li>
               ))}
             </ul>
@@ -786,6 +790,7 @@ export function RemotePage() {
           cari={cari}
           onCari={setCari}
           placeholder="Cari Site, Lokasi, Kota, PIC, atau IP"
+          placeholderPendek="Cari Site atau Lokasi"
           jumlahFilter={chip.length}
           onHapusFilter={hapusFilter}
         >

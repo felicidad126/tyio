@@ -346,6 +346,7 @@ export function LaporanSla() {
           cari={cari}
           onCari={setCari}
           placeholder="Cari Site, Lokasi, atau Customer"
+          placeholderPendek="Cari Site atau Lokasi"
           jumlahFilter={chip.length}
           onHapusFilter={hapusFilter}
         >

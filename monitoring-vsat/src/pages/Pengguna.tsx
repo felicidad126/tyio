@@ -303,6 +303,7 @@ export function PenggunaPage() {
           cari={cari}
           onCari={setCari}
           placeholder="Cari Nama atau Username"
+          placeholderPendek="Cari Pengguna"
           jumlahFilter={chip.length}
           onHapusFilter={hapusFilter}
         >

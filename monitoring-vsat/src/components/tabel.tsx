@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useState,
   type ComponentProps,
   type MouseEvent,
@@ -161,32 +162,56 @@ export function Kbd({ className, ...props }: ComponentProps<"kbd">) {
   );
 }
 
+/** true di layar < 640 px (di bawah breakpoint `sm`); ikut berubah saat
+    ukuran layar berubah. */
+function useLayarSempit() {
+  const q = "(max-width: 639px)";
+  const [sempit, setSempit] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia(q);
+    const ubah = () => setSempit(m.matches);
+    m.addEventListener("change", ubah);
+    return () => m.removeEventListener("change", ubah);
+  }, []);
+  return sempit;
+}
+
 export function Toolbar({
   cari,
   onCari,
   placeholder,
+  placeholderPendek,
   jumlahFilter,
   onHapusFilter,
   children,
 }: {
   cari: string;
   onCari: (v: string) => void;
+  /** Teks lengkap: placeholder di layar lebar dan `aria-label` di semua ukuran. */
   placeholder: string;
+  /** Placeholder di layar < 640 px, bila teks lengkap tidak muat di HP. */
+  placeholderPendek?: string;
   jumlahFilter: number;
   onHapusFilter: () => void;
   /** Isi panel Filter. Tanpa isi, tombol Filter tidak ditampilkan. */
   children?: ReactNode;
 }) {
+  const sempit = useLayarSempit();
   return (
     <div className="flex items-center gap-2 border-b p-3">
       <div className="relative min-w-0 flex-1">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        {/* data-pintasan-cari: tombol "/" memfokuskan isian ini (App.tsx). */}
+        {/* data-pintasan-cari: tombol "/" memfokuskan isian ini (App.tsx).
+            Ruang kanan hanya disisakan bila ada isinya: tombol × (saat ada
+            kata kunci) atau petunjuk "/" (layar ≥768 px). Di HP yang kosong,
+            ruang itu dipakai placeholder. */}
         <Input
           value={cari}
           onChange={(e) => onCari(e.target.value)}
-          placeholder={placeholder}
-          className="h-9 pl-9 pr-9"
+          placeholder={
+            sempit && placeholderPendek ? placeholderPendek : placeholder
+          }
+          className={cn("h-9 pl-9", cari ? "pr-9" : "pr-3 md:pr-9")}
           aria-label={placeholder}
           aria-keyshortcuts="/"
           data-pintasan-cari=""
