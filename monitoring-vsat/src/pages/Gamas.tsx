@@ -1158,7 +1158,7 @@ export function GamasDetail() {
             // adalah NPR yang aktif sekarang, bukan NPR selama gangguan ini.
             desc={
               g.status === "CLOSED"
-                ? "NPR yang aktif saat ini, bukan selama gangguan ini"
+                ? "NPR aktif saat ini, bukan saat gangguan"
                 : undefined
             }
             actions={

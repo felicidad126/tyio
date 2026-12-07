@@ -814,6 +814,21 @@ async function cekPeringatanSiteAktif(page, label) {
   const tombolBuka = await page
     .getByRole("button", { name: `Buka ${aktif.npr_aktif_number}` })
     .count();
+  // Di laptop ketiga tombol sebaris, Buka NPR paling kanan.
+  const kotakTombol = await Promise.all(
+    ["Batal", "Tetap buat NPR baru", `Buka ${aktif.npr_aktif_number}`].map(
+      (nama) =>
+        page
+          .locator("main form")
+          .getByRole("button", { name: nama, exact: true })
+          .boundingBox(),
+    ),
+  );
+  const sebaris =
+    label !== "laptop" ||
+    (kotakTombol.every((k) => k && Math.abs(k.y - kotakTombol[0].y) < 2) &&
+      kotakTombol[2].x > kotakTombol[1].x &&
+      kotakTombol[1].x > kotakTombol[0].x);
   await page.screenshot({
     path: path.join(OUT, `${label}-npr-baru-peringatan.png`),
     fullPage: true,
@@ -828,8 +843,9 @@ async function cekPeringatanSiteAktif(page, label) {
       href === `/npr/${aktif.npr_aktif_id}` &&
       simpanAktif &&
       tombolBuka === 1 &&
+      sebaris &&
       adaPadaBersih === 0,
-    `NPR Baru (${label}): peringatan NPR aktif dengan tautan, tombol utama Buka NPR, Tetap buat NPR baru bisa; site tanpa NPR aktif tanpa peringatan`,
+    `NPR Baru (${label}): peringatan NPR aktif dengan tautan, tombol utama Buka NPR${label === "laptop" ? " (sebaris, paling kanan)" : ""}, Tetap buat NPR baru bisa; site tanpa NPR aktif tanpa peringatan`,
     teks.replace(/\s+/g, " ").slice(0, 120),
   );
   await tautan.click().catch(() => {});
@@ -2077,7 +2093,7 @@ async function cekGamasTutupNprSaatIni(page) {
     await page.waitForTimeout(300);
     return {
       keterangan: await page
-        .getByText("NPR yang aktif saat ini, bukan selama gangguan ini")
+        .getByText("NPR aktif saat ini, bukan saat gangguan")
         .count(),
       site: (await page.getByTestId("npr-site").allInnerTexts()).map((t) =>
         t.replace(/\s+/g, " ").trim(),

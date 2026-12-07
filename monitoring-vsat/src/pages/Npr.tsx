@@ -1082,14 +1082,16 @@ export function NprBaru() {
           <div className="space-y-3 bg-muted/30 px-4 py-3 sm:px-5">
             <GalatForm />
             <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs text-muted-foreground">
+              <p className="min-w-0 text-xs text-muted-foreground">
                 {!site
                   ? "Pilih site terlebih dahulu untuk menyimpan."
                   : nprAktifSite
                     ? "Biasanya cukup menambah tindakan di NPR yang masih aktif."
                     : "Nomor NPR dibuat otomatis saat disimpan."}
               </p>
-              <div className="flex flex-wrap gap-2">
+              {/* Tombol tidak turun baris di layar ≥640 px; keterangan di kiri
+                  yang menyempit. */}
+              <div className="flex flex-wrap gap-2 sm:shrink-0 sm:flex-nowrap">
                 <Button
                   type="button"
                   variant="outline"
@@ -1098,18 +1100,6 @@ export function NprBaru() {
                 >
                   Batal
                 </Button>
-                {/* Critique ulang F16: site dengan NPR aktif biasanya cukup
-                    ditindaklanjuti di NPR itu, jadi membukanya menjadi tombol
-                    utama; membuat NPR baru tetap boleh sebagai pilihan kedua. */}
-                {nprAktifSite && (
-                  <Button
-                    type="button"
-                    className="flex-1 sm:flex-none"
-                    onClick={() => go("npr-detail", nprAktifSite.id)}
-                  >
-                    Buka {nprAktifSite.nomor}
-                  </Button>
-                )}
                 <Button
                   type="submit"
                   variant={nprAktifSite ? "outline" : "default"}
@@ -1125,6 +1115,19 @@ export function NprBaru() {
                       ? "Tetap buat NPR baru"
                       : "Simpan NPR"}
                 </Button>
+                {/* Critique ulang F16: site dengan NPR aktif biasanya cukup
+                    ditindaklanjuti di NPR itu, jadi membukanya menjadi tombol
+                    utama (paling kanan); membuat NPR baru tetap boleh sebagai
+                    pilihan kedua. */}
+                {nprAktifSite && (
+                  <Button
+                    type="button"
+                    className="flex-1 sm:flex-none"
+                    onClick={() => go("npr-detail", nprAktifSite.id)}
+                  >
+                    Buka {nprAktifSite.nomor}
+                  </Button>
+                )}
               </div>
             </div>
           </div>
