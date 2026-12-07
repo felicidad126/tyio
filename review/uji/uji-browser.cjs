@@ -1158,6 +1158,40 @@ async function cekPenandaSeragam(page) {
   );
 }
 
+// Langkah 6.3: Open berongga, Eskalasi dan Ditangani berisi (bentuk, bukan hanya warna).
+async function cekBentukStatus(page) {
+  await page.setViewportSize({ width: 1366, height: 820 });
+  await page.goto(BASE + "/");
+  await page.locator("[data-testid=tanda-status]").first().waitFor();
+  const hasil = await page.evaluate(() => {
+    const ambil = (teks) => {
+      const e = [...document.querySelectorAll("[data-testid=tanda-status]")]
+        .filter((t) => t.parentElement.textContent.trim() === teks)
+        .find((t) => t.getBoundingClientRect().width > 0);
+      if (!e) return null;
+      const c = getComputedStyle(e);
+      return {
+        garis: parseFloat(c.borderTopWidth),
+        isi: c.backgroundColor,
+        lebar: Math.round(e.getBoundingClientRect().width),
+      };
+    };
+    return { open: ambil("Open"), eskalasi: ambil("Eskalasi") };
+  });
+  const { open, eskalasi } = hasil;
+  cek(
+    !!open &&
+      !!eskalasi &&
+      open.garis > 0 &&
+      open.isi === "rgb(255, 255, 255)" &&
+      eskalasi.garis === 0 &&
+      eskalasi.isi !== "rgb(255, 255, 255)" &&
+      open.lebar === eskalasi.lebar,
+    "Status: Open berupa kotak berongga, Eskalasi kotak berisi, ukuran sama",
+    JSON.stringify(hasil),
+  );
+}
+
 async function cekStatusRemote(page) {
   // Langkah 4.5: di bawah 1660 px kolom ringkas Status menggantikan kolom angka.
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -1838,6 +1872,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekPeringatanSiteAktif(page, "laptop");
   await cekStatusRemote(page);
   await cekPenandaSeragam(page);
+  await cekBentukStatus(page);
   await cekLabelJenis(page, urlNprOpen);
   await cekKondisiNprBaru(page);
   await cekNamaSiteDanContoh(page);

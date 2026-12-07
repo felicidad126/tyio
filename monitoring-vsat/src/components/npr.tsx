@@ -58,21 +58,27 @@ export function warnaDurasi(mulai: string) {
 
 // Status ditulis sebagai teks berwarna dengan penanda kotak kecil.
 // Sengaja tanpa pil, latar, atau bingkai supaya tabel tetap tenang.
+// Open berupa kotak berongga (garis tepi navy), Eskalasi dan Ditangani kotak
+// berisi ungu: bentuk membedakan keduanya, bukan hanya rona.
 const gayaStatus: Record<
   string,
   { label: string; teks: string; tanda: string }
 > = {
-  OPEN: { label: "Open", teks: "text-sky-800", tanda: "bg-sky-600" },
+  OPEN: {
+    label: "Open",
+    teks: "text-navy",
+    tanda: "border-2 border-navy bg-white",
+  },
   PENDING: { label: "Pending", teks: "text-amber-800", tanda: "bg-amber-500" },
   ESKALASI: {
     label: "Eskalasi",
-    teks: "text-indigo-800",
-    tanda: "bg-indigo-600",
+    teks: "text-violet-800",
+    tanda: "bg-violet-600",
   },
   "IN PROGRESS": {
     label: "Ditangani",
-    teks: "text-indigo-800",
-    tanda: "bg-indigo-600",
+    teks: "text-violet-800",
+    tanda: "bg-violet-600",
   },
   CLOSED: { label: "Closed", teks: "text-slate-500", tanda: "bg-slate-400" },
 };
@@ -91,7 +97,10 @@ export function StatusBadge({ status }: { status: string }) {
         g.teks,
       )}
     >
-      <span className={cn("size-2 shrink-0", g.tanda)} />
+      <span
+        data-testid="tanda-status"
+        className={cn("size-2 shrink-0", g.tanda)}
+      />
       {g.label}
     </span>
   );
