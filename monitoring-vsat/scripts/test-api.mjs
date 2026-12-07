@@ -144,6 +144,96 @@ for (const [index, jarkom] of ["VSAT", "M2M"].entries()) {
 }
 check(remotes.every(Boolean), "customer can have both VSAT and M2M sites");
 
+// Langkah 7.1: ubah Remote dan Customer. Site ID, customer pemilik, dan kode
+// customer dikunci (diabaikan bila dikirim).
+await post("/api/customers", {
+  name: `QA Bank Lain ${suffix}`,
+  code: `QB${suffix}`,
+});
+const customerLain = (await get("/api/master")).customers.find(
+  (row) => row.code === `QB${suffix}`.toUpperCase(),
+);
+const remoteUbah = remotes[1];
+const isianUbah = {
+  location: `ATM QA diubah ${suffix}`,
+  address: "Alamat fiktif QA baru",
+  city: "Bogor",
+  province: "Jawa Barat",
+  jarkom: "VSAT",
+  ip_lan: "192.0.2.99",
+  pic_name: "PIC Pengganti QA",
+  pic_phone: "08000000099",
+};
+await post(`/api/remotes/${remoteUbah.id}`, {
+  ...isianUbah,
+  site_id: `QA-${suffix}-diubah`,
+  customer_id: customerLain.id,
+});
+data = await get("/api/master");
+const sesudahUbah = data.remotes.find((row) => row.id === remoteUbah.id);
+check(
+  sesudahUbah.ip_lan === "192.0.2.99" &&
+    sesudahUbah.pic_name === "PIC Pengganti QA" &&
+    sesudahUbah.pic_phone === "08000000099" &&
+    sesudahUbah.jarkom === "VSAT" &&
+    sesudahUbah.location === `ATM QA diubah ${suffix}` &&
+    sesudahUbah.city === "Bogor",
+  "ubah remote: IP, PIC, lokasi, dan Jarkom baru terbaca di data master",
+);
+check(
+  sesudahUbah.site_id === remoteUbah.site_id &&
+    sesudahUbah.customer_id === remoteUbah.customer_id,
+  "ubah remote: site_id dan customer_id yang dikirim diabaikan",
+);
+const ipSalah = await request(`/api/remotes/${remoteUbah.id}`, {
+  ...isianUbah,
+  ip_lan: "192.0.2.300",
+});
+check(
+  ipSalah.response.status === 400 &&
+    (await get("/api/master")).remotes.find((r) => r.id === remoteUbah.id)
+      .ip_lan === "192.0.2.99",
+  "ubah remote: IP LAN tidak valid ditolak dan data tidak berubah",
+);
+const tanpaOrigin = await fetch(`${base}/api/remotes/${remoteUbah.id}`, {
+  method: "POST",
+  headers: { Cookie: cookie, "Content-Type": "application/json" },
+  body: JSON.stringify({ ...isianUbah, pic_name: "Tidak boleh tersimpan" }),
+});
+check(
+  tanpaOrigin.status === 403 &&
+    (await get("/api/master")).remotes.find((r) => r.id === remoteUbah.id)
+      .pic_name === "PIC Pengganti QA",
+  "ubah remote tanpa header Origin ditolak 403",
+);
+const remoteHilang = await request("/api/remotes/999999999", isianUbah);
+check(remoteHilang.response.status === 404, "ubah remote yang tidak ada: 404");
+await post(`/api/customers/${customer.id}`, {
+  name: `QA Bank ${suffix} Baru`,
+  code: "GANTI",
+});
+const customerUbah = (await get("/api/master")).customers.find(
+  (row) => row.id === customer.id,
+);
+check(
+  customerUbah.name === `QA Bank ${suffix} Baru` &&
+    customerUbah.code === `Q${suffix}`.toUpperCase(),
+  "ubah customer: nama baru tersimpan, kode yang dikirim diabaikan",
+);
+const customerOrigin = await fetch(`${base}/api/customers/${customer.id}`, {
+  method: "POST",
+  headers: {
+    Cookie: cookie,
+    Origin: "https://untrusted.example",
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({ name: "Tidak boleh tersimpan" }),
+});
+check(
+  customerOrigin.status === 403,
+  "ubah customer dari asal lain ditolak 403",
+);
+
 const period = new Date();
 period.setUTCMonth(period.getUTCMonth() - 1, 10);
 period.setUTCHours(8, 0, 0, 0);
