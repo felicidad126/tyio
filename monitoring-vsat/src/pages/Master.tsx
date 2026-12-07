@@ -280,6 +280,7 @@ export function CustomerPage() {
           cari={cari}
           onCari={setCari}
           placeholder="Cari Kode atau Nama Customer"
+          placeholderPendek="Cari Customer"
           jumlahFilter={0}
           onHapusFilter={() => {}}
         />
