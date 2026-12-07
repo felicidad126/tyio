@@ -247,8 +247,10 @@ export function Ringkasan({
             </span>
             <span className="mt-2 flex w-full items-center justify-between gap-2 break-words text-xs text-muted-foreground">
               {it.hint}
+              {/* Panah selalu tampak samar supaya kotak terlihat bisa
+                  diklik; lebih jelas saat disorot atau difokus. */}
               {it.onClick && (
-                <ArrowRight className="size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
+                <ArrowRight className="size-3.5 shrink-0 opacity-50 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
               )}
             </span>
           </>

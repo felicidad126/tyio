@@ -237,6 +237,54 @@ export function Dashboard() {
   });
   const gamasAktif = data.gamas_aktif;
   const terlama = data.npr_terlama;
+  // Gamas aktif adalah sinyal operasional terbesar: bila ada, panelnya naik
+  // tepat di bawah kotak angka (selebar penuh). Bila tidak ada, panel tetap di
+  // kolom kanan dengan teks kosongnya. Panel hanya dibuat sekali di sini.
+  const adaGamas = gamasAktif.length > 0;
+  const panelGamas = (
+    <Panel
+      title="Gangguan Massal Aktif"
+      className={adaGamas ? "mt-5" : "flex-1"}
+      flush
+      actions={
+        <button
+          onClick={() => go("gamas")}
+          className="text-[13px] font-medium text-navy hover:underline"
+        >
+          Buka TT Gamas
+        </button>
+      }
+    >
+      {adaGamas ? (
+        <ul className="divide-y">
+          {gamasAktif.map((g) => (
+            <li key={g.id}>
+              <TautanDetail
+                page="gamas-detail"
+                id={g.id}
+                className="block w-full px-5 py-3 text-left hover:bg-muted/40"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold tabular-nums">
+                    {g.number}
+                  </span>
+                  <StatusBadge status={g.status} />
+                </div>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  {g.location}, {g.site_count} site terdampak, berjalan{" "}
+                  {lama(g.started_at)}
+                </div>
+              </TautanDetail>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="px-5 py-6 text-center text-sm text-muted-foreground">
+          Tidak ada gangguan massal aktif.
+        </p>
+      )}
+    </Panel>
+  );
 
   return (
     <>
@@ -283,6 +331,8 @@ export function Dashboard() {
           },
         ]}
       />
+
+      {adaGamas && panelGamas}
 
       <div className="mt-5 grid grid-cols-1 gap-5 2xl:grid-cols-[minmax(0,1fr)_380px]">
         {/* Kolom kiri: daftar NPR Aktif langsung di bawah kotak angka (yang
@@ -440,11 +490,18 @@ export function Dashboard() {
 
         {/* Kolom kanan (layar ≥1536 px): panel terakhir mengisi sisa tinggi
             supaya tepi bawah kedua kolom sejajar. Di layar laptop kedua panel
-            berdampingan di bawah tabel. */}
-        <div className="grid gap-5 lg:grid-cols-2 2xl:flex 2xl:flex-col">
+            berdampingan di bawah tabel; bila panel Gamas sudah naik ke atas,
+            Pihak yang Ditunggu sendirian selebar penuh. */}
+        <div
+          className={cn(
+            "grid gap-5 2xl:flex 2xl:flex-col",
+            !adaGamas && "lg:grid-cols-2",
+          )}
+        >
           <Panel
             title="Pihak yang Ditunggu"
             desc={`dari ${jumlahAktif} NPR aktif`}
+            className={adaGamas ? "flex-1" : undefined}
           >
             {jumlahAktif ? (
               <Distribusi
@@ -459,48 +516,7 @@ export function Dashboard() {
             )}
           </Panel>
 
-          <Panel
-            title="Gangguan Massal Aktif"
-            className="flex-1"
-            flush
-            actions={
-              <button
-                onClick={() => go("gamas")}
-                className="text-[13px] font-medium text-navy hover:underline"
-              >
-                Buka TT Gamas
-              </button>
-            }
-          >
-            {gamasAktif.length ? (
-              <ul className="divide-y">
-                {gamasAktif.map((g) => (
-                  <li key={g.id}>
-                    <TautanDetail
-                      page="gamas-detail"
-                      id={g.id}
-                      className="block w-full px-5 py-3 text-left hover:bg-muted/40"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold tabular-nums">
-                          {g.number}
-                        </span>
-                        <StatusBadge status={g.status} />
-                      </div>
-                      <div className="mt-1 text-xs text-muted-foreground">
-                        {g.location}, {g.site_count} site terdampak, berjalan{" "}
-                        {lama(g.started_at)}
-                      </div>
-                    </TautanDetail>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="px-5 py-6 text-center text-sm text-muted-foreground">
-                Tidak ada gangguan massal aktif.
-              </p>
-            )}
-          </Panel>
+          {!adaGamas && panelGamas}
         </div>
       </div>
     </>
