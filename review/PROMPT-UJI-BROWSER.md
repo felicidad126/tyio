@@ -9,8 +9,8 @@ NPR dan Tutup TT Gamas, kotak cari site di NPR Baru, daftar NPR yang dibuka deng
 keyboard.
 
 Versi 27 November sudah dicoba utuh di server lokal berisi data demo. Harapan yang berubah sejak itu
-diambil dari kode sesudah `89ba689` (F14 dan F26), dan hampir semuanya juga diperiksa
-`uji-browser.cjs` (164 cek). Alur
+diambil dari kode sesudah `795c605` (F6 dan F7), dan hampir semuanya juga diperiksa
+`uji-browser.cjs` (168 cek). Alur
 lengkap prompt versi ini belum dijalankan ulang oleh agent.
 
 Uji otomatis `review/uji/uji-browser.cjs` sudah dijalankan CI di setiap push. Prompt ini melengkapinya
@@ -135,7 +135,11 @@ LANGKAH UJI
       Report sudah terisi.
    j. Pilih Close dan isi catatan. Harapan: isian "Kembali Online" kosong.
       Klik "Tutup NPR" tanpa mengisinya. Harapan: tidak ada yang terkirim
-      dan tidak ada dialog; isian Kembali Online diminta.
+      dan tidak ada dialog; di bawah Kembali Online tertulis "Wajib diisi."
+      (bahasa Indonesia, bukan pesan bawaan browser). Lalu isi Kembali
+      Online dengan tanggal 01/01/2026 jam 10:00 dan klik "Tutup NPR".
+      Harapan: dialog tidak terbuka; di bawah isian tertulis "Kembali Online
+      harus di antara awal gangguan (…) dan waktu tindakan (…)".
    k. Isi Kembali Online (tanggal dan jam sama dengan Waktu Tindakan), klik
       "Tutup NPR". Harapan: dialog "Tutup NPR/…?" dengan tulisan "Yang sudah
       ditutup tidak bisa diubah lagi.", baris "Mulai → Kembali Online",
@@ -232,7 +236,8 @@ LANGKAH UJI
       (terisi waktu sekarang), label menjadi "Report Teknisi (wajib untuk
       menutup)", dan tombol berubah menjadi "Tutup TT Gamas".
    d. Biarkan Report Teknisi kosong, isi catatan, klik "Tutup TT Gamas".
-      Harapan: tidak ada yang terkirim; isian Report Teknisi diminta.
+      Harapan: tidak ada yang terkirim; di bawah Report Teknisi tertulis
+      "Wajib diisi.".
    e. Isi Report Teknisi, klik "Tutup TT Gamas". Harapan: dialog "Tutup
       GAMAS/…?" berisi "Mulai → Kembali Online", "Durasi", dan jumlah site
       terdampak. Klik "Kembali". Harapan: dialog tertutup, isian utuh. Klik
@@ -255,8 +260,8 @@ LANGKAH UJI
 10. Akun pengguna
     a. Buka menu Pengguna, klik "Tambah Akun". Isi username uji-helpdesk,
        Nama Lengkap "Helpdesk Uji", peran Helpdesk, dan password 11
-       karakter, lalu klik "Simpan". Harapan: akun tidak tersimpan dan
-       isian password ditandai (minimal 12 karakter).
+       karakter, lalu klik "Simpan". Harapan: akun tidak tersimpan dan di
+       bawah isian password tertulis "Minimal 12 karakter.".
     b. Tekan Esc. Harapan: form tertutup.
     c. Buka lagi "Tambah Akun", isi seperti di atas dengan password minimal
        12 karakter, lalu simpan. Harapan: pesan "Akun uji-helpdesk berhasil

@@ -28,6 +28,7 @@ import {
   Penanda,
   StatusBadge,
   labelStatus,
+  cekWaktuForm,
   lama,
   waktu,
   warnaDurasi,
@@ -838,6 +839,11 @@ export function GamasDetail() {
     form: HTMLFormElement;
     online: string;
   } | null>(null);
+  // Galat waktu dari pemeriksaan sebelum kirim (critique ulang F6).
+  const [galatWaktu, setGalatWaktu] = useState<{
+    tindakan?: string;
+    online?: string;
+  }>({});
 
   async function simpan(form: HTMLFormElement, g: { id: number }) {
     setKonfirmasiTutup(null);
@@ -1004,10 +1010,31 @@ export function GamasDetail() {
                 onSubmit={(e) => {
                   e.preventDefault();
                   const form = e.currentTarget;
+                  const f = new FormData(form);
+                  const online = String(f.get("online_at") ?? "");
+                  // Critique ulang F6: waktu diperiksa sebelum dikirim atau
+                  // sebelum dialog Tutup dibuka. Riwayat Gamas: created_at =
+                  // waktu perkembangan (occurred_at di server).
+                  const salah = cekWaktuForm({
+                    mulai: g.started_at,
+                    terakhir: data.actions.reduce<string | undefined>(
+                      (m, a) => (!m || a.created_at > m ? a.created_at : m),
+                      undefined,
+                    ),
+                    tindakan: String(f.get("occurred_at") ?? ""),
+                    online: tutup ? online : undefined,
+                    namaTindakan: "Waktu perkembangan",
+                  });
+                  setGalatWaktu(salah);
+                  if (salah.tindakan || salah.online) {
+                    form
+                      .querySelector<HTMLElement>(
+                        `[aria-label="Jam ${salah.tindakan ? "waktu perkembangan" : "kembali online"}"]`,
+                      )
+                      ?.focus();
+                    return;
+                  }
                   if (!tutup) return void simpan(form, g);
-                  const online = String(
-                    new FormData(form).get("online_at") ?? "",
-                  );
                   if (online)
                     setKonfirmasiTutup({ form, online: keIso(online) });
                 }}
@@ -1020,6 +1047,10 @@ export function GamasDetail() {
                       name="occurred_at"
                       defaultValue={jamForm}
                       required
+                      galat={galatWaktu.tindakan}
+                      onUbah={() =>
+                        setGalatWaktu((w) => ({ ...w, tindakan: undefined }))
+                      }
                     />
                   </div>
                   {tutup && (
@@ -1030,6 +1061,10 @@ export function GamasDetail() {
                         name="online_at"
                         defaultValue={jamForm}
                         required
+                        galat={galatWaktu.online}
+                        onUbah={() =>
+                          setGalatWaktu((w) => ({ ...w, online: undefined }))
+                        }
                       />
                     </div>
                   )}
@@ -1064,7 +1099,10 @@ export function GamasDetail() {
                   <label className="flex items-center gap-2.5 text-sm">
                     <Checkbox
                       checked={tutup}
-                      onCheckedChange={(v) => setTutup(v === true)}
+                      onCheckedChange={(v) => {
+                        setTutup(v === true);
+                        setGalatWaktu((w) => ({ ...w, online: undefined }));
+                      }}
                     />
                     Tutup TT Gamas
                     <span className="text-xs text-muted-foreground">

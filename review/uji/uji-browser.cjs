@@ -1703,6 +1703,160 @@ async function cekTandaRemoteHp(p) {
   );
 }
 
+// Critique ulang F6 dan F7: waktu diperiksa di browser sebelum dikirim atau
+// sebelum dialog Tutup dibuka; pesan wajib-isi berbahasa Indonesia di bawah
+// isian, bubble bawaan browser dibatalkan. Konteks baru dengan jam normal.
+async function cekWaktuDanWajibIsi(page, urlNpr, urlGamas) {
+  const ctx = await page
+    .context()
+    .browser()
+    .newContext({
+      storageState: await page.context().storageState(),
+      viewport: { width: 1366, height: 820 },
+    });
+  const p2 = await ctx.newPage();
+  let kirim = 0;
+  p2.on("request", (r) => {
+    if (r.method() === "POST" && /\/actions$/.test(r.url())) kirim++;
+  });
+  const buka = async (url) => {
+    await p2.goto(url);
+    await p2.evaluate(() => sessionStorage.clear());
+    await p2.goto(url);
+    await p2.locator("main form").last().waitFor();
+    // Dipasang sesudah penangan aplikasi, jadi membaca defaultPrevented-nya.
+    await p2.evaluate(() => {
+      window.__invalid = [];
+      document.addEventListener(
+        "invalid",
+        (e) => window.__invalid.push(e.defaultPrevented),
+        true,
+      );
+    });
+    return p2.locator("main form").last();
+  };
+  const galat = (form) => form.getByTestId("galat-waktu").allInnerTexts();
+  const fokus = () =>
+    p2.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "");
+
+  // 1. NPR Close: Kembali Online sebelum awal gangguan.
+  let form = await buka(urlNpr);
+  await p2.getByRole("radio", { name: "Close", exact: true }).click();
+  let kolom = form.locator("input[placeholder]");
+  await kolom.nth(3).waitFor();
+  await form.locator("textarea[name=notes]").fill("Uji F6");
+  await kolom.nth(2).fill("01/01/2026");
+  await kolom.nth(3).fill("10:00");
+  await form.getByRole("button", { name: "Tutup NPR" }).click();
+  await p2.waitForTimeout(500);
+  const npr1 = {
+    galat: await galat(form),
+    dialog: await p2.getByRole("dialog").count(),
+    fokus: await fokus(),
+    kirim,
+  };
+  await kolom.nth(2).fill(await kolom.nth(0).inputValue());
+  await kolom.nth(3).fill(await kolom.nth(1).inputValue());
+  const galatHilang = (await galat(form)).length === 0;
+  await form.getByRole("button", { name: "Tutup NPR" }).click();
+  const dialog = p2.getByRole("dialog");
+  await dialog.waitFor({ timeout: 4000 });
+  await dialog.getByRole("button", { name: "Kembali" }).click();
+  cek(
+    npr1.galat.some((t) =>
+      t.startsWith("Kembali Online harus di antara awal gangguan"),
+    ) &&
+      npr1.dialog === 0 &&
+      npr1.fokus === "Jam kembali online" &&
+      npr1.kirim === 0 &&
+      galatHilang,
+    "Tutup NPR: Kembali Online sebelum awal gangguan ditolak di browser, dialog tidak terbuka; setelah diperbaiki dialog terbuka",
+    `${npr1.galat[0] ?? "-"}; fokus=${npr1.fokus}; POST=${npr1.kirim}`,
+  );
+
+  // 2. NPR Problem: waktu tindakan sebelum riwayat.
+  await p2.getByRole("radio", { name: "Problem", exact: true }).click();
+  kolom = form.locator("input[placeholder]");
+  await kolom.nth(0).fill("01/01/2026");
+  await form.locator("textarea[name=notes]").fill("Uji F6 tindakan");
+  await form.getByRole("button", { name: "Simpan Tindakan" }).click();
+  await p2.waitForTimeout(500);
+  const npr2 = { galat: await galat(form), kirim };
+  cek(
+    npr2.galat.some((t) => /^Waktu tindakan tidak boleh sebelum/.test(t)) &&
+      npr2.kirim === 0,
+    "Tindakan NPR: waktu sebelum riwayat ditolak di browser",
+    `${npr2.galat[0] ?? "-"}; POST=${npr2.kirim}`,
+  );
+
+  // 3. Wajib isi: catatan kosong, pesan Indonesia di bawah isian.
+  form = await buka(urlNpr);
+  await form.getByRole("button", { name: "Simpan Tindakan" }).click();
+  await p2.waitForTimeout(400);
+  const wajib = await p2.evaluate(() => {
+    const t = document.querySelector("main form textarea[name=notes]");
+    const w = t.closest("[data-galat]");
+    return {
+      atribut: w?.getAttribute("data-galat") ?? "",
+      tampil: w ? getComputedStyle(w, "::after").content : "",
+      fokus: document.activeElement === t,
+      dibatalkan: window.__invalid,
+    };
+  });
+  await form.locator("textarea[name=notes]").fill("x");
+  await p2.waitForTimeout(300);
+  const sesudahIsi = await p2.evaluate(
+    () =>
+      !document
+        .querySelector("main form textarea[name=notes]")
+        .closest("[data-galat]"),
+  );
+  cek(
+    wajib.atribut === "Wajib diisi." &&
+      wajib.tampil.includes("Wajib diisi.") &&
+      wajib.fokus &&
+      wajib.dibatalkan.length > 0 &&
+      wajib.dibatalkan.every(Boolean) &&
+      sesudahIsi &&
+      kirim === 0,
+    'Wajib isi: "Wajib diisi." di bawah catatan, bubble browser dibatalkan, fokus ke isian, hilang setelah diisi',
+    JSON.stringify({ ...wajib, sesudahIsi, kirim }),
+  );
+
+  // 4. Gamas: waktu perkembangan di masa depan; Kembali Online sebelum awal.
+  form = await buka(urlGamas);
+  kolom = form.locator("input[placeholder]");
+  await kolom.nth(0).fill("01/01/2099");
+  await form.locator("textarea[name=notes]").fill("Uji F6 Gamas");
+  await form.getByRole("button", { name: "Simpan Perkembangan" }).click();
+  await p2.waitForTimeout(500);
+  const gamas1 = await galat(form);
+  form = await buka(urlGamas);
+  await form.getByRole("checkbox").click();
+  kolom = form.locator("input[placeholder]");
+  await kolom.nth(3).waitFor();
+  await kolom.nth(2).fill("01/01/2026");
+  await form.locator("textarea[name=notes]").fill("Uji F6 Gamas");
+  await form.locator("textarea[name=report]").fill("Uji F6 report");
+  await form.getByRole("button", { name: "Tutup TT Gamas" }).click();
+  await p2.waitForTimeout(500);
+  const gamas2 = {
+    galat: await galat(form),
+    dialog: await p2.getByRole("dialog").count(),
+  };
+  cek(
+    gamas1.some((t) => t === "Waktu perkembangan tidak boleh di masa depan.") &&
+      gamas2.galat.some((t) =>
+        t.startsWith("Kembali Online harus di antara awal gangguan"),
+      ) &&
+      gamas2.dialog === 0 &&
+      kirim === 0,
+    "Gamas: waktu perkembangan di masa depan dan Kembali Online sebelum awal ditolak di browser",
+    `${gamas1[0] ?? "-"} | ${gamas2.galat[0] ?? "-"}; POST=${kirim}`,
+  );
+  await ctx.close();
+}
+
 async function cekStatusRemote(page) {
   // Langkah 4.5: di bawah 1660 px kolom ringkas Status menggantikan kolom angka.
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -2381,6 +2535,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekGamasBaruCari(page, "laptop");
   await cekNprPerSiteGamas(page, "laptop");
   await cekJamGamasSama(page, urlGamasAktif);
+  await cekWaktuDanWajibIsi(page, urlNprOpen, urlGamasAktif);
   await cekSlaSementara(page, "laptop");
   await cekSejakTt(page, "laptop");
   await cekCariSite(page, "laptop", true);

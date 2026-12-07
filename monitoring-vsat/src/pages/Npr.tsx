@@ -41,6 +41,7 @@ import {
   KonfirmasiTutup,
   Penanda,
   IsiKondisiRemote,
+  cekWaktuForm,
   labelStatus,
   lama,
   waktu,
@@ -1238,6 +1239,11 @@ export function NprDetail() {
     form: HTMLFormElement;
     online: string;
   } | null>(null);
+  // Galat waktu dari pemeriksaan sebelum kirim (critique ulang F6).
+  const [galatWaktu, setGalatWaktu] = useState<{
+    tindakan?: string;
+    online?: string;
+  }>({});
 
   if (!data || data.npr.id !== param) {
     return (
@@ -1301,9 +1307,31 @@ export function NprDetail() {
   function ajukan(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
-    if (jenisAktif !== "Close") return void simpan(form);
     const f = new FormData(form);
     const online = String(f.get("online_at") ?? "");
+    // Critique ulang F6: waktu diperiksa sebelum dikirim, dan untuk Close
+    // sebelum dialog konfirmasi dibuka (dulu server baru menolak sesudahnya).
+    const terakhir = actions.reduce<string | undefined>(
+      (m, a) => (!m || a.occurred_at > m ? a.occurred_at : m),
+      undefined,
+    );
+    const salah = cekWaktuForm({
+      mulai: n.started_at,
+      terakhir,
+      tindakan: String(f.get("occurred_at") ?? ""),
+      online: jenisAktif === "Close" ? online : undefined,
+      namaTindakan: "Waktu tindakan",
+    });
+    setGalatWaktu(salah);
+    if (salah.tindakan || salah.online) {
+      form
+        .querySelector<HTMLElement>(
+          `[aria-label="Jam ${salah.tindakan ? "waktu tindakan" : "kembali online"}"]`,
+        )
+        ?.focus();
+      return;
+    }
+    if (jenisAktif !== "Close") return void simpan(form);
     if (!online) return;
     setKonfirmasiTutup({ form, online: keIso(online) });
   }
@@ -1488,6 +1516,7 @@ export function NprDetail() {
                     onValueChange={(v) => {
                       if (!v) return;
                       setJenis(v as Jenis);
+                      setGalatWaktu({});
                       const lama = bacaDraf<{ notes: string }>(kunciDraf);
                       if (lama?.notes)
                         simpanDraf(kunciDraf, { jenis: v, notes: lama.notes });
@@ -1542,6 +1571,10 @@ export function NprDetail() {
                       name="occurred_at"
                       defaultValue={sekarangWib()}
                       required
+                      galat={galatWaktu.tindakan}
+                      onUbah={() =>
+                        setGalatWaktu((g) => ({ ...g, tindakan: undefined }))
+                      }
                     />
                   </div>
                   {jenisAktif === "Eskalasi Service" && (
@@ -1579,6 +1612,10 @@ export function NprDetail() {
                         label="Kembali Online"
                         name="online_at"
                         required
+                        galat={galatWaktu.online}
+                        onUbah={() =>
+                          setGalatWaktu((g) => ({ ...g, online: undefined }))
+                        }
                       />
                     </div>
                   )}

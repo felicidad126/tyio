@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { AppCtx, type AppState, type Page } from "@/lib/app";
 import { ikutiTautan, Kbd } from "@/components/tabel";
+import { pasangValidasiIsian } from "@/lib/validasi";
 import { keAlamat, lokasiSekarang, type Lokasi } from "@/lib/alamat";
 import type { User } from "@/lib/tipe";
 import { cn } from "@/lib/utils";
@@ -348,6 +349,9 @@ export default function App() {
   }, []);
 
   useUnduhSemuaHalaman(!!user);
+
+  // Pesan validasi isian berbahasa Indonesia di bawah isian (critique ulang F7).
+  useEffect(() => pasangValidasiIsian(), []);
 
   // Langkah 7.4: pintasan keyboard. "/" memfokuskan kotak cari di halaman
   // daftar, "N" membuka NPR Baru. Tidak bereaksi saat mengetik di isian, saat

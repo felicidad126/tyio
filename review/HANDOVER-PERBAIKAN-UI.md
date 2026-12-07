@@ -7,9 +7,10 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 ## 1. Posisi sekarang
 
 - **Selesai:** semua langkah 1.1 sampai 7.4, fase 8 (pemeriksaan akhir), lalu dari critique ulang
-  F1 (pilihan pengguna setelah fase 8) dan F14 serta F26 (permintaan pengguna berikutnya).
-- **Commit kode terakhir:** perbaikan F14 dan F26 (commit sesudah `89ba689`; lihat `git log`).
-  Sebelumnya `f82c88d` (F1). Cek `/api/health` untuk versi yang terpasang.
+  F1 (pilihan pengguna setelah fase 8), lalu F14 dan F26, lalu F6 dan F7 (permintaan pengguna
+  berikutnya, satu commit per pasangan).
+- **Commit kode terakhir:** perbaikan F6 dan F7 (commit sesudah `795c605`; lihat `git log`).
+  Sebelumnya `795c605` (F14, F26) dan `f82c88d` (F1). Cek `/api/health` untuk versi yang terpasang.
 - **Critique ulang (fase 8, 7 Desember 2026): 28/40 (Good, batas bawah)**, dari 25/40 pada 4 Desember.
   Ringkasan dan kandidat pekerjaan berikutnya di bagian 8, tabel 44 temuan di bagian 11. Laporan
   aslinya di `.impeccable/critique/` (lokal, diabaikan git; hilang bersama container), jadi
@@ -58,9 +59,10 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 | 7.3 | `/npr` terbuka dengan saringan Aktif, "semua status" di alamat (`?status=semua`) | `a7616e9` | 155 | 60 |
 | 7.4 | Pintasan "/" (cari) dan "N" (NPR Baru), daftar pintasan di menu akun | `a617a82` | 159 | 60 |
 | F1 (critique ulang) | Empty state daftar NPR: "Ada N NPR berstatus lain yang cocok" + "Cari di semua status"; "Hapus Semua Filter" tidak menghapus kata kunci | `f82c88d` | 161 | 60 |
-| F14, F26 (critique ulang) | Satu aturan warna SLA (`nadaSla`): bulan berjalan di bawah target kuning, tercapai abu; bulan lewat merah/hijau. Berlaku di Laporan SLA, Customer, kolom SLA Remote. "NPR aktif" di Remote memakai `Penanda` bertaut (tabel dan kartu HP) | sesudah `89ba689` | 164 | 60 |
+| F14, F26 (critique ulang) | Satu aturan warna SLA (`nadaSla`): bulan berjalan di bawah target kuning, tercapai abu; bulan lewat merah/hijau. Berlaku di Laporan SLA, Customer, kolom SLA Remote. "NPR aktif" di Remote memakai `Penanda` bertaut (tabel dan kartu HP) | `795c605` | 164 | 60 |
+| F6, F7 (critique ulang) | Waktu diperiksa di browser sebelum kirim atau sebelum dialog Tutup (`cekWaktuForm`, aturan sama dengan server) di form tindakan NPR dan perkembangan Gamas; pesan di bawah isian waktu (`WaktuInput` prop `galat`). Pesan wajib-isi Indonesia di bawah isian untuk semua form (`lib/validasi.ts`, `data-galat`), bubble browser dibatalkan | sesudah `795c605` | 168 | 60 |
 
-Angka di `CLAUDE.md` dan `HANDOVER-SESI.md` sudah diperbarui (164/164 dan 60/60).
+Angka di `CLAUDE.md` dan `HANDOVER-SESI.md` sudah diperbarui (168/168 dan 60/60).
 
 ## 2. Aturan kerja yang berlaku
 
@@ -120,7 +122,7 @@ npx tsc -b && npm run lint && npx prettier --check src server worker scripts ../
 npm run build && npm run build:server
 ```
 
-Harus lulus: uji browser **164/164** dan `test:api` **60/60** (angka yang sama ada di `CLAUDE.md`).
+Harus lulus: uji browser **168/168** dan `test:api` **60/60** (angka yang sama ada di `CLAUDE.md`).
 
 Server uji dengan **database baru dan data demo** (wajib baru setiap kali; uji browser mengubah
 data):
@@ -186,6 +188,9 @@ Tambahan sejak langkah 4.5:
 | `src/pages/Npr.tsx` | `statusBawaan` (Aktif, atau semua bila ada `kondisi`); hapus chip kondisi dan "Hapus Semua" menulis `status=semua`; `alamatLuar` (F1: hitung NPR berstatus lain yang cocok, hanya saat daftar kosong) |
 | `tailwind.config.cjs` | `fontSize.xs` = 13 px / 18 px (langkah 6.4) |
 | `worker/domain.ts` | `isianRemote()` dipakai bersama buat dan ubah remote; rute `/api/remotes/:id` dan `/api/customers/:id` |
+| `src/lib/validasi.ts` | F7: `pasangValidasiIsian()` (dipasang di `App.tsx`): membatalkan event `invalid`, menulis pesan Indonesia (`pesanValidasi`) di atribut `data-galat` pembungkus isian (`[data-isian]`, `<label>`, atau induk), fokus ke isian pertama, live region untuk pembaca layar; CSS `[data-galat]::after` di `index.css` |
+| `src/components/npr.tsx` | F6: `cekWaktuForm()` (waktu tindakan vs awal/riwayat/masa depan, Kembali Online di antara awal dan waktu tindakan); F14: `nadaSla()`, `teksNada()` |
+| `src/components/tanggal.tsx` | `WaktuInput`: pembungkus `data-isian`, prop `galat` dan `onUbah` (pesan `data-testid="galat-waktu"`) |
 
 Halaman yang berubah: semua halaman di `src/pages/` (ukuran huruf 6.4), terutama `Npr.tsx`,
 `Gamas.tsx`, `Master.tsx`, `Tiket.tsx`, `Sla.tsx`, `Dashboard.tsx`, `Pengguna.tsx`.
@@ -199,7 +204,8 @@ Uji: `review/uji/uji-browser.cjs` punya fungsi per langkah: `cekIsianClose`, `ce
 `cekFilterHalamanLain`, `cekTautanBaris`, `cekStatusRemote`, `cekLabelJenis`, `cekKondisiNprBaru`,
 `cekNamaSiteDanContoh`, `cekPenandaSeragam`, `cekBentukStatus`, `cekTidakTerpotong` (8 halaman
 di 1366 px), `cekUbahRemote` (laptop dan HP), `cekUbahCustomer`, `cekNprAktifBawaan`,
-`cekCariLuarSaringan` (F1), `cekPintasan`. Urutannya di dalam skrip penting: versi HP (yang benar-benar menutup NPR dan Gamas)
+`cekCariLuarSaringan` (F1), `cekWarnaSlaDanTandaRemote` dan `cekTandaRemoteHp` (F14, F26),
+`cekWaktuDanWajibIsi` (F6, F7; konteks baru dengan jam normal), `cekPintasan`. Urutannya di dalam skrip penting: versi HP (yang benar-benar menutup NPR dan Gamas)
 dijalankan paling akhir.
 
 Cara filter di alamat bekerja: nilai dibaca dari `window.location.search` setiap render dan ditulis
@@ -287,6 +293,13 @@ dengan bawaan tidak ditulis. `go()` (pushState) ke halaman yang sama mengosongka
 - F14: kotak ringkasan Laporan SLA (Rata-rata, Di Bawah Target) yang kini kuning untuk bulan berjalan
   tidak punya cek sendiri (tercakup tangkapan layar). Baris "selisih … poin persen" tetap hanya untuk
   bulan yang sudah lewat. Kolom SLA Remote hanya tampil mulai 1660 px, jadi dicek di 1920 px.
+- F6: hanya form tindakan NPR dan perkembangan Gamas. "Mulai Gangguan" di NPR Baru dan TT Gamas Baru
+  yang di masa depan masih baru ditolak server (galat tampil di form, isian tetap utuh).
+- F7: penangan global berlaku untuk semua form, tetapi yang diuji skrip hanya catatan form tindakan
+  NPR; Tambah Remote dilihat lewat tangkapan layar. Login, Tambah Akun ("Minimal 12 karakter."),
+  Ganti Password, dan dialog Customer belum diuji. Bila tanggal salah format, pesan `TanggalInput`
+  sendiri dan "Format salah." bisa tampil bersamaan. Pengumuman live region belum dicoba dengan
+  pembaca layar sungguhan.
 - `PROMPT-UJI-BROWSER.md` diperbarui untuk `f82c88d`, tetapi alur lengkapnya belum dijalankan ulang
   oleh agent browser.
 
@@ -317,7 +330,7 @@ Urutan saran: dari yang paling kecil dan paling berdampak. Semua tanpa migrasi k
 | Urutan | Temuan | Isi | Ukuran | Berkas |
 |---|---|---|---|---|
 | ~~1~~ | F14, F26 (P2/P3), **selesai** | Satu aturan warna SLA bulan berjalan untuk Customer dan Laporan SLA (mis. amber "berisiko"); "NPR aktif" di Remote memakai `Penanda` rose, juga di kartu HP. Keduanya tertinggal dari fase 4–6 | XS | `Master.tsx`, `Sla.tsx` |
-| 2 | F6, F7 (P2) | Kembali Online sebelum Mulai (atau sesudah Waktu Tindakan) ditolak di browser sebelum dialog dibuka, dengan pesan di bawah isian; durasi 0 menit tidak pernah ditampilkan. Pesan wajib-isi berbahasa Indonesia (`noValidate` + pesan inline) | S | `Npr.tsx`, `Gamas.tsx`, `components/tanggal.tsx` |
+| ~~2~~ | F6, F7 (P2), **selesai** | Kembali Online sebelum Mulai (atau sesudah Waktu Tindakan) ditolak di browser sebelum dialog dibuka, dengan pesan di bawah isian; durasi 0 menit tidak pernah ditampilkan. Pesan wajib-isi berbahasa Indonesia (`noValidate` + pesan inline) | S | `Npr.tsx`, `Gamas.tsx`, `components/tanggal.tsx` |
 | 3 | F3, F4 (P2) | "Gagal memperbarui sejak HH.MM" + Muat ulang bila muat ulang latar gagal (`useMuat` sudah menyimpan galat tanpa membuang data); banner "Ada tindakan baru" di detail NPR tanpa membuang draf | S–M | `useMuat.ts`, `components/npr.tsx` (`PageHeader`), `Npr.tsx` |
 | 4 | F2, F12, F13 (P1/P2) | Gamas terlihat dari NPR: banner di detail NPR, penanda di daftar dan Dashboard, peringatan di NPR Baru, strip Gamas aktif di bawah kartu Dashboard. Tutup NPR terkait saat menutup Gamas (F13) adalah fitur baru. Perlu dirancang dulu (`/impeccable shape`); butuh data Gamas per site di `/api/nprs` dan `/api/master` (baca saja) | M–L | `worker/baca.ts`, `Npr.tsx`, `Dashboard.tsx`, `Gamas.tsx` |
 | 5 | F5, F10, F11 (P2) | Judul tab berisi nomor NPR; Tindakan Terakhir dengan waktu dan pelaku; urutan daftar Aktif sama dengan Dashboard (terlama dulu) | S | `App.tsx`, `Npr.tsx` |
@@ -410,8 +423,8 @@ dengan nomor F di critique 4 Desember yang dipakai `RENCANA-PERBAIKAN-UI.md`.
 | F3 | P2 | H1 | Daftar dan Dashboard, `useMuat.ts` | Muat ulang latar gagal tanpa tanda | "Gagal memperbarui sejak HH.MM" + Muat ulang |
 | F4 | P2 | H1 | `/npr/<id>` | Tindakan rekan tidak terlihat | Cek latar + banner tanpa membuang draf |
 | F5 | P2 | H6 | `App.tsx` judulTab, Breadcrumb | Tab detail semua "Detail NPR" | Judul berisi nomor NPR dan site |
-| F6 | P2 | H5 | Form Close NPR, `ajukan` | Online sebelum mulai lolos ke dialog, "Durasi 0 menit" | Validasi rentang sebelum dialog |
-| F7 | P2 | H9 | Form dengan `required` | Bubble validasi browser berbahasa Inggris | `noValidate` + pesan inline Indonesia |
+| F6 | P2 (diperbaiki) | H5 | Form Close NPR, `ajukan` | Online sebelum mulai lolos ke dialog, "Durasi 0 menit" | Validasi rentang sebelum dialog |
+| F7 | P2 (diperbaiki) | H9 | Form dengan `required` | Bubble validasi browser berbahasa Inggris | `noValidate` + pesan inline Indonesia |
 | F8 | P2 | H2 | Kolom Pending, ringkasan detail | "Pending" status sekaligus pihak; "Pending: Pending TM" | Satu nama, mis. "Menunggu: TM/Customer" |
 | F9 | P2 | H8 | `/npr` 1366×820 | Sekitar 6 baris per layar | Mode ringkas |
 | F10 | P2 | H6 | Kolom Tindakan Terakhir | Tanpa waktu dan pelaku | "3 jam lalu · nama", urut terakhir disentuh |

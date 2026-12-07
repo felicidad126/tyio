@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { ArrowRight, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { KONDISI_REMOTE, labelJenis } from "@/lib/tipe";
+import { KONDISI_REMOTE, keIso, labelJenis } from "@/lib/tipe";
 import { SelectGroup, SelectItem, SelectLabel } from "@/components/ui/select";
 import { useApp } from "@/lib/app";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,51 @@ export function waktu(iso?: string | null) {
 
 /** Lama gangguan: "48 menit", "5 jam", "1 hari 2 jam". Di bawah 1 jam ditulis
  *  dalam menit supaya gangguan singkat tidak tampil "0 jam". */
+/**
+ * Pemeriksaan waktu di form tindakan NPR dan perkembangan Gamas sebelum dikirim
+ * (critique ulang F6). Aturannya sama dengan server (`worker/domain.ts`):
+ * waktu tindakan tidak di masa depan dan tidak mendahului awal gangguan atau
+ * tindakan terakhir; Kembali Online di antara awal gangguan dan waktu tindakan.
+ * Isian kosong tidak diperiksa di sini (ditangani validasi wajib-isi).
+ */
+export function cekWaktuForm({
+  mulai,
+  terakhir,
+  tindakan,
+  online,
+  namaTindakan,
+}: {
+  /** Awal gangguan (ISO). */
+  mulai: string;
+  /** Waktu tindakan terakhir di riwayat (ISO), bila ada. */
+  terakhir?: string;
+  /** Isian waktu tindakan "YYYY-MM-DDTHH:MM" (WIB). */
+  tindakan: string;
+  /** Isian Kembali Online (WIB), hanya saat menutup. */
+  online?: string;
+  /** Nama isian waktu tindakan untuk pesan, mis. "Waktu tindakan". */
+  namaTindakan: string;
+}): { tindakan?: string; online?: string } {
+  const hasil: { tindakan?: string; online?: string } = {};
+  if (!tindakan) return hasil;
+  const t = Date.parse(keIso(tindakan));
+  const awal = Date.parse(mulai);
+  const batas =
+    terakhir && Date.parse(terakhir) > awal ? Date.parse(terakhir) : awal;
+  if (t > Date.now() + 60_000)
+    hasil.tindakan = `${namaTindakan} tidak boleh di masa depan.`;
+  else if (t < batas)
+    hasil.tindakan = `${namaTindakan} tidak boleh sebelum ${
+      batas === awal ? "awal gangguan" : "riwayat terakhir"
+    } (${waktu(new Date(batas).toISOString())}).`;
+  if (online) {
+    const o = Date.parse(keIso(online));
+    if (o < awal || o > t)
+      hasil.online = `Kembali Online harus di antara awal gangguan (${waktu(mulai)}) dan ${namaTindakan.toLowerCase()} (${waktu(keIso(tindakan))}).`;
+  }
+  return hasil;
+}
+
 export function lama(iso: string, sampai?: string | null) {
   const menit = Math.max(
     0,

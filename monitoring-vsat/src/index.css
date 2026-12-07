@@ -80,3 +80,20 @@ html {
 html body[data-scroll-locked] {
   margin-right: 0 !important;
 }
+
+/* Pesan validasi isian berbahasa Indonesia (src/lib/validasi.ts): ditulis di
+   atribut data-galat pada pembungkus isian, menggantikan bubble bawaan browser. */
+[data-galat]::after {
+  content: attr(data-galat);
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.125rem;
+  color: rgb(190 18 60); /* rose-700 */
+}
+[data-galat] input[aria-invalid="true"],
+[data-galat] textarea[aria-invalid="true"],
+[data-galat] button[role="combobox"] {
+  border-color: rgb(244 63 94); /* rose-500 */
+}
