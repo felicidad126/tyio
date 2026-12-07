@@ -9,7 +9,7 @@ NPR dan Tutup TT Gamas, kotak cari site di NPR Baru, daftar NPR yang dibuka deng
 keyboard.
 
 Versi 27 November sudah dicoba utuh di server lokal berisi data demo. Harapan yang berubah sejak itu
-diambil dari kode sesudah `bebda6a` (F5, F10, F11), dan hampir semuanya juga diperiksa
+diambil dari kode `a5c338e` (F5, F10, F11), dan hampir semuanya juga diperiksa
 `uji-browser.cjs` (173 cek). Alur
 lengkap prompt versi ini belum dijalankan ulang oleh agent.
 

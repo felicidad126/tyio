@@ -2,7 +2,7 @@
 
 Dokumen ini untuk sesi Claude Code berikutnya, supaya bisa melanjutkan tanpa membaca ulang
 percakapan lama. Keadaan per 7 Desember 2026 di branch `Rev-NPR-Tyio`. Server menjalankan
-commit kode sesudah `bebda6a` (perbaikan UI/UX fase 1–8 dan F1, F14, F26, F6, F7, F3, F4, F5, F10, F11
+commit `a5c338e` (perbaikan UI/UX fase 1–8 dan F1, F14, F26, F6, F7, F3, F4, F5, F10, F11
 critique ulang), dipasang
 otomatis (build ulang) oleh cron pembaruan; lihat bagian 6.
 
@@ -21,8 +21,8 @@ keputusan pengguna) ada di bagian 8 dokumen itu dan di bagian 7 di bawah.
 1. `git fetch origin Rev-NPR-Tyio && git status -sb`. Harus di branch `Rev-NPR-Tyio` dan sama
    dengan `origin` (sesi bisa dimulai di branch bawaan `claude/...`; lihat
    `HANDOVER-PERBAIKAN-UI.md` bagian 3 untuk cara pindah dan push).
-2. `curl -s https://kp.helonoia.com/api/health`. Saat serah terima: versi = commit kode sesudah
-   `bebda6a` (perbaikan F5, F10, F11; lihat `git log`). Commit
+2. `curl -s https://kp.helonoia.com/api/health`. Saat serah terima: versi = `a5c338e`
+   (perbaikan F5, F10, F11). Commit
    dokumen sesudahnya dipasang tanpa build, jadi versinya tetap.
 3. Cek CI terakhir lewat REST (alat MCP github sering gagal tersambung):
    `gh api "repos/felicidad126/tyio/actions/runs?branch=Rev-NPR-Tyio&per_page=1"`. Semua commit
@@ -30,7 +30,7 @@ keputusan pengguna) ada di bagian 8 dokumen itu dan di bagian 7 di bawah.
 4. Tanyakan pengguna apa yang ingin dikerjakan.
 
 **Selesai di sesi 5–7 Desember 2026:** perbaikan UI/UX langkah 3.4 sampai 7.4 dan fase 8 (commit
-`b20d5b5` sampai perbaikan F5/F10/F11 sesudah `bebda6a`, ditambah commit dokumen). Antara lain: muat ulang otomatis 60 detik, galat di form
+`b20d5b5` sampai `a5c338e`, ditambah commit dokumen). Antara lain: muat ulang otomatis 60 detik, galat di form
 dan draf, Gamas Baru dengan saringan, NPR aktif per site di Gamas, SLA "Sementara", "sejak …" di TT,
 kolom Status di Remote, istilah ("NPR Dibuat", "Kondisi Remote", "Site Terdampak"), NPR Aktif di atas
 grafik, `Penanda` dan `Ringkasan` seragam, Open berongga, huruf 14/13/12 px, Ubah Remote dan Customer
@@ -258,7 +258,7 @@ yang job ini lulus, jadi **jangan mengganti nama job** tanpa mengganti `NAMA_CEK
 Sejak `a617a82` (7 Desember 2026, akhir perbaikan UI/UX fase 1–7): uji browser 159/159,
 `test:api` 60/60. Sejak `f82c88d` (7 Desember, perbaikan F1 critique ulang): uji browser
 161/161, `test:api` 60/60. Sejak `795c605` (F14, F26): 164/164. Sejak `f05db06` (F6, F7): 168/168.
-Sejak `bebda6a` (F3, F4): 170/170. Sejak perbaikan F5, F10, F11 (sesudah `bebda6a`): uji browser
+Sejak `bebda6a` (F3, F4): 170/170. Sejak `a5c338e` (F5, F10, F11): uji browser
 **173/173**, `test:api` **61/61**.
 
 Pemeriksaan yang sama bisa dijalankan lokal dari folder `monitoring-vsat/`:
@@ -303,7 +303,7 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
   fungsinya di `HANDOVER-PERBAIKAN-UI.md` bagian 5. **Selalu pakai database baru dengan data demo
   untuk setiap putaran**, jalankan `uji-browser.cjs` dulu baru `test:api`, dan buka daftar NPR yang
   butuh NPR Closed atau halaman 2 dengan `/npr?status=semua` (sejak 7.3 `/npr` menyaring Aktif).
-- **Hasil terakhir (7 Desember 2026, perbaikan F5, F10, F11 critique ulang, sesudah `bebda6a`):**
+- **Hasil terakhir (7 Desember 2026, `a5c338e`, perbaikan F5, F10, F11 critique ulang):**
   - `uji-browser.cjs` 173/173 di atas data demo, tanpa galat konsol, lalu `test:api` 61/61.
     CI "Periksa NPR" hijau untuk setiap commit fase 1–7.
   - Uji lengkap dan uji alamat sesi lalu (31/32 dan 21/21) skripnya hilang bersama container.
@@ -323,7 +323,7 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
 - **Container:** `npr-kp-app-1`.
 - **Folder:** `/opt/monitoring-vsat`, dengan `docker-compose.yml` di `monitoring-vsat/`.
 - **Volume data:** `npr-kp_npr-data`, dipasang di `/data`. Cadangan disimpan di `/data/cadangan/`.
-- **Commit yang berjalan:** perbaikan F5, F10, F11 (commit kode sesudah `bebda6a`), terpasang
+- **Commit yang berjalan:** `a5c338e` (perbaikan F5, F10, F11), sehat, terpasang
   otomatis 7 Desember 2026; sebelumnya `bebda6a` (F3, F4), `f05db06` (F6, F7), `795c605` (F14,
   F26), `f82c88d` (F1). Semua commit perbaikan UI/UX
   5–7 Desember dipasang otomatis oleh cron, sekitar 3–6 menit setelah CI hijau, tanpa migrasi.
@@ -377,10 +377,11 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
 
 **Dari perbaikan UI/UX (5–7 Desember 2026).** Daftar lengkap di `HANDOVER-PERBAIKAN-UI.md` bagian 7
 (belum diuji) dan bagian 8 (temuan critique ulang). Yang terpenting:
-- Critique ulang menemukan 2 P1. F1 (mencari NPR Closed di `/npr` memberi 0 hasil karena saringan
-  Aktif) sudah diperbaiki atas pilihan pengguna. F2 (site dalam Gamas aktif tidak diberi tanda di
-  NPR) dan temuan P2 lainnya belum dikerjakan; pengguna memilih berhenti setelah F1 (7 Desember).
-- `PROMPT-UJI-BROWSER.md` sudah disesuaikan dengan aplikasi terbaru (F14, F26), tetapi alur lengkapnya belum dijalankan
+- Critique ulang (28/40) menemukan 44 temuan; 10 sudah diperbaiki atas permintaan pengguna (F1, F3,
+  F4, F5, F6, F7, F10, F11, F14, F26). P1 yang tersisa hanya F2 (site dalam Gamas aktif tidak diberi
+  tanda di NPR), yang perlu dirancang dulu. Kandidat lanjutan yang sudah dipilah ada di
+  `HANDOVER-PERBAIKAN-UI.md` bagian 8.
+- `PROMPT-UJI-BROWSER.md` sudah disesuaikan dengan `a5c338e`, tetapi alur lengkapnya belum dijalankan
   ulang oleh agent browser.
 - Tampilan di HP sungguhan belum dilihat (hanya emulasi Pixel 7).
 
