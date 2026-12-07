@@ -811,7 +811,8 @@ async function cekPeringatanSiteAktif(page, label) {
 }
 // Langkah 3.1: cari, filter, urutan, dan halaman daftar NPR tersimpan di alamat.
 async function cekFilterAlamat(page, label) {
-  await page.goto(BASE + "/npr");
+  // Sejak 7.3 /npr menyaring Aktif; uji ini butuh semua status dan halaman 2.
+  await page.goto(BASE + "/npr?status=semua");
   await page.waitForSelector("table tbody tr, [data-kartu]");
   const cari = page.getByPlaceholder("Cari NPR, TT, Site, atau Lokasi");
   await cari.fill("ATM");
@@ -1358,6 +1359,93 @@ async function cekUbahCustomer(page) {
   );
 }
 
+// Langkah 7.3: /npr terbuka dengan saringan Aktif; "semua status" tersimpan
+// di alamat sehingga detail lalu Back, dan F5, tidak mengembalikannya ke Aktif.
+async function cekNprAktifBawaan(page) {
+  const jumlahDiLayar = async () => {
+    const t = await page
+      .getByText(/^\d+ NPR( sesuai filter)?$/)
+      .first()
+      .innerText();
+    return Number(t.match(/^\d+/)[0]);
+  };
+  const total = await page.evaluate(async () => {
+    const ambil = async (q) =>
+      (await (await fetch("/api/nprs?halaman=1&per=10" + q)).json()).total;
+    return { semua: await ambil(""), aktif: await ambil("&status=AKTIF") };
+  });
+  await page.goto(BASE + "/npr");
+  await page.locator("table tbody tr").first().waitFor();
+  await page.waitForTimeout(400);
+  const chipAktif = page.getByRole("button", {
+    name: "Hapus filter Status: Aktif",
+    exact: true,
+  });
+  const awal = {
+    chip: await chipAktif.count(),
+    jumlah: await jumlahDiLayar(),
+    closed: await page
+      .locator("table tbody td", { hasText: /^Closed$/ })
+      .count(),
+    alamat: new URL(page.url()).search,
+  };
+  await chipAktif.click();
+  await page.waitForFunction(() => location.search.includes("status=semua"));
+  await page.waitForTimeout(500);
+  const sesudahHapus = {
+    jumlah: await jumlahDiLayar(),
+    alamat: new URL(page.url()).search,
+  };
+  await page.locator("table tbody a[href^='/npr/']").first().click();
+  await page.waitForURL(/\/npr\/\d+$/);
+  await page.goBack();
+  await page.locator("table tbody tr").first().waitFor();
+  await page.waitForTimeout(500);
+  const sesudahBack = {
+    jumlah: await jumlahDiLayar(),
+    alamat: new URL(page.url()).search,
+  };
+  await page.reload();
+  await page.locator("table tbody tr").first().waitFor();
+  await page.waitForTimeout(500);
+  const sesudahF5 = await jumlahDiLayar();
+  cek(
+    awal.chip === 1 &&
+      awal.alamat === "" &&
+      awal.jumlah === total.aktif &&
+      awal.closed === 0 &&
+      total.aktif < total.semua,
+    "Daftar NPR: /npr terbuka dengan saringan Aktif (chip, tanpa NPR Closed)",
+    `${awal.jumlah} dari ${total.semua} NPR, Closed di layar ${awal.closed}`,
+  );
+  cek(
+    sesudahHapus.jumlah === total.semua &&
+      sesudahHapus.alamat.includes("status=semua") &&
+      sesudahBack.jumlah === total.semua &&
+      sesudahBack.alamat.includes("status=semua") &&
+      sesudahF5 === total.semua,
+    "Daftar NPR: hapus chip Aktif = semua status, bertahan setelah detail lalu Back dan F5",
+    `hapus ${sesudahHapus.jumlah} (${sesudahHapus.alamat}); Back ${sesudahBack.jumlah}; F5 ${sesudahF5}`,
+  );
+  // Kartu Dashboard tidak berubah: tanpa chip status tambahan.
+  await page.goto(BASE + "/npr?kondisi=kritis");
+  await page.locator("table tbody tr").first().waitFor();
+  const chipKondisi = await page
+    .getByRole("button", { name: /^Hapus filter / })
+    .allInnerTexts();
+  const labelChip = await page.evaluate(() =>
+    [...document.querySelectorAll("button[aria-label^='Hapus filter ']")].map(
+      (b) => b.getAttribute("aria-label"),
+    ),
+  );
+  cek(
+    chipKondisi.length === 1 &&
+      labelChip[0] === "Hapus filter Aktif Lebih dari 48 Jam",
+    "Daftar NPR dari kartu Dashboard (?kondisi=): tanpa chip status tambahan",
+    labelChip.join(", "),
+  );
+}
+
 async function cekStatusRemote(page) {
   // Langkah 4.5: di bawah 1660 px kolom ringkas Status menggantikan kolom angka.
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -1544,8 +1632,9 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   page.on("console", (m) => m.type() === "error" && galatKonsol.push(m.text()));
   await masuk(page);
 
-  // 1. Urutan kolom No. NPR (diurutkan di server)
-  await page.goto(BASE + "/npr");
+  // 1. Urutan kolom No. NPR (diurutkan di server). Semua status supaya ada
+  // halaman 2 (sejak 7.3 /npr menyaring Aktif).
+  await page.goto(BASE + "/npr?status=semua");
   await page.waitForSelector("table tbody tr");
   const kepalaNomor = page.locator("th", { hasText: "No. NPR" });
   await kepalaNomor.locator("button").click();
@@ -1682,12 +1771,14 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await page.getByRole("button", { name: "Hapus filter Pending TM" }).click();
   await page.waitForTimeout(600);
   nomor = await nomorTabelNpr(page);
+  // Sejak 7.3: menghapus kondisi Dashboard tidak menambah saringan Aktif;
+  // semua status ditulis di alamat.
   cek(
-    page.url() === BASE + "/npr" &&
+    page.url() === BASE + "/npr?status=semua" &&
       (await arahKolom("No. NPR")) === "descending" &&
       (await arahKolom("Mulai")) === "none" &&
       urutTurun(nomor),
-    "Hapus filter Dashboard: kembali ke urutan biasa No. NPR ↓",
+    "Hapus filter Dashboard: semua status (status=semua), urutan biasa No. NPR ↓",
     `${page.url().replace(BASE, "")}, ${nomor[0]} … ${nomor.at(-1)}`,
   );
 
@@ -1947,7 +2038,8 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await page.goto(BASE + "/");
   await page.waitForTimeout(1000);
   const teksDashboard = await page.locator("main").innerText();
-  await page.goto(BASE + "/npr");
+  // Semua status: cek ini butuh NPR Closed (sejak 7.3 /npr menyaring Aktif).
+  await page.goto(BASE + "/npr?status=semua");
   await page.waitForSelector("table tbody tr");
   await page.waitForTimeout(400);
   const indeksKolom = (judul) =>
@@ -2039,6 +2131,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekStatusRemote(page);
   await cekUbahRemote(page, "laptop", 0, "081234500001");
   await cekUbahCustomer(page);
+  await cekNprAktifBawaan(page);
   await cekPenandaSeragam(page);
   await cekBentukStatus(page);
   await cekTidakTerpotong(page);
@@ -2172,8 +2265,9 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
 
   // 10. Rapikan kecil dari review UI/UX (paket C).
   // a. Daftar NPR: durasi berjalan 24 jam atau lebih berwarna (sama dengan
-  //    Dashboard), di bawah 24 jam abu-abu.
-  await page.goto(BASE + "/npr");
+  //    Dashboard), di bawah 24 jam abu-abu. Mulai dari semua status supaya
+  //    langkah b benar-benar memilih saringan Aktif (sejak 7.3 bawaan /npr).
+  await page.goto(BASE + "/npr?status=semua");
   await page.waitForSelector("table tbody tr");
   await page.waitForTimeout(400);
   const durasiBerjalan = await page.$$eval("table tbody td div", (d) =>
@@ -2280,7 +2374,8 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
     tel ?? "tanpa link",
   );
   // f. Detail NPR Closed: kotak Pending kosong, tidak lagi "Menunggu …".
-  await page.goto(BASE + "/npr");
+  // Semua status: sejak 7.3 /npr menyaring Aktif.
+  await page.goto(BASE + "/npr?status=semua");
   await page.waitForSelector("table tbody tr");
   await page
     .locator("table tbody tr")
@@ -2315,6 +2410,22 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await masuk(p);
   await p.goto(BASE + "/npr");
   await p.waitForTimeout(1000);
+  // Langkah 7.3: chip Aktif bawaan dan tombol hapusnya terlihat utuh di HP
+  // (strip chip bisa digeser, tetapi chip ini tidak boleh terpotong).
+  const chipHp = await p.evaluate(() => {
+    const b = document.querySelector(
+      "button[aria-label='Hapus filter Status: Aktif']",
+    );
+    if (!b) return null;
+    const strip = b.closest(".overflow-x-auto").getBoundingClientRect();
+    const r = b.getBoundingClientRect();
+    return { kanan: Math.round(r.right), batas: Math.round(strip.right) };
+  });
+  cek(
+    !!chipHp && chipHp.kanan <= chipHp.batas,
+    "HP: chip Aktif bawaan dan tombol hapusnya terlihat utuh",
+    JSON.stringify(chipHp),
+  );
   const kartu = p.locator("ul.divide-y li a");
   const jumlahKartu = await kartu.count();
   const tabelTerlihat = await p

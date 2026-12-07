@@ -177,11 +177,12 @@ type Master = { customers: Customer[]; remotes: Remote[] };
 export function NprList() {
   const { go, api, versi, galat } = useApp();
   // Semua filter, urutan, dan halaman tersimpan di alamat: /npr?status=…&hal=2.
+  // Status kosong di alamat berarti bawaan (lihat statusBawaan di bawah).
   const [f, ubahAlamat] = useFilterAlamat({
     kondisi: "",
     q: "",
     customer: "semua",
-    status: "semua",
+    status: "",
     dari: "",
     sampai: "",
     urut: "",
@@ -190,27 +191,34 @@ export function NprList() {
   });
   const cari = f.q;
   const customer = f.customer;
+  // Kondisi dari Dashboard (mis. "Kritis"): /npr?kondisi=kritis.
+  const kondisi = KONDISI[f.kondisi] ? f.kondisi : "";
+  // Langkah 7.3: /npr tanpa parameter menyaring NPR Aktif (belum Closed), yang
+  // paling sering dicari helpdesk. "Semua status" ditulis di alamat
+  // (?status=semua) supaya Back dan F5 tidak mengembalikannya ke Aktif. Dari
+  // kartu Dashboard (?kondisi=…) bawaannya tetap semua status, seperti dulu.
+  const statusBawaan = kondisi ? "semua" : "AKTIF";
   const status =
-    f.status === "semua" || f.status === "AKTIF" || f.status in LABEL_STATUS
-      ? f.status
-      : "semua";
+    f.status === "semua" || f.status in LABEL_STATUS ? f.status : statusBawaan;
   const dari = f.dari;
   const sampai = f.sampai;
   const per = ["10", "25", "50", "100"].includes(f.per) ? f.per : "25";
   const halaman = Math.max(1, Math.floor(Number(f.hal)) || 1);
-  // Kondisi dari Dashboard (mis. "Kritis"): /npr?kondisi=kritis.
-  const kondisi = KONDISI[f.kondisi] ? f.kondisi : "";
   const setHalaman = (h: number | ((h: number) => number)) =>
     ubahAlamat({
       hal: String(typeof h === "function" ? h(halaman) : h).replace(/^1$/, ""),
     });
   const setCari = (v: string) => ubahAlamat({ q: v });
   const setCustomer = (v: string) => ubahAlamat({ customer: v });
-  const setStatus = (v: string) => ubahAlamat({ status: v });
+  const setStatus = (v: string) =>
+    ubahAlamat({ status: v === statusBawaan ? "" : v });
   const setDari = (v: string) => ubahAlamat({ dari: v });
   const setSampai = (v: string) => ubahAlamat({ sampai: v });
   const setPer = (v: string) => ubahAlamat({ per: v });
-  const setKondisi = (v: string) => ubahAlamat({ kondisi: v });
+  // Menghapus kondisi Dashboard tidak boleh menambah saringan Aktif: status
+  // yang sedang berlaku ikut ditulis di alamat.
+  const setKondisi = (v: string) =>
+    ubahAlamat(v || f.status ? { kondisi: v } : { kondisi: v, status: status });
   // Dari Dashboard (ada kondisi) tanpa urutan yang dipilih: yang paling lama
   // terganggu dulu, dan panahnya tampil di kolom Mulai (↑).
   const [kolomUrut, arahUrut] = f.urut.split(":");
@@ -268,7 +276,9 @@ export function NprList() {
   const chip = [
     kondisi && { label: KONDISI[kondisi], hapus: () => ubah(setKondisi)("") },
     status !== "semua" && {
-      label: `Status: ${LABEL_STATUS[status]}`,
+      // Chip Aktif dipendekkan: tampil setiap kali /npr dibuka dan harus muat
+      // utuh (beserta tombol hapusnya) di HP. Dropdown tetap menjelaskannya.
+      label: `Status: ${status === "AKTIF" ? "Aktif" : LABEL_STATUS[status]}`,
       hapus: () => ubah(setStatus)("semua"),
     },
     customer !== "semua" && {
@@ -285,12 +295,14 @@ export function NprList() {
     },
   ].filter(Boolean) as Chip[];
   const hapusFilter = () => {
-    setStatus("semua");
-    setCustomer("semua");
-    setDari("");
-    setSampai("");
-    setKondisi("");
-    setHalaman(1);
+    ubahAlamat({
+      status: "semua",
+      customer: "semua",
+      dari: "",
+      sampai: "",
+      kondisi: "",
+      hal: "",
+    });
   };
   const adaFilter = !!cari || chip.length > 0;
 
