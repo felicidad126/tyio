@@ -410,7 +410,8 @@ Temuan: F6, F36, F25.
 4. Muat ulang otomatis setiap 60 detik, hanya di Dashboard dan daftar, tidak di halaman detail.
 5. Label "Kondisi Remote" menggantikan "Jenis Gangguan" dan "Status Remote"; kolom tabel "Gangguan"
    tetap.
-6. SLA bulan berjalan memakai warna netral dan label "Sementara".
+6. SLA bulan berjalan memakai warna netral dan label "Sementara". (Diubah 7 Desember 2026 lewat
+   F14 critique ulang: di bawah target kuning, tercapai abu; lihat `HANDOVER-PERBAIKAN-UI.md`.)
 7. Open berupa kotak navy berongga, Eskalasi dan Ditangani kotak ungu berisi.
 8. Satu push per fase. Tidak ada migrasi database, jadi semua fase terpasang lewat pembaruan
    otomatis tanpa agent browser.
@@ -445,4 +446,4 @@ Temuan: F6, F36, F25.
 | 5. Istilah dan teks | 5.1–5.3 | 5.1–5.3 selesai (fase 5 selesai) |
 | 6. Tata letak dan penanda | 6.1–6.4 | 6.1–6.4 selesai (fase 6 selesai) |
 | 7. Fitur tambahan | 7.1–7.4 | 7.1–7.4 selesai (fase 7 selesai) |
-| 8. Pemeriksaan akhir | | Selesai: critique ulang 28/40 (dari 25/40), dokumen serah terima diperbarui; F1 critique ulang diperbaiki |
+| 8. Pemeriksaan akhir | | Selesai: critique ulang 28/40 (dari 25/40), dokumen serah terima diperbarui; F1, F14, F26 critique ulang diperbaiki |

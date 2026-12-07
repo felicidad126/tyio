@@ -32,6 +32,8 @@ import {
   PageHeader,
   Penanda,
   Telepon,
+  nadaSla,
+  teksNada,
   lama,
   waktu,
 } from "@/components/npr";
@@ -108,6 +110,22 @@ function TombolUbah({
     >
       <Pencil className="size-4" />
     </Button>
+  );
+}
+
+/** Penanda "NPR aktif" (kotak rose + teks), bertaut ke NPR aktif terbaru site. */
+function TandaNprAktif({ remote }: { remote: Remote }) {
+  const tanda = <Penanda nada="rose">NPR aktif</Penanda>;
+  return remote.npr_aktif_id ? (
+    <TautanDetail
+      page="npr-detail"
+      id={remote.npr_aktif_id}
+      className="hover:underline focus-visible:underline"
+    >
+      {tanda}
+    </TautanDetail>
+  ) : (
+    tanda
   );
 }
 
@@ -436,7 +454,9 @@ export function CustomerPage() {
                         {c.st.sla === null ? (
                           <span className="text-muted-foreground">—</span>
                         ) : c.st.sla < target ? (
-                          <Penanda nada="rose">{persen(c.st.sla)}</Penanda>
+                          <Penanda nada={nadaSla(false, true)}>
+                            {persen(c.st.sla)}
+                          </Penanda>
                         ) : (
                           persen(c.st.sla)
                         )}
@@ -469,7 +489,7 @@ export function CustomerPage() {
                         {c.st.sla !== null &&
                           (c.st.sla < target ? (
                             <Penanda
-                              nada="rose"
+                              nada={nadaSla(false, true)}
                               className="text-xs tabular-nums"
                             >
                               SLA {persen(c.st.sla)}
@@ -519,7 +539,8 @@ export function CustomerPage() {
           <p className="border-t px-4 py-2.5 text-xs text-muted-foreground">
             NPR Aktif = belum Closed. Bulan Ini dan Rata-rata SLA memakai
             periode {bulanIniWib().slice(5, 7)}/{bulanIniWib().slice(0, 4)}{" "}
-            (WIB). Klik baris untuk melihat remote customer tersebut.
+            (WIB); rata-rata di bawah target ditandai kuning karena angkanya
+            masih sementara. Klik baris untuk melihat remote customer tersebut.
           </p>
         )}
       </div>
@@ -1006,7 +1027,7 @@ export function RemotePage() {
                                 "hidden px-4 py-3 text-right tabular-nums min-[1660px]:table-cell",
                                 st.sla !== null &&
                                   st.sla < target &&
-                                  "font-semibold text-rose-700",
+                                  `font-semibold ${teksNada(nadaSla(false, true))}`,
                               )}
                             >
                               {st.sla === null ? "—" : persen(st.sla)}
@@ -1015,20 +1036,7 @@ export function RemotePage() {
                               data-testid="status-site"
                               className="px-4 py-3 min-[1660px]:hidden"
                             >
-                              {st.aktif > 0 &&
-                                (r.npr_aktif_id ? (
-                                  <TautanDetail
-                                    page="npr-detail"
-                                    id={r.npr_aktif_id}
-                                    className="inline-block rounded bg-rose-100 px-1.5 py-0.5 text-xs font-medium text-rose-800 hover:underline focus-visible:underline"
-                                  >
-                                    NPR aktif
-                                  </TautanDetail>
-                                ) : (
-                                  <span className="inline-block rounded bg-rose-100 px-1.5 py-0.5 text-xs font-medium text-rose-800">
-                                    NPR aktif
-                                  </span>
-                                ))}
+                              {st.aktif > 0 && <TandaNprAktif remote={r} />}
                             </td>
                           </>
                         );
@@ -1066,6 +1074,11 @@ export function RemotePage() {
                   <div className="text-xs text-muted-foreground">
                     {customerById(r.customer_id).name} · {r.city}
                   </div>
+                  {(r.npr_aktif ?? 0) > 0 && (
+                    <div className="mt-1.5 text-sm">
+                      <TandaNprAktif remote={r} />
+                    </div>
+                  )}
                   <dl className="mt-2 grid grid-cols-[52px_1fr] gap-x-2 gap-y-0.5 text-xs">
                     <dt className="text-muted-foreground">PIC</dt>
                     <dd>

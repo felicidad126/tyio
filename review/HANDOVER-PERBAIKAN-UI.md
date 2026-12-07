@@ -6,11 +6,10 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 
 ## 1. Posisi sekarang
 
-- **Selesai:** semua langkah 1.1 sampai 7.4, fase 8 (pemeriksaan akhir), dan F1 dari critique
-  ulang (pilihan pengguna setelah fase 8).
-- **Commit kode terakhir:** `f82c88d` (F1). CI "Periksa NPR" hijau, terpasang di server
-  (`/api/health` = `f82c88d`, dicek 7 Desember 2026). Commit dokumen sesudahnya dipasang tanpa
-  build, jadi versi di health tetap `f82c88d`.
+- **Selesai:** semua langkah 1.1 sampai 7.4, fase 8 (pemeriksaan akhir), lalu dari critique ulang
+  F1 (pilihan pengguna setelah fase 8) dan F14 serta F26 (permintaan pengguna berikutnya).
+- **Commit kode terakhir:** perbaikan F14 dan F26 (commit sesudah `89ba689`; lihat `git log`).
+  Sebelumnya `f82c88d` (F1). Cek `/api/health` untuk versi yang terpasang.
 - **Critique ulang (fase 8, 7 Desember 2026): 28/40 (Good, batas bawah)**, dari 25/40 pada 4 Desember.
   Ringkasan dan kandidat pekerjaan berikutnya di bagian 8, tabel 44 temuan di bagian 11. Laporan
   aslinya di `.impeccable/critique/` (lokal, diabaikan git; hilang bersama container), jadi
@@ -24,7 +23,7 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 **Langkah pertama sesi baru:**
 
 1. `git fetch origin Rev-NPR-Tyio && git checkout -B Rev-NPR-Tyio origin/Rev-NPR-Tyio` (bagian 3).
-2. `curl -s https://kp.helonoia.com/api/health` (saat serah terima: `f82c88d`).
+2. `curl -s https://kp.helonoia.com/api/health` (harus sama dengan commit kode terakhir).
 3. Cek CI terakhir dengan `gh api` (bagian 3).
 4. Di `monitoring-vsat/`: `ls node_modules >/dev/null || npm ci`.
 5. Tanyakan pengguna apa yang ingin dikerjakan.
@@ -59,8 +58,9 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 | 7.3 | `/npr` terbuka dengan saringan Aktif, "semua status" di alamat (`?status=semua`) | `a7616e9` | 155 | 60 |
 | 7.4 | Pintasan "/" (cari) dan "N" (NPR Baru), daftar pintasan di menu akun | `a617a82` | 159 | 60 |
 | F1 (critique ulang) | Empty state daftar NPR: "Ada N NPR berstatus lain yang cocok" + "Cari di semua status"; "Hapus Semua Filter" tidak menghapus kata kunci | `f82c88d` | 161 | 60 |
+| F14, F26 (critique ulang) | Satu aturan warna SLA (`nadaSla`): bulan berjalan di bawah target kuning, tercapai abu; bulan lewat merah/hijau. Berlaku di Laporan SLA, Customer, kolom SLA Remote. "NPR aktif" di Remote memakai `Penanda` bertaut (tabel dan kartu HP) | sesudah `89ba689` | 164 | 60 |
 
-Angka di `CLAUDE.md` dan `HANDOVER-SESI.md` sudah diperbarui (161/161 dan 60/60).
+Angka di `CLAUDE.md` dan `HANDOVER-SESI.md` sudah diperbarui (164/164 dan 60/60).
 
 ## 2. Aturan kerja yang berlaku
 
@@ -120,7 +120,7 @@ npx tsc -b && npm run lint && npx prettier --check src server worker scripts ../
 npm run build && npm run build:server
 ```
 
-Harus lulus: uji browser **161/161** dan `test:api` **60/60** (angka yang sama ada di `CLAUDE.md`).
+Harus lulus: uji browser **164/164** dan `test:api` **60/60** (angka yang sama ada di `CLAUDE.md`).
 
 Server uji dengan **database baru dan data demo** (wajib baru setiap kali; uji browser mengubah
 data):
@@ -237,6 +237,10 @@ dengan bawaan tidak ditulis. `go()` (pushState) ke halaman yang sama mengosongka
 - **6.4:** `text-xs` dinaikkan ke 13 px untuk seluruh aplikasi (bukan hanya tabel). Kolom TT dan
   Gamas "Report Teknisi" dilebarkan supaya "Menunggu Report" satu baris.
 - **7.2:** tombol ikon pensil langsung, bukan menu "⋯" seperti Pengguna (hanya satu aksi).
+- **F14 (critique ulang):** anggapan 6 di rencana ("SLA bulan berjalan memakai warna netral")
+  diubah: bulan berjalan di bawah target kini kuning ("berisiko"), tercapai tetap abu; merah dan
+  hijau hanya untuk bulan yang sudah lewat. Alasannya: di Customer 38% dan 100% sebelumnya tampak
+  sama, sedangkan merah menyiratkan hasil final.
 - **7.3:** label chip dipendekkan menjadi "Status: Aktif" (label panjang terpotong di HP dan
   tombol × tersembunyi). Menghapus chip kondisi Dashboard menulis `status=semua`, supaya menghapus
   chip tidak menambah saringan Aktif.
@@ -280,6 +284,9 @@ dengan bawaan tidak ditulis. `go()` (pushState) ke halaman yang sama mengosongka
 - F1: petunjuk "Ada N NPR berstatus lain yang cocok" hanya diuji dengan saringan Aktif bawaan,
   bukan dengan status lain (mis. Closed) atau bersama saringan Customer/tanggal. Hitungannya tidak
   ikut muat ulang otomatis 60 detik.
+- F14: kotak ringkasan Laporan SLA (Rata-rata, Di Bawah Target) yang kini kuning untuk bulan berjalan
+  tidak punya cek sendiri (tercakup tangkapan layar). Baris "selisih … poin persen" tetap hanya untuk
+  bulan yang sudah lewat. Kolom SLA Remote hanya tampil mulai 1660 px, jadi dicek di 1920 px.
 - `PROMPT-UJI-BROWSER.md` diperbarui untuk `f82c88d`, tetapi alur lengkapnya belum dijalankan ulang
   oleh agent browser.
 
@@ -309,7 +316,7 @@ Urutan saran: dari yang paling kecil dan paling berdampak. Semua tanpa migrasi k
 
 | Urutan | Temuan | Isi | Ukuran | Berkas |
 |---|---|---|---|---|
-| 1 | F14, F26 (P2/P3) | Satu aturan warna SLA bulan berjalan untuk Customer dan Laporan SLA (mis. amber "berisiko"); "NPR aktif" di Remote memakai `Penanda` rose, juga di kartu HP. Keduanya tertinggal dari fase 4–6 | XS | `Master.tsx`, `Sla.tsx` |
+| ~~1~~ | F14, F26 (P2/P3), **selesai** | Satu aturan warna SLA bulan berjalan untuk Customer dan Laporan SLA (mis. amber "berisiko"); "NPR aktif" di Remote memakai `Penanda` rose, juga di kartu HP. Keduanya tertinggal dari fase 4–6 | XS | `Master.tsx`, `Sla.tsx` |
 | 2 | F6, F7 (P2) | Kembali Online sebelum Mulai (atau sesudah Waktu Tindakan) ditolak di browser sebelum dialog dibuka, dengan pesan di bawah isian; durasi 0 menit tidak pernah ditampilkan. Pesan wajib-isi berbahasa Indonesia (`noValidate` + pesan inline) | S | `Npr.tsx`, `Gamas.tsx`, `components/tanggal.tsx` |
 | 3 | F3, F4 (P2) | "Gagal memperbarui sejak HH.MM" + Muat ulang bila muat ulang latar gagal (`useMuat` sudah menyimpan galat tanpa membuang data); banner "Ada tindakan baru" di detail NPR tanpa membuang draf | S–M | `useMuat.ts`, `components/npr.tsx` (`PageHeader`), `Npr.tsx` |
 | 4 | F2, F12, F13 (P1/P2) | Gamas terlihat dari NPR: banner di detail NPR, penanda di daftar dan Dashboard, peringatan di NPR Baru, strip Gamas aktif di bawah kartu Dashboard. Tutup NPR terkait saat menutup Gamas (F13) adalah fitur baru. Perlu dirancang dulu (`/impeccable shape`); butuh data Gamas per site di `/api/nprs` dan `/api/master` (baca saja) | M–L | `worker/baca.ts`, `Npr.tsx`, `Dashboard.tsx`, `Gamas.tsx` |
@@ -411,7 +418,7 @@ dengan nomor F di critique 4 Desember yang dipakai `RENCANA-PERBAIKAN-UI.md`.
 | F11 | P2 | H4 | Dashboard vs `/npr` | Urutan berbeda | Urutan sama (terlama dulu untuk Aktif) |
 | F12 | P2 | H8 | `Dashboard.tsx` | Gamas aktif paling bawah | Strip Gamas di bawah kartu |
 | F13 | P2 | H7 | Detail Gamas, daftar NPR | Tanpa aksi massal | Tutup NPR terkait saat menutup Gamas |
-| F14 | P2 | H4 | `/customer` vs `/sla` | SLA bulan berjalan merah vs abu | Satu aturan warna |
+| F14 | P2 (diperbaiki) | H4 | `/customer` vs `/sla` | SLA bulan berjalan merah vs abu | Satu aturan warna |
 | F15 | P2 | H7 | Data Site detail NPR | Riwayat gangguan site tidak tampil | "3 NPR dalam 30 hari" + tautan |
 | F16 | P2 | H5 | NPR Baru | NPR ganda hanya peringatan | "Buka NPR/…" sebagai tombol utama |
 | F17 | P2 | H2 | `/gamas/1` (Closed) | Menampilkan NPR aktif hari ini | NPR selama jendela Gamas, atau label "saat ini" |
@@ -423,7 +430,7 @@ dengan nomor F di critique 4 Desember yang dipakai `RENCANA-PERBAIKAN-UI.md`.
 | F23 | P3 | H4 | Close NPR vs Gamas | Pola dan kosakata menutup berbeda | Satu pola dan satu kata kerja |
 | F24 | P3 | H4 | `gayaStatus` | Status campur Inggris/Indonesia | (Keputusan D-8: istilah kerja) |
 | F25 | P3 | H2 | Segmen Tindakan | "Problem" ambigu | (Keputusan D-8: istilah kerja) |
-| F26 | P3 | H4 | `/remote` | "NPR aktif" berupa pil, kartu HP tanpa penanda | `Penanda` rose di kedua tampilan |
+| F26 | P3 (diperbaiki) | H4 | `/remote` | "NPR aktif" berupa pil, kartu HP tanpa penanda | `Penanda` rose di kedua tampilan |
 | F27 | P3 | H6 | Kartu angka Dashboard | Panah hanya saat disorot | Tanda klik selalu tampak |
 | F28 | P3 | H4 | Kartu "TT Menunggu Report" | Membuka daftar NPR, bukan TT | Arahkan ke `/tt` atau ganti label |
 | F29 | P3 | H1 | Ringkasan detail NPR | Durasi tidak berwarna | `warnaDurasi` di sel Durasi |

@@ -9,7 +9,8 @@ NPR dan Tutup TT Gamas, kotak cari site di NPR Baru, daftar NPR yang dibuka deng
 keyboard.
 
 Versi 27 November sudah dicoba utuh di server lokal berisi data demo. Harapan yang berubah sejak itu
-diambil dari kode `f82c88d`, dan hampir semuanya juga diperiksa `uji-browser.cjs` (161 cek). Alur
+diambil dari kode sesudah `89ba689` (F14 dan F26), dan hampir semuanya juga diperiksa
+`uji-browser.cjs` (164 cek). Alur
 lengkap prompt versi ini belum dijalankan ulang oleh agent.
 
 Uji otomatis `review/uji/uji-browser.cjs` sudah dijalankan CI di setiap push. Prompt ini melengkapinya
@@ -243,9 +244,9 @@ LANGKAH UJI
 9. Laporan SLA
    a. Buka Laporan SLA. Harapan: periode bulan sekarang (mis. "Desember
       2026", "masih berjalan") dengan label "Sementara" di samping judul,
-      Target SLA 99,50%, dan tabel SLA per site. Kolom Capaian berwarna abu
-      dan bertuliskan "Sementara: tercapai" atau "Sementara: di bawah
-      target". Tombol bulan berikutnya tidak bisa diklik.
+      Target SLA 99,50%, dan tabel SLA per site. Kolom Capaian bertuliskan
+      "Sementara: tercapai" (abu) atau "Sementara: di bawah target" (kuning,
+      bukan merah). Tombol bulan berikutnya tidak bisa diklik.
    b. Klik bulan sebelumnya, lalu tekan F5. Harapan: tetap di bulan yang
       dipilih, tanpa label "Sementara"; Capaian "Tercapai" (hijau) atau
       "Di Bawah Target" (merah).
@@ -287,9 +288,11 @@ LANGKAH UJI
        sama terbuka.
 
 12. Data master (lebar jendela sekitar 1366 piksel)
-    a. Buka Remote. Harapan: kolom "Status" di ujung kanan berisi kotak
-       merah "NPR aktif" untuk site yang punya NPR aktif (kosong untuk yang
-       lain). Klik salah satu "NPR aktif". Harapan: detail NPR itu terbuka.
+    a. Buka Remote. Harapan: kolom "Status" di ujung kanan berisi penanda
+       "NPR aktif" (kotak kecil merah + teks, seperti penanda status lain)
+       untuk site yang punya NPR aktif (kosong untuk yang lain). Klik salah
+       satu "NPR aktif". Harapan: detail NPR itu terbuka. Di Customer,
+       rata-rata SLA bulan ini yang di bawah target berwarna kuning.
     b. Kembali ke Remote, klik ikon pensil "Ubah" di salah satu baris.
        Harapan: dialog "Ubah Remote <Site ID>"; Customer dan Site ID tampil
        sebagai teks dengan keterangan "Tidak bisa diubah karena riwayat NPR

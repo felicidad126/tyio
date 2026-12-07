@@ -113,6 +113,21 @@ const NADA_PENANDA = {
   abu: { teks: "text-muted-foreground", tanda: "bg-slate-400" },
 };
 
+type NadaPenanda = keyof typeof NADA_PENANDA;
+
+/**
+ * Satu aturan warna capaian SLA untuk Laporan SLA, Customer, dan Remote.
+ * Bulan berjalan belum final: di bawah target "berisiko" (kuning), tercapai
+ * netral (abu). Bulan yang sudah lewat: di bawah target merah, tercapai hijau.
+ */
+export function nadaSla(capai: boolean, sementara: boolean): NadaPenanda {
+  if (sementara) return capai ? "abu" : "amber";
+  return capai ? "emerald" : "rose";
+}
+
+/** Kelas warna teks untuk satu nada, mis. angka persen SLA di tabel. */
+export const teksNada = (nada: NadaPenanda) => NADA_PENANDA[nada].teks;
+
 /** Penanda status: kotak kecil + teks, sama dengan StatusBadge. Dipakai untuk
  *  "Menunggu Report", capaian SLA, dan keadaan lain yang perlu ditandai. */
 export function Penanda({
@@ -120,7 +135,7 @@ export function Penanda({
   children,
   className,
 }: {
-  nada: keyof typeof NADA_PENANDA;
+  nada: NadaPenanda;
   children: ReactNode;
   className?: string;
 }) {

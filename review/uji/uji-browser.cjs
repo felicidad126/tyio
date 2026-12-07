@@ -115,24 +115,39 @@ async function cekSlaSementara(page, label) {
         .filter(terlihat)
         .map((e) => e.textContent.trim())
         .filter((t) => /^(Sementara: )?(tercapai|di bawah target)$/i.test(t));
+      // Penanda capaian (kotak + teks) beserta kelas warnanya (F14).
+      const penanda = [...main.querySelectorAll("[data-testid=penanda]")]
+        .filter(terlihat)
+        .map((e) => ({ teks: e.textContent.trim(), kelas: e.className }));
       return {
         sementara: !!main.querySelector("[data-testid=label-sementara]"),
         merah: hitung(".text-rose-700"),
         hijau: hitung(".text-emerald-700"),
+        kuning: hitung(".text-amber-700"),
         capaian,
+        penanda,
       };
     });
   };
   const ini = await ukur("/sla");
   const sebelumnya = await ukur(`/sla?bulan=${bulanLalu}`);
+  // F14 critique ulang: bulan berjalan di bawah target kuning (berisiko),
+  // tercapai abu; merah dan hijau hanya untuk bulan yang sudah lewat.
+  const warnaBenar = ini.penanda.every((p) =>
+    /di bawah target/i.test(p.teks)
+      ? p.kelas.includes("text-amber-700")
+      : p.kelas.includes("text-muted-foreground"),
+  );
   cek(
     ini.sementara &&
       ini.merah === 0 &&
       ini.hijau === 0 &&
       ini.capaian.length > 0 &&
-      ini.capaian.every((t) => t.startsWith("Sementara: ")),
-    `Laporan SLA bulan ini (${label}): berlabel Sementara, capaian netral`,
-    `merah=${ini.merah}; hijau=${ini.hijau}; capaian=${ini.capaian.length}; contoh="${ini.capaian[0]}"`,
+      ini.capaian.every((t) => t.startsWith("Sementara: ")) &&
+      ini.penanda.length > 0 &&
+      warnaBenar,
+    `Laporan SLA bulan ini (${label}): berlabel Sementara, di bawah target kuning, tercapai abu, tanpa merah/hijau`,
+    `merah=${ini.merah}; hijau=${ini.hijau}; kuning=${ini.kuning}; penanda=${ini.penanda.length}; contoh="${ini.capaian[0]}"`,
   );
   cek(
     !sebelumnya.sementara &&
@@ -1590,6 +1605,104 @@ async function cekCariLuarSaringan(page) {
   );
 }
 
+// F14 dan F26 critique ulang: SLA bulan berjalan di Customer dan Remote memakai
+// aturan Laporan SLA (di bawah target kuning, bukan merah); "NPR aktif" di
+// Remote memakai Penanda bertaut, bukan pil.
+async function cekWarnaSlaDanTandaRemote(page) {
+  const terlihatDi = (sel) =>
+    page.evaluate((s) => {
+      const t = (e) => e.getClientRects().length > 0;
+      return [...document.querySelectorAll(s)].filter(t).map((e) => ({
+        teks: e.textContent.trim(),
+        kelas: e.className,
+      }));
+    }, sel);
+  await page.setViewportSize({ width: 1366, height: 820 });
+  await page.goto(BASE + "/customer");
+  await page.locator("table tbody tr").first().waitFor();
+  await page.waitForTimeout(500);
+  const penandaCustomer = await terlihatDi("table [data-testid=penanda]");
+  const merahCustomer = (await terlihatDi("table tbody .text-rose-700")).length;
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto(BASE + "/remote");
+  await page.locator("table tbody tr").first().waitFor();
+  await page.waitForTimeout(500);
+  const kolomSla = await page.$$eval("table thead th", (th) =>
+    th.findIndex((t) => t.innerText.trim().startsWith("SLA Bulan Ini")),
+  );
+  const slaRemote = await page.$$eval(
+    `table tbody tr td:nth-child(${kolomSla + 1})`,
+    (td) =>
+      td.map((t) => ({
+        nilai: Number(t.innerText.replace("%", "").replace(",", ".")),
+        kelas: t.className,
+      })),
+  );
+  const dibawah = slaRemote.filter((s) => s.nilai < 99.5);
+  cek(
+    penandaCustomer.length > 0 &&
+      penandaCustomer.every((p) => p.kelas.includes("text-amber-700")) &&
+      merahCustomer === 0 &&
+      dibawah.length > 0 &&
+      dibawah.every(
+        (s) =>
+          s.kelas.includes("text-amber-700") &&
+          !s.kelas.includes("text-rose-700"),
+      ),
+    "SLA bulan berjalan di Customer dan Remote (1920 px): di bawah target kuning, tanpa merah",
+    `Customer ${penandaCustomer.length} penanda; Remote ${dibawah.length} site di bawah target`,
+  );
+  await page.setViewportSize({ width: 1366, height: 820 });
+  await page.waitForTimeout(400);
+  const status = await page.evaluate(() => {
+    const sel = [...document.querySelectorAll("[data-testid=status-site]")];
+    return {
+      tautan: sel.filter((c) =>
+        c.querySelector("a[href^='/npr/'] [data-testid=penanda]"),
+      ).length,
+      isi: sel.filter((c) => c.innerText.trim() !== "").length,
+      pil: document.querySelectorAll("main .bg-rose-100").length,
+    };
+  });
+  cek(
+    status.tautan > 0 && status.tautan === status.isi && status.pil === 0,
+    'Remote 1366 px: "NPR aktif" memakai Penanda bertaut, tanpa pil',
+    JSON.stringify(status),
+  );
+}
+
+// F26 di HP: kartu Remote yang punya NPR aktif menampilkan Penanda bertaut;
+// F14 di HP: kartu Customer di bawah target kuning.
+async function cekTandaRemoteHp(p) {
+  await p.goto(BASE + "/remote");
+  await p.locator("ul li").filter({ visible: true }).first().waitFor();
+  await p.waitForTimeout(500);
+  const harap = await p.evaluate(async () => {
+    const d = await (await fetch("/api/master")).json();
+    return d.remotes.filter((r) => r.npr_aktif > 0 && r.npr_aktif_id).length;
+  });
+  const kartu = await p
+    .locator("ul li a[href^='/npr/'] [data-testid=penanda]")
+    .filter({ visible: true })
+    .count();
+  await p.goto(BASE + "/customer");
+  await p.locator("ul li").filter({ visible: true }).first().waitFor();
+  await p.waitForTimeout(500);
+  const kelasCustomer = await p.evaluate(() =>
+    [...document.querySelectorAll("ul li [data-testid=penanda]")]
+      .filter((e) => e.getClientRects().length > 0)
+      .map((e) => e.className),
+  );
+  cek(
+    harap > 0 &&
+      kartu === harap &&
+      kelasCustomer.length > 0 &&
+      kelasCustomer.every((k) => k.includes("text-amber-700")),
+    "HP: kartu Remote menampilkan NPR aktif (Penanda bertaut), SLA Customer di bawah target kuning",
+    `Remote ${kartu}/${harap}; Customer ${kelasCustomer.length} penanda`,
+  );
+}
+
 async function cekStatusRemote(page) {
   // Langkah 4.5: di bawah 1660 px kolom ringkas Status menggantikan kolom angka.
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -2273,6 +2386,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekCariSite(page, "laptop", true);
   await cekPeringatanSiteAktif(page, "laptop");
   await cekStatusRemote(page);
+  await cekWarnaSlaDanTandaRemote(page);
   await cekUbahRemote(page, "laptop", 0, "081234500001");
   await cekUbahCustomer(page);
   await cekNprAktifBawaan(page);
@@ -2732,6 +2846,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekFilterHalamanLain(p, "hp");
   await cekTautanBaris(p, "hp", true);
   await cekUbahRemote(p, "hp", 1, "081234500002");
+  await cekTandaRemoteHp(p);
   await cekGamasBaruCari(p, "hp");
   await cekNprPerSiteGamas(p, "hp");
   await cekSlaSementara(p, "hp");

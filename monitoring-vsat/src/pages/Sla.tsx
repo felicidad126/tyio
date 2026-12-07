@@ -20,6 +20,8 @@ import {
   PageHeader,
   Penanda,
   Ringkasan,
+  nadaSla,
+  teksNada,
 } from "@/components/npr";
 import {
   BarisRingkasan,
@@ -233,10 +235,10 @@ export function LaporanSla() {
   const [hariIni] = useState(() =>
     new Date(Date.now() + 7 * 3600_000).getUTCDate(),
   );
-  // Bulan berjalan belum final: capaian netral (abu) dan berlabel "Sementara",
-  // supaya angka yang masih berubah tidak terbaca sebagai hasil akhir.
-  const nadaCapaian = (capai: boolean) =>
-    berjalan ? "abu" : capai ? "emerald" : "rose";
+  // Bulan berjalan belum final: berlabel "Sementara"; di bawah target kuning
+  // (berisiko), tercapai abu, supaya angka yang masih berubah tidak terbaca
+  // sebagai hasil akhir. Aturan yang sama dipakai Customer dan Remote.
+  const nadaCapaian = (capai: boolean) => nadaSla(capai, berjalan);
   const labelCapaian = (capai: boolean) =>
     berjalan
       ? `Sementara: ${capai ? "tercapai" : "di bawah target"}`
@@ -321,13 +323,13 @@ export function LaporanSla() {
                 label: "Rata-rata SLA",
                 value: persen(rata),
                 hint: `${semua.length} site`,
-                warna: rata < target && !berjalan ? "text-rose-700" : "",
+                warna: rata < target ? teksNada(nadaCapaian(false)) : "",
               },
               {
                 label: "Di Bawah Target",
                 value: `${dibawah} site`,
                 hint: `dari ${semua.length} site`,
-                warna: dibawah && !berjalan ? "text-rose-700" : "",
+                warna: dibawah ? teksNada(nadaCapaian(false)) : "",
               },
               {
                 label: "Total Downtime TM",
@@ -486,7 +488,7 @@ export function LaporanSla() {
                         <td
                           className={cn(
                             "px-4 py-3 text-right font-semibold tabular-nums",
-                            !capai && !berjalan && "text-rose-700",
+                            !capai && teksNada(nadaCapaian(false)),
                           )}
                         >
                           {persen(r.sla)}
@@ -525,7 +527,7 @@ export function LaporanSla() {
                       <span
                         className={cn(
                           "text-sm font-semibold tabular-nums",
-                          !capai && !berjalan && "text-rose-700",
+                          !capai && teksNada(nadaCapaian(false)),
                         )}
                       >
                         {persen(r.sla)}
