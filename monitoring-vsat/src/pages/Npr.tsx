@@ -851,6 +851,11 @@ export function NprBaru() {
     jenisRef.current = jenis;
   }, [remote, jenis]);
   const site = remotes.find((r) => String(r.id) === remote);
+  // NPR aktif terbaru di site terpilih (F16), untuk tombol "Buka NPR/…".
+  const nprAktifSite =
+    site && (site.npr_aktif ?? 0) > 0 && site.npr_aktif_id
+      ? { id: site.npr_aktif_id, nomor: site.npr_aktif_number ?? "NPR" }
+      : null;
   const dataMaster = master.data;
   const namaCustomer = useCallback(
     (id: number) => dataMaster?.customers.find((c) => c.id === id)?.name ?? "",
@@ -1078,11 +1083,13 @@ export function NprBaru() {
             <GalatForm />
             <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-muted-foreground">
-                {site
-                  ? "Nomor NPR dibuat otomatis saat disimpan."
-                  : "Pilih site terlebih dahulu untuk menyimpan."}
+                {!site
+                  ? "Pilih site terlebih dahulu untuk menyimpan."
+                  : nprAktifSite
+                    ? "Biasanya cukup menambah tindakan di NPR yang masih aktif."
+                    : "Nomor NPR dibuat otomatis saat disimpan."}
               </p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
                   variant="outline"
@@ -1091,12 +1098,32 @@ export function NprBaru() {
                 >
                   Batal
                 </Button>
+                {/* Critique ulang F16: site dengan NPR aktif biasanya cukup
+                    ditindaklanjuti di NPR itu, jadi membukanya menjadi tombol
+                    utama; membuat NPR baru tetap boleh sebagai pilihan kedua. */}
+                {nprAktifSite && (
+                  <Button
+                    type="button"
+                    className="flex-1 sm:flex-none"
+                    onClick={() => go("npr-detail", nprAktifSite.id)}
+                  >
+                    Buka {nprAktifSite.nomor}
+                  </Button>
+                )}
                 <Button
                   type="submit"
-                  className="flex-1 sm:flex-none"
+                  variant={nprAktifSite ? "outline" : "default"}
+                  className={cn(
+                    "flex-1 sm:flex-none",
+                    nprAktifSite && "bg-white",
+                  )}
                   disabled={!site || sibuk}
                 >
-                  {sibuk ? "Menyimpan…" : "Simpan NPR"}
+                  {sibuk
+                    ? "Menyimpan…"
+                    : nprAktifSite
+                      ? "Tetap buat NPR baru"
+                      : "Simpan NPR"}
                 </Button>
               </div>
             </div>

@@ -719,7 +719,9 @@ async function cekCariSite(page, label, pakaiKeyboard) {
   const lamaAda =
     (await page.getByRole("combobox", { name: "Customer" }).count()) +
     (await page.getByRole("combobox", { name: "Remote / Site ID" }).count());
-  const simpan = page.getByRole("button", { name: "Simpan NPR" });
+  // Tombol submit apa pun labelnya (sejak F16: "Tetap buat NPR baru" bila
+  // site masih punya NPR aktif).
+  const simpan = page.locator("main form button[type=submit]");
   const awalNonaktif = await simpan.isDisabled();
   await cari.click();
   await cari.pressSequentially("SWM-010", { delay: 20 });
@@ -805,9 +807,13 @@ async function cekPeringatanSiteAktif(page, label) {
   const teks = (await peringatan.count()) ? await peringatan.innerText() : "";
   const tautan = peringatan.getByRole("link", { name: aktif.npr_aktif_number });
   const href = (await tautan.count()) ? await tautan.getAttribute("href") : "";
+  // F16: membuka NPR aktif jadi tombol utama; membuat NPR baru tetap bisa.
   const simpanAktif = await page
-    .getByRole("button", { name: "Simpan NPR" })
+    .getByRole("button", { name: "Tetap buat NPR baru" })
     .isEnabled();
+  const tombolBuka = await page
+    .getByRole("button", { name: `Buka ${aktif.npr_aktif_number}` })
+    .count();
   await page.screenshot({
     path: path.join(OUT, `${label}-npr-baru-peringatan.png`),
     fullPage: true,
@@ -821,8 +827,9 @@ async function cekPeringatanSiteAktif(page, label) {
       teks.includes("(") &&
       href === `/npr/${aktif.npr_aktif_id}` &&
       simpanAktif &&
+      tombolBuka === 1 &&
       adaPadaBersih === 0,
-    `NPR Baru (${label}): peringatan NPR aktif dengan tautan, Simpan tetap bisa; site tanpa NPR aktif tanpa peringatan`,
+    `NPR Baru (${label}): peringatan NPR aktif dengan tautan, tombol utama Buka NPR, Tetap buat NPR baru bisa; site tanpa NPR aktif tanpa peringatan`,
     teks.replace(/\s+/g, " ").slice(0, 120),
   );
   await tautan.click().catch(() => {});
@@ -1613,6 +1620,131 @@ async function cekCariLuarSaringan(page) {
       akhir === "",
     "Empty state daftar NPR: Hapus Semua Filter mempertahankan kata kunci, Hapus pencarian mengosongkannya",
     `${JSON.stringify(setelahHapus)}; akhir="${akhir}"`,
+  );
+}
+
+// Critique ulang F41: daftar TT dibuka dengan saringan Aktif (NPR belum Closed);
+// mencari TT dengan NPR Closed memberi petunjuk dan tombol "Cari di semua status".
+async function cekTtAktifBawaan(page) {
+  const kotak = () => page.getByPlaceholder("Cari TT, NPR, Site, atau Teknisi");
+  const tt = await page.evaluate(async () => {
+    const d = await (await fetch("/api/tickets")).json();
+    const tutup = d.rows.filter((t) => t.npr_status === "CLOSED");
+    return {
+      semua: d.rows.length,
+      aktif: d.rows.length - tutup.length,
+      tutup: tutup.map((t) => t.number),
+    };
+  });
+  const jumlahDiLayar = async () => {
+    const t = await page
+      .getByText(/^\d+ TT( sesuai filter)?$/)
+      .first()
+      .innerText();
+    return Number(t.match(/^\d+/)[0]);
+  };
+  await page.goto(BASE + "/tt");
+  await page.locator("main h1").waitFor();
+  await page.waitForFunction(() => !document.body.innerText.includes("Memuat"));
+  await page.waitForTimeout(400);
+  const chipAktif = page.getByRole("button", {
+    name: "Hapus filter Status NPR: Aktif",
+    exact: true,
+  });
+  const awal = {
+    chip: await chipAktif.count(),
+    jumlah: await jumlahDiLayar(),
+  };
+  await chipAktif.click();
+  await page.waitForFunction(() => location.search.includes("status=semua"));
+  await page.waitForTimeout(400);
+  const semua = await jumlahDiLayar();
+  cek(
+    tt.tutup.length > 0 &&
+      awal.chip === 1 &&
+      awal.jumlah === tt.aktif &&
+      semua === tt.semua,
+    "Daftar TT dibuka dengan saringan Status NPR: Aktif; chip dihapus menjadi semua status di alamat",
+    `awal ${awal.jumlah} (aktif ${tt.aktif}), semua ${semua} (${tt.semua}); TT dengan NPR Closed ${tt.tutup.length}`,
+  );
+  // Mencari TT dengan NPR Closed saat saringan Aktif.
+  const nomor = tt.tutup[0];
+  await page.goto(BASE + "/tt");
+  await page.locator("main h1").waitFor();
+  await kotak().fill(nomor);
+  const tombolSemua = page.getByRole("button", {
+    name: "Cari di semua status",
+  });
+  await tombolSemua.waitFor({ timeout: 5000 }).catch(() => {});
+  const petunjuk = (await tombolSemua.count())
+    ? await page.getByText(/TT lain yang cocok/).innerText()
+    : "";
+  await tombolSemua.click().catch(() => {});
+  await page
+    .locator("table tbody td", { hasText: nomor })
+    .first()
+    .waitFor({ timeout: 5000 })
+    .catch(() => {});
+  const sesudah = {
+    alamat: new URL(page.url()).search,
+    kataKunci: await kotak().inputValue(),
+    baris: await page.locator("table tbody tr").count(),
+  };
+  cek(
+    petunjuk.includes("Tidak ada TT dengan NPR aktif yang cocok") &&
+      petunjuk.includes("Ada 1 TT lain yang cocok") &&
+      sesudah.alamat.includes("status=semua") &&
+      sesudah.kataKunci === nomor &&
+      sesudah.baris === 1,
+    "Cari TT dengan NPR Closed saat saringan Aktif: petunjuk dan tombol Cari di semua status, kata kunci tetap",
+    `${nomor}; ${sesudah.alamat}; ${sesudah.baris} baris`,
+  );
+}
+
+// Critique ulang F17: di detail Gamas yang sudah ditutup, NPR per site diberi
+// keterangan "saat ini" (bukan NPR selama gangguan itu). Gamas aktif tanpa itu.
+async function cekGamasTutupNprSaatIni(page) {
+  const daftar = await (await page.request.get(BASE + "/api/gamas")).json();
+  const tutup = daftar.rows.find((g) => g.status === "CLOSED");
+  const aktif = daftar.rows.find((g) => g.status !== "CLOSED");
+  const baca = async (g) => {
+    await page.goto(BASE + "/gamas/" + g.id);
+    await page.getByTestId("npr-site").first().waitFor();
+    await page.waitForTimeout(300);
+    return {
+      keterangan: await page
+        .getByText("NPR yang aktif saat ini, bukan selama gangguan ini")
+        .count(),
+      site: (await page.getByTestId("npr-site").allInnerTexts()).map((t) =>
+        t.replace(/\s+/g, " ").trim(),
+      ),
+    };
+  };
+  if (!tutup || !aktif) {
+    cek(false, "Detail Gamas Closed: NPR per site saat ini", "data kurang");
+    return;
+  }
+  const a = await baca(tutup);
+  await page.screenshot({
+    path: path.join(OUT, "laptop-gamas-closed-npr-saat-ini.png"),
+    fullPage: true,
+  });
+  const b = await baca(aktif);
+  const sesuaiTutup = a.site.every(
+    (t) =>
+      t === "Tanpa NPR aktif saat ini" || t.startsWith("NPR aktif saat ini: "),
+  );
+  const sesuaiAktif = b.site.every(
+    (t) => t === "Tanpa NPR aktif" || /^NPR\/\d{4}\//.test(t),
+  );
+  cek(
+    a.keterangan === 1 &&
+      sesuaiTutup &&
+      b.keterangan === 0 &&
+      sesuaiAktif &&
+      a.site.length > 0,
+    "Detail Gamas Closed: keterangan NPR yang aktif saat ini di panel Site Terdampak; Gamas aktif tanpa keterangan itu",
+    `${tutup.number}: ${a.site.slice(0, 2).join(" | ")}; ${aktif.number}: ${b.site.slice(0, 2).join(" | ")}`,
   );
 }
 
@@ -2731,6 +2863,8 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekUbahCustomer(page);
   await cekNprAktifBawaan(page);
   await cekCariLuarSaringan(page);
+  await cekTtAktifBawaan(page);
+  await cekGamasTutupNprSaatIni(page);
   await cekPintasan(page, urlNprOpen);
   await cekPenandaSeragam(page);
   await cekBentukStatus(page);

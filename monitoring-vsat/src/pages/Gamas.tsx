@@ -1141,6 +1141,13 @@ export function GamasDetail() {
         <aside>
           <Panel
             title="Site Terdampak"
+            // Critique ulang F17: pada Gamas yang sudah ditutup, NPR yang tampil
+            // adalah NPR yang aktif sekarang, bukan NPR selama gangguan ini.
+            desc={
+              g.status === "CLOSED"
+                ? "NPR yang aktif saat ini, bukan selama gangguan ini"
+                : undefined
+            }
             actions={
               <span className="text-xs font-semibold tabular-nums text-muted-foreground">
                 {sites.length} site
@@ -1166,6 +1173,11 @@ export function GamasDetail() {
                   </div>
                   {/* Status NPR site ini: tautan ke NPR aktif, atau keterangan kosong. */}
                   <div className="mt-1 text-xs" data-testid="npr-site">
+                    {g.status === "CLOSED" && r.npr_aktif_id && (
+                      <span className="text-muted-foreground">
+                        NPR aktif saat ini:{" "}
+                      </span>
+                    )}
                     {r.npr_aktif_id ? (
                       <TautanDetail
                         page="npr-detail"
@@ -1179,7 +1191,9 @@ export function GamasDetail() {
                       </TautanDetail>
                     ) : (
                       <span className="text-muted-foreground">
-                        Tanpa NPR aktif
+                        {g.status === "CLOSED"
+                          ? "Tanpa NPR aktif saat ini"
+                          : "Tanpa NPR aktif"}
                       </span>
                     )}
                   </div>

@@ -134,7 +134,10 @@ export function TroubleTicket() {
     "semua",
     ...Object.keys(LABEL_REPORT),
   ]);
-  const [status, setStatus] = useNilaiAlamat("status", "semua", [
+  // Critique ulang F41: daftar TT dibuka dengan saringan Aktif (NPR belum
+  // Closed), sama dengan daftar NPR (7.3). "Semua status" ditulis di alamat
+  // (?status=semua) supaya Back dan F5 tidak mengembalikannya ke Aktif.
+  const [status, setStatus] = useNilaiAlamat("status", "AKTIF", [
     "semua",
     ...Object.keys(LABEL_STATUS),
   ]);
@@ -155,32 +158,38 @@ export function TroubleTicket() {
     60_000,
   );
 
-  const hasil = useMemo(() => {
+  const { hasil, jumlahLuar } = useMemo(() => {
     const semua = (data.data?.rows ?? []).map(keBaris);
     const q = cari.toLowerCase();
-    return urutkan(
-      semua.filter((n) => {
-        const r = n;
-        const t = n.ticket;
-        const tgl = tanggalWib(t.created_at);
-        return (
-          `${t.number} ${n.number} ${r.site_id} ${r.location} ${r.customer_name} ${t.technician}`
-            .toLowerCase()
-            .includes(q) &&
-          (instruksi === "semua" || t.instruction === instruksi) &&
-          (report === "semua" || (report === "sudah") === !!t.report) &&
-          (status === "semua" ||
-            (status === "AKTIF"
-              ? n.status !== "CLOSED"
-              : n.status === status)) &&
-          (!dari || tgl >= dari) &&
-          (!sampai || tgl <= sampai)
-        );
-      }),
+    const lolos = (n: Baris, pakaiStatus: boolean) => {
+      const r = n;
+      const t = n.ticket;
+      const tgl = tanggalWib(t.created_at);
+      return (
+        `${t.number} ${n.number} ${r.site_id} ${r.location} ${r.customer_name} ${t.technician}`
+          .toLowerCase()
+          .includes(q) &&
+        (instruksi === "semua" || t.instruction === instruksi) &&
+        (report === "semua" || (report === "sudah") === !!t.report) &&
+        (!pakaiStatus ||
+          status === "semua" ||
+          (status === "AKTIF" ? n.status !== "CLOSED" : n.status === status)) &&
+        (!dari || tgl >= dari) &&
+        (!sampai || tgl <= sampai)
+      );
+    };
+    const hasil = urutkan(
+      semua.filter((n) => lolos(n, true)),
       (n) => nilaiUrut(n, urut.kolom),
       urut.arah,
       (a, b) => b.ticket.number.localeCompare(a.ticket.number),
     );
+    // TT yang cocok dengan kata kunci tetapi tersaring status (pelajaran F1).
+    const jumlahLuar =
+      q && status !== "semua"
+        ? semua.filter((n) => lolos(n, false)).length - hasil.length
+        : 0;
+    return { hasil, jumlahLuar };
   }, [data.data, cari, instruksi, report, status, dari, sampai, urut]);
 
   const chip = [
@@ -193,7 +202,8 @@ export function TroubleTicket() {
       hapus: () => setReport("semua"),
     },
     status !== "semua" && {
-      label: `Status NPR: ${LABEL_STATUS[status]}`,
+      // Chip Aktif dipendekkan supaya muat utuh di HP (sama dengan daftar NPR).
+      label: `Status NPR: ${status === "AKTIF" ? "Aktif" : LABEL_STATUS[status]}`,
       hapus: () => setStatus("semua"),
     },
     (dari || sampai) && {
@@ -593,17 +603,26 @@ export function TroubleTicket() {
           <EmptyState
             icon={Search}
             title="Tidak ada TT yang cocok"
-            desc="Ubah kata kunci atau hapus filter."
+            desc={
+              jumlahLuar > 0
+                ? `Tidak ada TT dengan NPR ${status === "AKTIF" ? "aktif" : `berstatus ${LABEL_STATUS[status]}`} yang cocok dengan "${cari}". Ada ${jumlahLuar} TT lain yang cocok.`
+                : "Ubah kata kunci atau hapus filter."
+            }
             action={
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setCari("");
-                  hapusFilter();
-                }}
-              >
-                Hapus Semua Filter
-              </Button>
+              jumlahLuar > 0 ? (
+                <Button onClick={() => setStatus("semua")}>
+                  Cari di semua status
+                </Button>
+              ) : chip.length > 0 ? (
+                // Kata kunci tetap: yang dihapus hanya saringan (chip).
+                <Button variant="outline" onClick={hapusFilter}>
+                  Hapus Semua Filter
+                </Button>
+              ) : (
+                <Button variant="outline" onClick={() => setCari("")}>
+                  Hapus pencarian
+                </Button>
+              )
             }
           />
         ) : (
