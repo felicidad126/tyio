@@ -418,7 +418,7 @@ export function LaporanSla() {
         ) : hasil.length ? (
           <>
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[820px] table-fixed text-[13px]">
+              <table className="w-full min-w-[820px] table-fixed text-[14px]">
                 <colgroup>
                   <col className="w-[160px]" />
                   <col />

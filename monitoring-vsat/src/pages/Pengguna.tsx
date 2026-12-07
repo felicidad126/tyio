@@ -354,7 +354,7 @@ export function PenggunaPage() {
             <div className="hidden overflow-x-auto md:block">
               {/* Kolom berlebar tetap; Tindakan Terakhir (isi teks) mengisi sisa
                   ruang. Layar ≥1536 px menampilkan dua kolom angka tambahan. */}
-              <table className="w-full min-w-[960px] table-fixed text-[13px]">
+              <table className="w-full min-w-[960px] table-fixed text-[14px]">
                 <colgroup>
                   {/* ≥1880 px: kolom diperlebar merata supaya sisa ruang tidak
                       menumpuk di satu tempat. */}

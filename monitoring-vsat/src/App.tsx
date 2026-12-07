@@ -157,7 +157,7 @@ function Navigasi({
         if (!item.length) return null;
         return (
           <div key={g.grup}>
-            <div className="mb-1.5 px-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+            <div className="mb-1.5 px-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-slate-400">
               {g.grup}
             </div>
             <ul className="space-y-0.5">

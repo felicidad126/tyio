@@ -577,13 +577,13 @@ export function GamasList() {
           <>
             {/* Tabel: layar lebar. Klik baris membuka detail. */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[940px] table-fixed text-[13px]">
+              <table className="w-full min-w-[940px] table-fixed text-[14px]">
                 <colgroup>
                   <col className="w-[185px]" />
                   <col />
-                  <col className="w-[135px]" />
+                  <col className="w-[145px]" />
                   <col className="w-[160px]" />
-                  <col className="w-[150px]" />
+                  <col className="w-[170px]" />
                   <col className="w-[115px]" />
                   <col className="w-[52px]" />
                 </colgroup>

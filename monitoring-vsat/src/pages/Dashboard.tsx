@@ -57,7 +57,7 @@ function GrafikHarian({
       </div>
       <div className="grid grid-cols-[28px_1fr] gap-2">
         {/* Sumbu Y */}
-        <div className="relative h-44 text-right text-[11px] tabular-nums text-muted-foreground">
+        <div className="relative h-44 text-right text-[12px] tabular-nums text-muted-foreground">
           {garis.map((g) => (
             <span
               key={g}
@@ -107,7 +107,7 @@ function GrafikHarian({
             <div
               key={i}
               className={cn(
-                "flex-1 pt-1.5 text-center text-[11px] leading-tight",
+                "flex-1 pt-1.5 text-center text-[12px] leading-tight",
                 i === sorot
                   ? "font-semibold text-foreground"
                   : "text-muted-foreground",
@@ -305,7 +305,7 @@ export function Dashboard() {
             {terlama.length ? (
               <>
                 <div className="hidden overflow-x-auto md:block">
-                  <table className="w-full text-[13px]">
+                  <table className="w-full text-[14px]">
                     <thead>
                       <tr className="border-b text-left text-xs text-muted-foreground">
                         <th className="px-5 py-2 font-medium">No. NPR</th>

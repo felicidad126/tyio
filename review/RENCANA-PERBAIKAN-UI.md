@@ -443,6 +443,6 @@ Temuan: F6, F36, F25.
 | 3. Navigasi dan data terkini | 3.1–3.5 | 3.1–3.5 selesai (fase 3 selesai) |
 | 4. Gamas, SLA, TT, Remote | 4.1–4.5 | 4.1–4.5 selesai (fase 4 selesai) |
 | 5. Istilah dan teks | 5.1–5.3 | 5.1–5.3 selesai (fase 5 selesai) |
-| 6. Tata letak dan penanda | 6.1–6.4 | 6.1–6.3 selesai |
+| 6. Tata letak dan penanda | 6.1–6.4 | 6.1–6.4 selesai (fase 6 selesai) |
 | 7. Fitur tambahan | 7.1–7.4 | Belum |
 | 8. Pemeriksaan akhir | | Belum |

@@ -1128,6 +1128,7 @@ async function cekPenandaSeragam(page) {
         .map((e) => ({
           teks: e.textContent.trim(),
           kotak: Math.round(e.firstElementChild.getBoundingClientRect().width),
+          tinggi: Math.round(e.getBoundingClientRect().height),
         }));
       return { angka, penanda, barisAngka };
     });
@@ -1152,9 +1153,10 @@ async function cekPenandaSeragam(page) {
     menunggu(tt).length > 0 &&
       menunggu(gamas).length > 0 &&
       sla.penanda.length > 0 &&
-      semuaPenanda.every((p) => p.kotak === 8),
-    "Penanda status: Menunggu Report (TT, Gamas) dan capaian SLA memakai kotak + teks yang sama",
-    `TT ${menunggu(tt).length}, Gamas ${menunggu(gamas).length}, SLA ${sla.penanda.length}; kotak ${[...new Set(semuaPenanda.map((p) => p.kotak))].join(",")} px`,
+      semuaPenanda.every((p) => p.kotak === 8) &&
+      [...menunggu(tt), ...menunggu(gamas)].every((p) => p.tinggi <= 24),
+    "Penanda status: Menunggu Report (TT, Gamas) dan capaian SLA memakai kotak + teks yang sama; Menunggu Report satu baris",
+    `TT ${menunggu(tt).length}, Gamas ${menunggu(gamas).length}, SLA ${sla.penanda.length}; kotak ${[...new Set(semuaPenanda.map((p) => p.kotak))].join(",")} px; tinggi Menunggu Report ${[...new Set([...menunggu(tt), ...menunggu(gamas)].map((p) => p.tinggi))].join(",")} px`,
   );
 }
 
@@ -1192,6 +1194,73 @@ async function cekBentukStatus(page) {
   );
 }
 
+// Langkah 6.4: dengan huruf 14/13 px, isi sel tabel tidak meluber dan tabel
+// tidak perlu digeser ke samping di layar laptop 1366x820.
+async function cekTidakTerpotong(page) {
+  await page.setViewportSize({ width: 1366, height: 820 });
+  const halaman = [
+    "/",
+    "/npr?status=semua",
+    "/tt",
+    "/gamas",
+    "/customer",
+    "/remote",
+    "/sla",
+    "/pengguna",
+  ];
+  const masalah = [];
+  for (const url of halaman) {
+    await page.goto(BASE + url);
+    await page.locator("table tbody tr").first().waitFor();
+    await page.waitForTimeout(400);
+    const temuan = await page.evaluate(() => {
+      const hasil = [];
+      for (const t of document.querySelectorAll("table")) {
+        if (!t.getBoundingClientRect().width) continue;
+        const bungkus = t.parentElement;
+        if (bungkus.scrollWidth > bungkus.clientWidth + 1)
+          hasil.push(`tabel ${bungkus.scrollWidth}>${bungkus.clientWidth}`);
+        for (const c of t.querySelectorAll("th, td")) {
+          if (!c.getBoundingClientRect().width) continue;
+          if (c.scrollWidth > c.clientWidth + 1)
+            hasil.push(
+              `"${c.innerText.trim().split("\n")[0].slice(0, 30)}" ${c.scrollWidth}>${c.clientWidth}`,
+            );
+        }
+      }
+      return hasil;
+    });
+    for (const t of temuan) masalah.push(`${url}: ${t}`);
+  }
+  cek(
+    masalah.length === 0,
+    "Huruf 14/13 px (1366 px): isi sel tidak meluber, tabel tanpa geser samping",
+    masalah.length
+      ? masalah.slice(0, 6).join("; ")
+      : `${halaman.length} halaman`,
+  );
+  const ukuran = await page.evaluate(() => {
+    const ambil = (sel) => {
+      const e = [...document.querySelectorAll(sel)].find(
+        (x) => x.getBoundingClientRect().width,
+      );
+      return e ? getComputedStyle(e).fontSize : "";
+    };
+    return {
+      isi: ambil("table tbody td"),
+      kedua: ambil("table tbody td .text-xs"),
+      sidebar: ambil("aside .uppercase, nav .uppercase"),
+    };
+  });
+  cek(
+    ukuran.isi === "14px" &&
+      ukuran.kedua === "13px" &&
+      ukuran.sidebar === "12px",
+    "Ukuran huruf: isi tabel 14 px, baris kedua 13 px, label grup sidebar 12 px",
+    JSON.stringify(ukuran),
+  );
+}
+
 async function cekStatusRemote(page) {
   // Langkah 4.5: di bawah 1660 px kolom ringkas Status menggantikan kolom angka.
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -1215,7 +1284,7 @@ async function cekStatusRemote(page) {
       meluber: wrap.scrollWidth > wrap.clientWidth + 1,
     };
   });
-  const lebarTetap = [145, 250, 80, 205, 120].every(
+  const lebarTetap = [145, 240, 90, 205, 120].every(
     (w, i) => Math.abs(w - h.lebar[i]) <= 1,
   );
   cek(
@@ -1873,6 +1942,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekStatusRemote(page);
   await cekPenandaSeragam(page);
   await cekBentukStatus(page);
+  await cekTidakTerpotong(page);
   await cekLabelJenis(page, urlNprOpen);
   await cekKondisiNprBaru(page);
   await cekNamaSiteDanContoh(page);

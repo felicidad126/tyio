@@ -468,7 +468,7 @@ export function NprList() {
             {/* Tabel: layar lebar. Lebar kolom tetap supaya posisi kolom tidak
                 bergeser saat isi tabel berubah karena filter. */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[1000px] table-fixed text-[13px]">
+              <table className="w-full min-w-[1000px] table-fixed text-[14px]">
                 {/* Kolom berisi data pendek diberi lebar tetap; Customer/Site dan
                     Tindakan Terakhir berbagi sisa ruang. */}
                 <colgroup>

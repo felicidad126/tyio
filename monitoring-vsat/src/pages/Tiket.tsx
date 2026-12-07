@@ -355,13 +355,13 @@ export function TroubleTicket() {
             {/* Tabel: layar lebar. Lebar kolom tetap supaya posisi kolom tidak
                 bergeser saat filter berubah. Klik baris membuka NPR-nya. */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[920px] table-fixed text-[13px]">
+              <table className="w-full min-w-[920px] table-fixed text-[14px]">
                 <colgroup>
                   <col className="w-[160px]" />
                   <col />
                   <col className="w-[150px]" />
                   <col className="w-[160px]" />
-                  <col className="w-[160px]" />
+                  <col className="w-[180px]" />
                   <col className="w-[125px]" />
                   <col className="w-[56px]" />
                 </colgroup>
@@ -445,7 +445,7 @@ export function TroubleTicket() {
                               <div
                                 data-testid="sejak"
                                 className={cn(
-                                  "text-xs tabular-nums",
+                                  "pl-4 text-xs tabular-nums",
                                   warnaDurasi(t.created_at) ||
                                     "text-muted-foreground",
                                 )}

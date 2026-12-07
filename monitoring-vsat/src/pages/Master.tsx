@@ -219,7 +219,7 @@ export function CustomerPage() {
         ) : hasil.length ? (
           <>
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[960px] table-fixed text-[13px]">
+              <table className="w-full min-w-[960px] table-fixed text-[14px]">
                 <colgroup>
                   <col className="w-[110px]" />
                   <col />
@@ -728,11 +728,11 @@ export function RemotePage() {
             <div className="hidden overflow-x-auto md:block">
               {/* Lebar kolom tetap sesuai isi; sisa ruang di layar lebar jatuh
                   ke kolom terakhir, supaya jarak antar-nilai sama di semua layar. */}
-              <table className="w-full min-w-[920px] table-fixed text-[13px]">
+              <table className="w-full min-w-[920px] table-fixed text-[14px]">
                 <colgroup>
                   <col className="w-[145px]" />
-                  <col className="w-[250px]" />
-                  <col className="w-[80px]" />
+                  <col className="w-[240px]" />
+                  <col className="w-[90px]" />
                   <col className="w-[205px]" />
                   <col className="w-[120px]" />
                   {/* Layar lebar: kolom angka mulai 1660 px, Gangguan Terakhir

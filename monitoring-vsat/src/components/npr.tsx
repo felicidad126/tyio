@@ -93,7 +93,7 @@ export function StatusBadge({ status }: { status: string }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-2 whitespace-nowrap text-[13px] font-semibold",
+        "inline-flex items-center gap-2 whitespace-nowrap text-[14px] font-semibold",
         g.teks,
       )}
     >
@@ -232,7 +232,7 @@ export function Pill({
   return (
     <span
       className={cn(
-        "inline-flex items-center whitespace-nowrap rounded-[3px] px-1.5 py-px text-[11px] font-semibold tracking-wide",
+        "inline-flex items-center whitespace-nowrap rounded-[3px] px-1.5 py-px text-[12px] font-semibold tracking-wide",
         cls,
       )}
     >

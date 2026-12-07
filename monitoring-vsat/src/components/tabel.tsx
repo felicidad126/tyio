@@ -189,7 +189,7 @@ export function Toolbar({
               <SlidersHorizontal className="size-4" />
               Filter
               {jumlahFilter > 0 && (
-                <span className="grid size-5 place-items-center rounded bg-navy text-[11px] font-semibold text-white tabular-nums">
+                <span className="grid size-5 place-items-center rounded bg-navy text-[12px] font-semibold text-white tabular-nums">
                   {jumlahFilter}
                 </span>
               )}
