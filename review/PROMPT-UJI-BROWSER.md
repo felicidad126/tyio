@@ -2,7 +2,7 @@
 
 Prompt untuk agent browser yang menguji NPR dari sisi pemakai: login, NPR dari dibuat sampai
 Close, TT, TT Gamas, Laporan SLA, akun pengguna, dan tampilan HP. Isinya sesuai aplikasi di commit
-`a617a82` (7 Desember 2026): kategori pending hanya Pending TM dan Pending Customer, ditambah hasil
+`a617a82` (7 Desember 2026) ditambah perbaikan F1 critique ulang: kategori pending hanya Pending TM dan Pending Customer, ditambah hasil
 perbaikan UI/UX fase 1–7 (`RENCANA-PERBAIKAN-UI.md`): dialog konfirmasi Tutup NPR dan Tutup TT Gamas,
 kotak cari site di NPR Baru, daftar NPR yang dibuka dengan saringan Aktif, Ubah Remote dan Customer,
 serta pintasan keyboard.
@@ -154,11 +154,13 @@ LANGKAH UJI
    b. Ketik nomor NPR kedua dari langkah 3 di kotak "Cari NPR, TT, Site,
       atau Lokasi". Harapan: tertulis "1 NPR sesuai filter" dan hanya NPR
       itu yang tampil.
-   c. Klik × pada penanda "Status: Aktif". Harapan: alamat berisi
-      status=semua dan NPR Closed ikut tampil. Cari NPR pertama (yang sudah
-      Closed). Harapan: kolom Pending berisi "—". Buka detail NPR itu, lalu
-      tekan Back browser, lalu F5. Harapan: pencarian dan "semua status"
-      tetap, tidak kembali ke saringan Aktif.
+   c. Kosongkan pencarian, lalu cari NPR pertama (yang sudah Closed) selagi
+      penanda "Status: Aktif" masih ada. Harapan: "Tidak ada NPR aktif yang
+      cocok … Ada 1 NPR berstatus lain yang cocok." dan tombol "Cari di semua
+      status". Klik tombol itu. Harapan: kata kunci tetap, alamat berisi
+      status=semua, NPR itu tampil dengan kolom Pending berisi "—". Buka
+      detail NPR itu, lalu tekan Back browser, lalu F5. Harapan: pencarian
+      dan "semua status" tetap, tidak kembali ke saringan Aktif.
    d. Kosongkan pencarian. Klik "Filter", lalu coba Status, Customer, dan
       Tanggal Mulai Gangguan (Dari, Sampai). Harapan: jumlah dan isi tabel
       berubah sesuai filter, dan tetap sama setelah F5. "Hapus Filter"

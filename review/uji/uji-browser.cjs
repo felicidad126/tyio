@@ -1529,6 +1529,67 @@ async function cekPintasan(page, urlNpr) {
   );
 }
 
+// Critique ulang F1: mencari NPR Closed di /npr (saringan Aktif bawaan) memberi
+// petunjuk dan tombol "Cari di semua status"; tombol empty state tidak lagi
+// menghapus kata kunci.
+async function cekCariLuarSaringan(page) {
+  const kotak = () => page.getByPlaceholder("Cari NPR, TT, Site, atau Lokasi");
+  const closed = await page.evaluate(async () => {
+    const d = await (
+      await fetch("/api/nprs?halaman=1&per=10&status=CLOSED")
+    ).json();
+    return d.rows[0].number;
+  });
+  await page.goto(BASE + "/npr");
+  await page.locator("table tbody tr").first().waitFor();
+  await kotak().fill(closed);
+  const tombolSemua = page.getByRole("button", {
+    name: "Cari di semua status",
+  });
+  await tombolSemua.waitFor({ timeout: 5000 });
+  const petunjuk = await page
+    .getByText(/NPR berstatus lain yang cocok/)
+    .innerText();
+  await tombolSemua.click();
+  await page
+    .locator("table tbody td", { hasText: closed })
+    .first()
+    .waitFor({ timeout: 5000 });
+  const sesudah = {
+    alamat: new URL(page.url()).search,
+    kataKunci: await kotak().inputValue(),
+    baris: await page.locator("table tbody tr").count(),
+  };
+  cek(
+    petunjuk.includes("Tidak ada NPR aktif yang cocok") &&
+      petunjuk.includes("Ada 1 NPR berstatus lain yang cocok") &&
+      sesudah.alamat.includes("status=semua") &&
+      sesudah.kataKunci === closed &&
+      sesudah.baris === 1,
+    "Cari NPR Closed dengan saringan Aktif: petunjuk dan tombol Cari di semua status, kata kunci tetap",
+    `${closed}; ${sesudah.alamat}; ${sesudah.baris} baris`,
+  );
+  // Tanpa hasil di status mana pun: "Hapus Semua Filter" menghapus chip saja,
+  // lalu "Hapus pencarian" mengosongkan kata kunci.
+  await page.goto(BASE + "/npr?customer=1&q=zzz-tidak-ada");
+  await page.getByRole("button", { name: "Hapus Semua Filter" }).click();
+  await page.waitForTimeout(600);
+  const setelahHapus = {
+    kataKunci: await kotak().inputValue(),
+    chip: await page.getByRole("button", { name: /^Hapus filter / }).count(),
+  };
+  await page.getByRole("button", { name: "Hapus pencarian" }).last().click();
+  await page.locator("table tbody tr").first().waitFor({ timeout: 5000 });
+  const akhir = await kotak().inputValue();
+  cek(
+    setelahHapus.kataKunci === "zzz-tidak-ada" &&
+      setelahHapus.chip === 0 &&
+      akhir === "",
+    "Empty state daftar NPR: Hapus Semua Filter mempertahankan kata kunci, Hapus pencarian mengosongkannya",
+    `${JSON.stringify(setelahHapus)}; akhir="${akhir}"`,
+  );
+}
+
 async function cekStatusRemote(page) {
   // Langkah 4.5: di bawah 1660 px kolom ringkas Status menggantikan kolom angka.
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -2215,6 +2276,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekUbahRemote(page, "laptop", 0, "081234500001");
   await cekUbahCustomer(page);
   await cekNprAktifBawaan(page);
+  await cekCariLuarSaringan(page);
   await cekPintasan(page, urlNprOpen);
   await cekPenandaSeragam(page);
   await cekBentukStatus(page);

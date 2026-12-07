@@ -7,8 +7,8 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 ## 1. Posisi sekarang
 
 - **Selesai:** semua langkah 1.1 sampai 7.4 dan fase 8 (pemeriksaan akhir).
-- **Commit kode terakhir:** `a617a82` (langkah 7.4), CI "Periksa NPR" hijau, terpasang di server
-  (`/api/health` = `a617a82`). Commit sesudahnya hanya dokumen (dipasang tanpa build).
+- **Commit kode terakhir:** perbaikan F1 critique ulang (sesudah `1500f3c`). Sebelumnya `a617a82`
+  (langkah 7.4). Cek `git log` dan `/api/health` untuk versi yang terpasang.
 - **Critique ulang (fase 8, 7 Desember 2026): 28/40 (Good, batas bawah)**, dari 25/40 pada 4 Desember.
   Ringkasan dan temuannya di bagian 8. Laporan lengkap di `.impeccable/critique/` (lokal, diabaikan
   git; hilang bersama container).
@@ -45,8 +45,9 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 | 7.2 | Tombol pensil "Ubah" dan dialog Ubah Remote/Customer (form sama dengan Tambah) | `9c0c3fb` | 151 | 60 |
 | 7.3 | `/npr` terbuka dengan saringan Aktif, "semua status" di alamat (`?status=semua`) | `a7616e9` | 155 | 60 |
 | 7.4 | Pintasan "/" (cari) dan "N" (NPR Baru), daftar pintasan di menu akun | `a617a82` | 159 | 60 |
+| F1 (critique ulang) | Empty state daftar NPR: "Ada N NPR berstatus lain yang cocok" + "Cari di semua status"; "Hapus Semua Filter" tidak menghapus kata kunci | sesudah `1500f3c` | 161 | 60 |
 
-Angka di `CLAUDE.md` dan `HANDOVER-SESI.md` sudah diperbarui di fase 8 (159/159 dan 60/60).
+Angka di `CLAUDE.md` dan `HANDOVER-SESI.md` sudah diperbarui (161/161 dan 60/60).
 
 ## 2. Aturan kerja yang berlaku
 
@@ -269,11 +270,19 @@ ada perbandingan per heuristik; penilai dan lingkungannya juga berbeda (lokal vs
 Detektor: sumber 0 temuan (regex). Browser 3: line-length catatan "Cara hitung" SLA (benar, P3),
 side-tab menu sidebar aktif dan nested-cards kolom "Pilih File" (keduanya positif palsu).
 
-Masalah prioritas yang ditemukan (belum dikerjakan, menunggu keputusan pengguna):
+Pilihan pengguna setelah critique (7 Desember): kerjakan **F1 saja**, satu langkah, lalu berhenti;
+keputusan D-8 dan K-6 tetap berlaku.
 
-- **F1 (P1):** mencari NPR yang sudah Closed di `/npr` memberi 0 hasil karena saringan Aktif (akibat
-  7.3), dan tombol "Hapus Semua Filter" di empty state ikut menghapus kata kunci (`Npr.tsx` sekitar
-  baris 710, `setCari("")`). Perbaikan kecil: pertahankan kata kunci; tawarkan hasil di luar saringan.
+- **F1 (P1), sudah diperbaiki:** mencari NPR yang sudah Closed di `/npr` memberi 0 hasil karena
+  saringan Aktif (akibat 7.3), dan tombol "Hapus Semua Filter" di empty state ikut menghapus kata
+  kunci. Kini empty state menulis "Tidak ada NPR aktif yang cocok dengan "…". Ada N NPR berstatus
+  lain yang cocok." dengan tombol "Cari di semua status" (kata kunci tetap); hitungannya dari
+  `/api/nprs` tanpa saringan status, hanya dimuat saat dibutuhkan (`alamatLuar` di `NprList`).
+  "Hapus Semua Filter" menghapus chip saja; tanpa chip tombolnya "Hapus pencarian". Uji:
+  `cekCariLuarSaringan` (2 cek).
+
+Masalah prioritas lain (belum dikerjakan; pengguna memilih berhenti setelah F1):
+
 - **F2 (P1):** site yang termasuk Gamas aktif tidak diberi tanda di NPR (detail, daftar, Dashboard,
   NPR Baru); kartu Gamas aktif paling bawah di Dashboard (F12); NPR site terdampak ditutup satu per
   satu (F13).

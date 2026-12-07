@@ -272,6 +272,23 @@ export function NprList() {
   const hasil = daftar.data?.rows ?? [];
   const total = daftar.data?.total ?? 0;
   const jumlahHalaman = Math.max(1, Math.ceil(total / Number(per)));
+  // Critique ulang F1: pencarian yang kosong karena saringan status (mis. Aktif
+  // bawaan sejak 7.3) memberi tahu berapa NPR berstatus lain yang cocok, supaya
+  // NPR yang sudah Closed tetap mudah ditemukan. Hanya dimuat saat dibutuhkan.
+  const alamatLuar =
+    daftar.data && !hasil.length && cariTunda && status !== "semua"
+      ? `/api/nprs?${new URLSearchParams({
+          halaman: "1",
+          per: "10",
+          cari: cariTunda,
+          ...(customer !== "semua" && { customer }),
+          ...(kondisi && { kondisi }),
+          ...(dari && { dari }),
+          ...(sampai && { sampai }),
+        })}`
+      : null;
+  const luar = useMuat<{ total: number }>(alamatLuar, api, versi);
+  const jumlahLuar = alamatLuar ? (luar.data?.total ?? 0) : 0;
 
   const chip = [
     kondisi && { label: KONDISI[kondisi], hapus: () => ubah(setKondisi)("") },
@@ -703,17 +720,26 @@ export function NprList() {
           <EmptyState
             icon={Search}
             title="Tidak ada NPR yang cocok"
-            desc="Ubah kata kunci atau hapus filter."
+            desc={
+              jumlahLuar > 0
+                ? `Tidak ada NPR ${status === "AKTIF" ? "aktif" : `berstatus ${LABEL_STATUS[status]}`} yang cocok dengan "${cariTunda}". Ada ${jumlahLuar} NPR berstatus lain yang cocok.`
+                : "Ubah kata kunci atau hapus filter."
+            }
             action={
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setCari("");
-                  hapusFilter();
-                }}
-              >
-                Hapus Semua Filter
-              </Button>
+              jumlahLuar > 0 ? (
+                <Button onClick={() => ubah(setStatus)("semua")}>
+                  Cari di semua status
+                </Button>
+              ) : chip.length > 0 ? (
+                // Kata kunci tetap: yang dihapus hanya saringan (chip).
+                <Button variant="outline" onClick={hapusFilter}>
+                  Hapus Semua Filter
+                </Button>
+              ) : (
+                <Button variant="outline" onClick={() => setCari("")}>
+                  Hapus pencarian
+                </Button>
+              )
             }
           />
         ) : (

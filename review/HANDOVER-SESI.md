@@ -247,8 +247,9 @@ yang job ini lulus, jadi **jangan mengganti nama job** tanpa mengganti `NAMA_CEK
 `branches-ignore`; dulu selalu gagal di branch ini karena memeriksa proyek lama. Run pertama
 (commit `fe417ad`, 27 November 2026) lulus dalam 2 menit 40 detik: uji browser 38/38, `test:api`
 49/49, image Docker sehat dengan versi commit. Sejak `6f8da70`: uji browser 53/53, `test:api` 51/51.
-Sejak `a617a82` (7 Desember 2026, akhir perbaikan UI/UX fase 1–7): uji browser **159/159**,
-`test:api` **60/60**.
+Sejak `a617a82` (7 Desember 2026, akhir perbaikan UI/UX fase 1–7): uji browser 159/159,
+`test:api` 60/60. Sejak perbaikan F1 critique ulang (7 Desember, sesudah `1500f3c`): uji browser
+**161/161**, `test:api` **60/60**.
 
 Pemeriksaan yang sama bisa dijalankan lokal dari folder `monitoring-vsat/`:
 
@@ -274,7 +275,7 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
   ```bash
   DB_PATH=<folder-uji>/npr.sqlite node dist/server/demo.js   # data demo, sebelum test:api
   TEST_BASE_URL=http://127.0.0.1:3100 TEST_USERNAME=<admin> TEST_PASSWORD=<sandi> \
-    UJI_OUT=<folder-hasil> node ../review/uji/uji-browser.cjs   # harus 159/159
+    UJI_OUT=<folder-hasil> node ../review/uji/uji-browser.cjs   # harus 161/161
   ```
 
   `uji-browser.cjs` memeriksa urut No. NPR dan Status, filter `kondisi` (termasuk urutan dan
@@ -292,8 +293,8 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
   fungsinya di `HANDOVER-PERBAIKAN-UI.md` bagian 5. **Selalu pakai database baru dengan data demo
   untuk setiap putaran**, jalankan `uji-browser.cjs` dulu baru `test:api`, dan buka daftar NPR yang
   butuh NPR Closed atau halaman 2 dengan `/npr?status=semua` (sejak 7.3 `/npr` menyaring Aktif).
-- **Hasil terakhir (7 Desember 2026, `a617a82`):**
-  - `uji-browser.cjs` 159/159 di atas data demo, tanpa galat konsol, lalu `test:api` 60/60.
+- **Hasil terakhir (7 Desember 2026, perbaikan F1 critique ulang sesudah `1500f3c`):**
+  - `uji-browser.cjs` 161/161 di atas data demo, tanpa galat konsol, lalu `test:api` 60/60.
     CI "Periksa NPR" hijau untuk setiap commit fase 1–7.
   - Uji lengkap dan uji alamat sesi lalu (31/32 dan 21/21) skripnya hilang bersama container.
     Sebagian besar isinya sekarang tercakup di `uji-browser.cjs`.
@@ -363,9 +364,9 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
 
 **Dari perbaikan UI/UX (5–7 Desember 2026).** Daftar lengkap di `HANDOVER-PERBAIKAN-UI.md` bagian 7
 (belum diuji) dan bagian 8 (temuan critique ulang). Yang terpenting:
-- Critique ulang menemukan 2 P1 yang belum dikerjakan: F1 (mencari NPR Closed di `/npr` memberi 0
-  hasil karena saringan Aktif, dan tombol empty state menghapus kata kunci) dan F2 (site dalam Gamas
-  aktif tidak diberi tanda di NPR). Menunggu keputusan pengguna.
+- Critique ulang menemukan 2 P1. F1 (mencari NPR Closed di `/npr` memberi 0 hasil karena saringan
+  Aktif) sudah diperbaiki atas pilihan pengguna. F2 (site dalam Gamas aktif tidak diberi tanda di
+  NPR) dan temuan P2 lainnya belum dikerjakan; pengguna memilih berhenti setelah F1 (7 Desember).
 - `PROMPT-UJI-BROWSER.md` sudah disesuaikan dengan `a617a82`, tetapi alur lengkapnya belum dijalankan
   ulang oleh agent browser.
 - Tampilan di HP sungguhan belum dilihat (hanya emulasi Pixel 7).
