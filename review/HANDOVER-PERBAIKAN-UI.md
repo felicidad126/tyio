@@ -17,14 +17,15 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
   kurang 1 px di 360 px). Sebelumnya `223054e` (placeholder 360 px), `1aab63c` (F36,
   F37), `144ad43` (F12, F27), `e3cc88a` (F22, F44), `c2fe35a` (F21, F29), `e415d8b` dan `dfcf537`
   (F16, F17, F41), `a5c338e` (F5, F10, F11). Status CI dan versi server: lihat `HANDOVER-SESI.md`
-  bagian 0. Commit dokumen sesudahnya dipasang tanpa build.
+  bagian 0 (saat serah terima `071b34a`). Sesudah `03c7f88` hanya dokumen yang berubah: `9522adc`
+  (dokumen aplikasi untuk pengiriman) dan dokumen di `review/`.
 - **Critique ulang (fase 8, 7 Desember 2026): 28/40 (Good, batas bawah)**, dari 25/40 pada 4 Desember.
   Ringkasan dan kandidat pekerjaan berikutnya di bagian 8, tabel 44 temuan di bagian 11. Laporan
   aslinya di `.impeccable/critique/` (lokal, diabaikan git; hilang bersama container), jadi
   bagian 8 dan 11 adalah catatan resminya.
 - **Arah (keputusan P-3, 7 Desember 2026): tidak menambah fitur baru, hanya perbaikan. Setelah
-  selesai, source code dikirim ke user.** Perbaikan sudah selesai; yang tersisa adalah persiapan
-  pengiriman di bagian 8 (isi kiriman perlu ditanyakan ke pengguna).
+  selesai, source code dikirim ke user.** Perbaikan sudah selesai dan source code sudah dikirim
+  (P-4, bagian 8). Tidak ada pekerjaan yang dijadwalkan; tanyakan pengguna.
 - **Tidak ada pekerjaan setengah jalan.** Semua sudah di-commit dan di-push ke `Rev-NPR-Tyio`.
 - Cabang lokal sesi bernama `Rev-NPR-Tyio` (dibuat dari `origin/Rev-NPR-Tyio`), jadi
   `git push origin HEAD:Rev-NPR-Tyio` tetap cara push yang dipakai.
@@ -32,7 +33,8 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 **Langkah pertama sesi baru:**
 
 1. `git fetch origin Rev-NPR-Tyio && git checkout -B Rev-NPR-Tyio origin/Rev-NPR-Tyio` (bagian 3).
-2. `curl -s https://kp.helonoia.com/api/health` (harus sama dengan commit kode terakhir).
+2. `curl -s https://kp.helonoia.com/api/health` (saat serah terima `071b34a`; lihat `HANDOVER-SESI.md`
+   bagian 0 tentang versi).
 3. Cek CI terakhir dengan `gh api` (bagian 3).
 4. Di `monitoring-vsat/`: `ls node_modules >/dev/null || npm ci`.
 5. Tanyakan pengguna apa yang ingin dikerjakan.
@@ -533,6 +535,14 @@ Pola yang tetap berlaku untuk pekerjaan berikutnya:
   cabang, dan `node_modules` di awal giliran.
 - Sub-agent worktree dibuat dari `main`, bukan dari `Rev-NPR-Tyio` (rincian di bagian 3). Periksa
   dasar commit tiap agen sebelum menggabungkan.
+- Hook Stop di lingkungan ini meminta setiap commit di-push sebelum giliran selesai. Push saat CI
+  berjalan membatalkan run itu (`cancel-in-progress`), dan server memasang commit terbaru yang lulus
+  dengan versi = HEAD saat build, walaupun commit itu hanya dokumen. Urutan yang rapi: push kode,
+  tunggu CI dan `/api/health` berganti, baru commit dan push dokumen yang menyebut versi itu
+  (dokumen di luar `monitoring-vsat/` dipasang tanpa build). Bila terpaksa push lebih dulu, catat
+  versi yang benar-benar terpasang.
+- Server memeriksa commit terbaru branch saja. Bila commit terbaru masih menunggu CI, commit lulus
+  sebelumnya tidak dipasang dulu; jangan push dokumen sebelum kode terpasang.
 - `ch` bukan "satu karakter rata-rata": di Plus Jakarta Sans 1ch (lebar angka 0) jauh di atas lebar
   huruf rata-rata, jadi `max-w-[80ch]` ≈ 115 karakter. Untuk ≈80 karakter pakai `40em` (F44).
 - Lebar placeholder tidak terbaca dari `scrollWidth`/`clientWidth` di Chrome; ukur dengan canvas

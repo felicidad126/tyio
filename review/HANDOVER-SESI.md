@@ -2,13 +2,14 @@
 
 Dokumen ini untuk sesi Claude Code berikutnya, supaya bisa melanjutkan tanpa membaca ulang
 percakapan lama. Keadaan per 7 Desember 2026 di branch `Rev-NPR-Tyio`. Server menjalankan
-commit `9522adc` (perbaikan UI/UX fase 1–8, 21 temuan critique ulang, dan dokumen aplikasi untuk
-pengiriman), dipasang otomatis
-(build ulang) oleh cron pembaruan; lihat bagian 6.
+commit `071b34a` (perbaikan UI/UX fase 1–8, 21 temuan critique ulang, dan dokumen aplikasi untuk
+pengiriman), dipasang otomatis (build ulang) oleh cron pembaruan; lihat bagian 6.
 
 ## 0. Mulai di sini (serah terima terakhir: 7 Desember 2026)
 
 Tidak ada pekerjaan yang setengah jalan. Semua sudah di-commit, di-push, dan terpasang di server.
+**Perbaikan (P-3) dan pengiriman source code (P-4) selesai.** Belum ada permintaan berikutnya;
+tanyakan pengguna (mis. tanggapan penerima ZIP, panduan PDF, atau critique ulang).
 
 **Perbaikan UI/UX hasil critique (4 Desember 2026) selesai: fase 1–8, 31 langkah.** Critique ulang
 pada 7 Desember memberi **28/40** (dari 25/40). Rincian langkah, commit, uji, penyimpangan, temuan
@@ -18,18 +19,22 @@ keputusan pengguna) ada di bagian 8 dokumen itu dan di bagian 7 di bawah.
 
 **Arah sekarang (P-3, 7 Desember 2026): hanya perbaikan, tanpa fitur baru; setelah selesai, source
 code dikirim ke user.** Semua perbaikan dari critique ulang sudah selesai (21 dari 44 temuan; sisanya
-fitur baru atau perlu keputusan pengguna). **ZIP source code sudah dibuat dan diuji** (P-4,
-`npr-source-9522adc.zip`, dikirim ke pengguna lewat percakapan); cara membuat ulang di bagian 7
-"ZIP pengiriman".
+fitur baru atau perlu keputusan pengguna). **ZIP source code sudah dibuat, diuji, dan dikirim**
+(P-4): `npr-source-9522adc.zip`, isi `monitoring-vsat/` di folder `npr/`, dikirim ke pengguna
+lewat percakapan (tidak di-commit; folder scratch hilang bersama container). Penerima akan
+mengunggahnya ke GitHub miliknya dan mungkin memasangnya di server sungguhan. Cara membuat ulang
+dan apa yang sengaja tidak ikut ada di bagian 7 "ZIP pengiriman". Bila kode berubah lagi, buat ZIP
+baru dari commit terbaru dan perbarui `monitoring-vsat/HASIL-PEMERIKSAAN.md`.
 
 **Langkah pertama sesi baru:**
 
 1. `git fetch origin Rev-NPR-Tyio && git status -sb`. Harus di branch `Rev-NPR-Tyio` dan sama
    dengan `origin` (sesi bisa dimulai di branch bawaan `claude/...`; lihat
    `HANDOVER-PERBAIKAN-UI.md` bagian 3 untuk cara pindah dan push).
-2. `curl -s https://kp.helonoia.com/api/health`. Saat serah terima: versi = `9522adc`
-   (perbaikan kelompok P-3). Commit
-   dokumen sesudahnya dipasang tanpa build, jadi versinya tetap.
+2. `curl -s https://kp.helonoia.com/api/health`. Saat serah terima: versi = `071b34a` (commit
+   dokumen sesudah kode terakhir `03c7f88` dan dokumen aplikasi `9522adc`; versi adalah HEAD saat
+   build). Commit yang hanya mengubah berkas di luar `monitoring-vsat/` dipasang tanpa build, jadi
+   versinya tetap.
 3. Cek CI terakhir lewat REST (alat MCP github sering gagal tersambung):
    `gh api "repos/felicidad126/tyio/actions/runs?branch=Rev-NPR-Tyio&per_page=1"`. Semua commit
    fase 1–8 hijau.
@@ -49,7 +54,10 @@ F10, F11 (judul tab dan breadcrumb berisi nomor, waktu dan pelaku tindakan terak
 daftar Aktif berurut seperti Dashboard). Lalu semua perbaikan sisa critique ulang sesuai P-3:
 F16, F17, F41 (sesi utama) dan F12, F21, F22, F27, F29, F36, F37, F44 (empat sub-agent paralel,
 digabung dengan cherry-pick; catatan caranya di `HANDOVER-PERBAIKAN-UI.md` bagian 3). Uji browser
-205/205, `test:api` 61/61, CI hijau, versi kode terakhir terpasang di server.
+205/205, `test:api` 61/61, CI hijau, versi kode terakhir terpasang di server. Lalu pengiriman
+source code (P-4): dokumen aplikasi diperbarui (`9522adc`: README, PANDUAN-MULAI, PASANG-SERVER
+dibuat umum, HASIL-PEMERIKSAAN), ZIP dibuat dari commit itu dan diuji dari salinan bersih (install,
+build, setup, data dummy, start, uji browser 205/205, `test:api` 61/61), lalu dikirim.
 
 **Sesi Claude lain juga push ke branch ini** (diagram laporan KP: `review/DIAGRAM-NPR.md`,
 `review/gambar/diagram/`). Selalu `git fetch` sebelum mengedit dokumen bersama, terutama berkas
@@ -334,8 +342,9 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
 - **Container:** `npr-kp-app-1`.
 - **Folder:** `/opt/monitoring-vsat`, dengan `docker-compose.yml` di `monitoring-vsat/`.
 - **Volume data:** `npr-kp_npr-data`, dipasang di `/data`. Cadangan disimpan di `/data/cadangan/`.
-- **Commit yang berjalan:** `a5c338e` (perbaikan F5, F10, F11), sehat, terpasang
-  otomatis 7 Desember 2026; sebelumnya `bebda6a` (F3, F4), `f05db06` (F6, F7), `795c605` (F14,
+- **Commit yang berjalan:** `071b34a` (kode `03c7f88` ditambah dokumen), sehat, terpasang
+  otomatis 7 Desember 2026; sebelumnya `0227d88` (kode `03c7f88`), `a5c338e` (F5, F10, F11),
+  `bebda6a` (F3, F4), `f05db06` (F6, F7), `795c605` (F14,
   F26), `f82c88d` (F1). Semua commit perbaikan UI/UX
   5–7 Desember dipasang otomatis oleh cron, sekitar 3–6 menit setelah CI hijau, tanpa migrasi.
   Sebelumnya `6f8da70` dipasang otomatis 27 November 2026 pukul 03.55 WIB. Pemasangan otomatis
@@ -388,11 +397,13 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
 
 **Dari perbaikan UI/UX (5–7 Desember 2026).** Daftar lengkap di `HANDOVER-PERBAIKAN-UI.md` bagian 7
 (belum diuji) dan bagian 8 (temuan critique ulang). Yang terpenting:
-- Critique ulang (28/40) menemukan 44 temuan; 10 sudah diperbaiki atas permintaan pengguna (F1, F3,
-  F4, F5, F6, F7, F10, F11, F14, F26). P1 yang tersisa hanya F2 (site dalam Gamas aktif tidak diberi
-  tanda di NPR), yang perlu dirancang dulu. Kandidat lanjutan yang sudah dipilah ada di
-  `HANDOVER-PERBAIKAN-UI.md` bagian 8.
-- `PROMPT-UJI-BROWSER.md` sudah disesuaikan dengan `a5c338e`, tetapi alur lengkapnya belum dijalankan
+- Critique ulang (28/40) menemukan 44 temuan; 21 sudah diperbaiki (F1, F3, F4, F5, F6, F7, F10,
+  F11, F12, F14, F16, F17, F21, F22, F26, F27, F29, F36, F37, F41, F44). Sisanya fitur baru (tidak
+  dikerjakan, P-3), termasuk P1 F2 (site dalam Gamas aktif tidak diberi tanda di NPR), atau perlu
+  keputusan pengguna (F8, F39). Rinciannya di `HANDOVER-PERBAIKAN-UI.md` bagian 8.
+- Panduan PDF (`PANDUAN-PENGGUNAAN-NPR.pdf`) masih versi 28 November dan tidak ikut dikirim (P-4).
+- `MULAI-WINDOWS.cmd` belum pernah dijalankan di Windows sungguhan.
+- `PROMPT-UJI-BROWSER.md` sudah disesuaikan dengan `03c7f88`, tetapi alur lengkapnya belum dijalankan
   ulang oleh agent browser.
 - Tampilan di HP sungguhan belum dilihat (hanya emulasi Pixel 7).
 
