@@ -1261,6 +1261,103 @@ async function cekTidakTerpotong(page) {
   );
 }
 
+// Langkah 7.2: ubah telepon PIC lewat dialog Ubah Remote, lalu nilai baru
+// tampil di daftar Remote dan di Data Site detail NPR aktif site itu.
+async function cekUbahRemote(page, label, urutan, nomorBaru) {
+  await page.goto(BASE + "/remote");
+  await page
+    .locator("table tbody tr, ul li")
+    .filter({ visible: true })
+    .first()
+    .waitFor();
+  const r = await page.evaluate(async (i) => {
+    const d = await (await fetch("/api/master")).json();
+    return d.remotes.filter((x) => x.npr_aktif_id)[i];
+  }, urutan);
+  await page.goto(BASE + "/remote?q=" + encodeURIComponent(r.site_id));
+  await page.getByRole("button", { name: `Ubah ${r.site_id}` }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("input[name=pic_phone]").waitFor();
+  const isiDialog = await dialog.innerText();
+  const terkunci = await dialog.getByTestId("nilai-terkunci").allInnerTexts();
+  const awal = await dialog.locator("input[name=pic_phone]").inputValue();
+  const siteBisaDiketik = await dialog.locator("input[name=site_id]").count();
+  await page.waitForTimeout(400); // animasi buka dialog selesai
+  await page.screenshot({ path: path.join(OUT, `${label}-ubah-remote.png`) });
+  await dialog.locator("input[name=pic_phone]").fill(nomorBaru);
+  await dialog.getByRole("button", { name: "Simpan" }).click();
+  await dialog.waitFor({ state: "hidden", timeout: 5000 });
+  const diDaftar = page.locator(`a[href="tel:${nomorBaru}"]`).filter({
+    visible: true,
+  });
+  await diDaftar.first().waitFor({ timeout: 5000 });
+  await page.goto(BASE + "/npr/" + r.npr_aktif_id);
+  const diNpr = page
+    .locator(`a[href="tel:${nomorBaru}"]`)
+    .filter({ visible: true });
+  await diNpr.first().waitFor({ timeout: 5000 });
+  cek(
+    isiDialog.includes(`Ubah Remote ${r.site_id}`) &&
+      isiDialog.includes("PDF yang sudah diunduh tidak berubah") &&
+      terkunci.length === 2 &&
+      terkunci.every((t) =>
+        t.includes("Tidak bisa diubah karena riwayat NPR memakai nilai ini"),
+      ) &&
+      terkunci[1].includes(r.site_id) &&
+      siteBisaDiketik === 0 &&
+      awal === r.pic_phone,
+    `Ubah Remote (${label}): Customer dan Site ID terkunci, isian berisi nilai sekarang`,
+    `${r.site_id}; telepon awal ${awal}`,
+  );
+  cek(
+    (await diDaftar.count()) > 0 && (await diNpr.count()) > 0,
+    `Ubah Remote (${label}): telepon PIC baru tampil di daftar Remote dan Data Site NPR`,
+    `${r.pic_phone} -> ${nomorBaru}, /npr/${r.npr_aktif_id}`,
+  );
+}
+
+// Langkah 7.2: ubah nama customer lewat tombol di baris (tanpa pindah ke
+// Remote), kode terkunci; nama dikembalikan supaya uji lain tidak terganggu.
+async function cekUbahCustomer(page) {
+  await page.goto(BASE + "/customer");
+  await page.locator("table tbody tr").first().waitFor();
+  const c = await page.evaluate(async () => {
+    const d = await (await fetch("/api/master")).json();
+    return d.customers[0];
+  });
+  const ubahNama = async (dari, ke) => {
+    await page.getByRole("button", { name: `Ubah ${dari}` }).click();
+    const dialog = page.getByRole("dialog");
+    const input = dialog.locator("input[name=name]");
+    await input.waitFor();
+    const info = {
+      awal: await input.inputValue(),
+      kode: await dialog.getByTestId("nilai-terkunci").innerText(),
+      kodeBisaDiketik: await dialog.locator("input[name=code]").count(),
+      alamat: new URL(page.url()).pathname,
+    };
+    await input.fill(ke);
+    await dialog.getByRole("button", { name: "Simpan" }).click();
+    await dialog.waitFor({ state: "hidden", timeout: 5000 });
+    await page
+      .locator("table tbody td", { hasText: new RegExp(`^${ke}$`) })
+      .waitFor({ timeout: 5000 });
+    return info;
+  };
+  const baru = `${c.name} Ubah`;
+  const info = await ubahNama(c.name, baru);
+  await ubahNama(baru, c.name);
+  cek(
+    info.awal === c.name &&
+      info.kode.includes(c.code) &&
+      info.kode.includes("Tidak bisa diubah") &&
+      info.kodeBisaDiketik === 0 &&
+      info.alamat === "/customer",
+    "Ubah Customer (laptop): kode terkunci, nama baru tampil di daftar, tetap di halaman Customer",
+    `${c.code}: ${c.name} -> ${baru} -> ${c.name}`,
+  );
+}
+
 async function cekStatusRemote(page) {
   // Langkah 4.5: di bawah 1660 px kolom ringkas Status menggantikan kolom angka.
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -1284,7 +1381,7 @@ async function cekStatusRemote(page) {
       meluber: wrap.scrollWidth > wrap.clientWidth + 1,
     };
   });
-  const lebarTetap = [145, 240, 90, 205, 120].every(
+  const lebarTetap = [120, 215, 90, 205, 120].every(
     (w, i) => Math.abs(w - h.lebar[i]) <= 1,
   );
   cek(
@@ -1940,6 +2037,8 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekCariSite(page, "laptop", true);
   await cekPeringatanSiteAktif(page, "laptop");
   await cekStatusRemote(page);
+  await cekUbahRemote(page, "laptop", 0, "081234500001");
+  await cekUbahCustomer(page);
   await cekPenandaSeragam(page);
   await cekBentukStatus(page);
   await cekTidakTerpotong(page);
@@ -2375,6 +2474,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekCariSite(p, "hp", false);
   await cekFilterHalamanLain(p, "hp");
   await cekTautanBaris(p, "hp", true);
+  await cekUbahRemote(p, "hp", 1, "081234500002");
   await cekGamasBaruCari(p, "hp");
   await cekNprPerSiteGamas(p, "hp");
   await cekSlaSementara(p, "hp");

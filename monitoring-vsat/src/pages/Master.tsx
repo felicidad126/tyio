@@ -1,5 +1,12 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Building2, ChevronRight, MapPin, Plus, Search } from "lucide-react";
+import {
+  Building2,
+  ChevronRight,
+  MapPin,
+  Pencil,
+  Plus,
+  Search,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -57,6 +64,57 @@ function Footer({ onBatal, sibuk }: { onBatal: () => void; sibuk: boolean }) {
     </DialogFooter>
   );
 }
+
+/** Isian yang dikunci saat mengubah data (K-6): tampil sebagai teks. */
+function NilaiTerkunci({ label, nilai }: { label: string; nilai: ReactNode }) {
+  return (
+    <div data-testid="nilai-terkunci">
+      <FieldLabel>{label}</FieldLabel>
+      <p className="flex min-h-9 items-center break-words text-sm font-semibold">
+        {nilai}
+      </p>
+      <p className="text-xs text-muted-foreground">
+        Tidak bisa diubah karena riwayat NPR memakai nilai ini.
+      </p>
+    </div>
+  );
+}
+
+/** Tombol ikon "Ubah" per baris atau kartu. Tidak ikut memicu klik baris. */
+function TombolUbah({
+  label,
+  onClick,
+  className,
+}: {
+  label: string;
+  onClick: () => void;
+  className?: string;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className={cn(
+        "size-8 shrink-0 text-muted-foreground hover:text-foreground",
+        className,
+      )}
+      aria-label={label}
+      title={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+    >
+      <Pencil className="size-4" />
+    </Button>
+  );
+}
+
+// Keterangan di dialog Ubah: data tidak disalin ke NPR/TT, jadi nilai baru
+// langsung terbaca di sana, tetapi berkas PDF yang sudah diunduh tetap.
+const CATATAN_UBAH =
+  "Nilai baru langsung dipakai di NPR, TT, dan PDF TT yang diunduh sesudah ini. PDF yang sudah diunduh tidak berubah.";
 
 /** Judul kelompok isian di dalam dialog. */
 function Kelompok({ judul, children }: { judul: string; children: ReactNode }) {
@@ -152,6 +210,12 @@ export function CustomerPage() {
   const { go, kirim, sibuk } = useApp();
   const { customers, remotes, slaRemote, target, siap, error } = useMaster();
   const [form, setForm] = useState(false);
+  // Customer yang sedang diubah (dialog yang sama dengan Tambah Customer).
+  const [ubah, setUbah] = useState<Customer | null>(null);
+  const tutupForm = () => {
+    setForm(false);
+    setUbah(null);
+  };
   const [cari, setCari] = useNilaiAlamat("q");
   const [urut, gantiUrut] = useUrutAlamat<KolomCustomer>(
     { kolom: "nama", arah: "naik" },
@@ -229,7 +293,7 @@ export function CustomerPage() {
                   <col className="w-[110px]" />
                   <col className="w-[130px]" />
                   <col className="w-[160px]" />
-                  <col className="w-[44px]" />
+                  <col className="w-[84px]" />
                 </colgroup>
                 <thead>
                   {/* Baris kelompok: memperjelas kolom mana yang dari data remote,
@@ -309,7 +373,7 @@ export function CustomerPage() {
                       Rata-rata Bulan Ini
                     </KepalaUrut>
                     <th>
-                      <span className="sr-only">Lihat remote</span>
+                      <span className="sr-only">Ubah atau lihat remote</span>
                     </th>
                   </tr>
                 </thead>
@@ -378,7 +442,13 @@ export function CustomerPage() {
                         )}
                       </td>
                       <td className="pr-3 text-muted-foreground">
-                        <ChevronRight className="ml-auto size-4 opacity-0 group-hover:opacity-100" />
+                        <div className="flex items-center justify-end gap-1">
+                          <TombolUbah
+                            label={`Ubah ${c.name}`}
+                            onClick={() => setUbah(c)}
+                          />
+                          <ChevronRight className="size-4 opacity-0 group-hover:opacity-100" />
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -387,11 +457,11 @@ export function CustomerPage() {
             </div>
             <ul className="divide-y md:hidden">
               {hasil.map((c) => (
-                <li key={c.id}>
+                <li key={c.id} className="flex items-center">
                   <TautanDetail
                     page="remote"
                     id={c.id}
-                    className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-muted/60"
+                    className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-4 pr-2 text-left active:bg-muted/60"
                   >
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-2">
@@ -418,6 +488,11 @@ export function CustomerPage() {
                     </span>
                     <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
                   </TautanDetail>
+                  <TombolUbah
+                    label={`Ubah ${c.name}`}
+                    onClick={() => setUbah(c)}
+                    className="mr-2 size-9"
+                  />
                 </li>
               ))}
             </ul>
@@ -449,38 +524,60 @@ export function CustomerPage() {
         )}
       </div>
 
-      <Dialog open={form} onOpenChange={setForm}>
+      <Dialog
+        open={form || !!ubah}
+        onOpenChange={(buka) => {
+          if (!buka) tutupForm();
+        }}
+      >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Tambah Customer</DialogTitle>
-            <DialogDescription>Bank pemilik site ATM.</DialogDescription>
+            <DialogTitle>
+              {ubah ? "Ubah Customer" : "Tambah Customer"}
+            </DialogTitle>
+            <DialogDescription>
+              {ubah ? CATATAN_UBAH : "Bank pemilik site ATM."}
+            </DialogDescription>
           </DialogHeader>
           <form
+            key={ubah?.id ?? "baru"}
             className="space-y-4"
             onSubmit={async (e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
-              const hasil = await kirim(
-                "/api/customers",
-                { code: f.get("code"), name: f.get("name") },
-                "Customer berhasil disimpan.",
-              );
-              if (hasil) setForm(false);
+              const hasil = ubah
+                ? await kirim(
+                    `/api/customers/${ubah.id}`,
+                    { name: f.get("name") },
+                    "Customer berhasil diubah.",
+                  )
+                : await kirim(
+                    "/api/customers",
+                    { code: f.get("code"), name: f.get("name") },
+                    "Customer berhasil disimpan.",
+                  );
+              if (hasil) tutupForm();
             }}
           >
-            <label className="block">
-              <FieldLabel hint={`Huruf dan angka, maks. ${BATAS.kodeCustomer}`}>
-                Kode
-              </FieldLabel>
-              <Input
-                name="code"
-                required
-                maxLength={BATAS.kodeCustomer}
-                pattern={POLA_KODE_CUSTOMER}
-                placeholder="Mis. BSK"
-                className="uppercase placeholder:normal-case"
-              />
-            </label>
+            {ubah ? (
+              <NilaiTerkunci label="Kode" nilai={ubah.code} />
+            ) : (
+              <label className="block">
+                <FieldLabel
+                  hint={`Huruf dan angka, maks. ${BATAS.kodeCustomer}`}
+                >
+                  Kode
+                </FieldLabel>
+                <Input
+                  name="code"
+                  required
+                  maxLength={BATAS.kodeCustomer}
+                  pattern={POLA_KODE_CUSTOMER}
+                  placeholder="Mis. BSK"
+                  className="uppercase placeholder:normal-case"
+                />
+              </label>
+            )}
             <label className="block">
               <FieldLabel>Nama Bank</FieldLabel>
               <Input
@@ -488,9 +585,10 @@ export function CustomerPage() {
                 required
                 maxLength={BATAS.namaCustomer}
                 placeholder="Mis. Bank Baskara"
+                defaultValue={ubah?.name}
               />
             </label>
-            <Footer onBatal={() => setForm(false)} sibuk={sibuk} />
+            <Footer onBatal={tutupForm} sibuk={sibuk} />
           </form>
         </DialogContent>
       </Dialog>
@@ -587,6 +685,19 @@ export function RemotePage() {
   const [customerBaru, setCustomerBaru] = useState("");
   const kodeContoh =
     customers.find((c) => String(c.id) === customerBaru)?.code ?? "BSK";
+  // Remote yang sedang diubah (dialog yang sama dengan Tambah Remote).
+  const [ubah, setUbah] = useState<Remote | null>(null);
+  const bukaUbah = (r: Remote) => {
+    setJarkomBaru(r.jarkom);
+    setUbah(r);
+  };
+  const tutupForm = () => {
+    setForm(false);
+    setCustomerBaru("");
+    // Jarkom remote yang diubah tidak terbawa ke Tambah Remote berikutnya.
+    if (ubah) setJarkomBaru("VSAT");
+    setUbah(null);
+  };
   const [cari, setCari] = useNilaiAlamat("q");
   // Dari halaman Customer: langsung tersaring ke customer yang diklik.
   // Cari, filter, dan urutan tersimpan di alamat: /remote?customer=3.
@@ -730,8 +841,8 @@ export function RemotePage() {
                   ke kolom terakhir, supaya jarak antar-nilai sama di semua layar. */}
               <table className="w-full min-w-[920px] table-fixed text-[14px]">
                 <colgroup>
-                  <col className="w-[145px]" />
-                  <col className="w-[240px]" />
+                  <col className="w-[120px]" />
+                  <col className="w-[215px]" />
                   <col className="w-[90px]" />
                   <col className="w-[205px]" />
                   <col className="w-[120px]" />
@@ -746,6 +857,8 @@ export function RemotePage() {
                   {/* Layar laptop (di bawah 1660 px): kolom ringkas Status
                       menggantikan tiga kolom angka. */}
                   <col className="w-[120px] min-[1660px]:hidden" />
+                  {/* Tombol Ubah di semua lebar layar. */}
+                  <col className="w-[48px]" />
                 </colgroup>
                 <thead>
                   <tr className="border-b text-left text-xs text-muted-foreground">
@@ -797,6 +910,9 @@ export function RemotePage() {
                       className="px-4 py-2 font-medium min-[1660px]:hidden"
                     >
                       Status
+                    </th>
+                    <th>
+                      <span className="sr-only">Ubah</span>
                     </th>
                   </tr>
                 </thead>
@@ -917,6 +1033,12 @@ export function RemotePage() {
                           </>
                         );
                       })()}
+                      <td className="py-2 pr-2">
+                        <TombolUbah
+                          label={`Ubah ${r.site_id}`}
+                          onClick={() => bukaUbah(r)}
+                        />
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -925,12 +1047,19 @@ export function RemotePage() {
             <ul className="divide-y md:hidden">
               {hasil.map((r) => (
                 <li key={r.id} className="px-4 py-3.5">
-                  <div className="flex items-baseline justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-semibold tabular-nums">
                       {r.site_id}
                     </span>
-                    <span className="text-xs font-medium text-muted-foreground">
-                      {r.jarkom}
+                    <span className="flex items-center gap-1">
+                      <span className="text-xs font-medium text-muted-foreground">
+                        {r.jarkom}
+                      </span>
+                      <TombolUbah
+                        label={`Ubah ${r.site_id}`}
+                        onClick={() => bukaUbah(r)}
+                        className="-my-2 -mr-2 size-9"
+                      />
                     </span>
                   </div>
                   <div className="mt-1 text-sm">{r.location}</div>
@@ -990,20 +1119,24 @@ export function RemotePage() {
       </div>
 
       <Dialog
-        open={form}
+        open={form || !!ubah}
         onOpenChange={(buka) => {
-          setForm(buka);
-          if (!buka) setCustomerBaru("");
+          if (!buka) tutupForm();
         }}
       >
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Tambah Remote</DialogTitle>
+            <DialogTitle>
+              {ubah ? `Ubah Remote ${ubah.site_id}` : "Tambah Remote"}
+            </DialogTitle>
             <DialogDescription>
-              Data site ATM untuk NPR, TT, dan Laporan SLA.
+              {ubah
+                ? CATATAN_UBAH
+                : "Data site ATM untuk NPR, TT, dan Laporan SLA."}
             </DialogDescription>
           </DialogHeader>
           <form
+            key={ubah?.id ?? "baru"}
             className="space-y-5"
             onSubmit={async (e) => {
               e.preventDefault();
@@ -1012,38 +1145,51 @@ export function RemotePage() {
                 string,
                 unknown
               >;
-              body.customer_id = Number(body.customer_id);
               body.jarkom = jarkomBaru;
-              const hasil = await kirim(
-                "/api/remotes",
-                body,
-                "Remote berhasil disimpan.",
-              );
-              if (hasil) setForm(false);
+              if (!ubah) body.customer_id = Number(body.customer_id);
+              const hasil = ubah
+                ? await kirim(
+                    `/api/remotes/${ubah.id}`,
+                    body,
+                    "Remote berhasil diubah.",
+                  )
+                : await kirim(
+                    "/api/remotes",
+                    body,
+                    "Remote berhasil disimpan.",
+                  );
+              if (hasil) tutupForm();
             }}
           >
             <Kelompok judul="Site">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
-                <div>
-                  <FieldLabel>Customer</FieldLabel>
-                  <Select
-                    name="customer_id"
-                    required
-                    value={customerBaru}
-                    onValueChange={setCustomerBaru}
-                  >
-                    <SelectTrigger aria-label="Customer">
-                      <SelectValue placeholder="Pilih Customer" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {customers.map((c) => (
-                        <SelectItem key={c.id} value={String(c.id)}>
-                          {c.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                {ubah ? (
+                  <NilaiTerkunci
+                    label="Customer"
+                    nilai={customerById(ubah.customer_id).name}
+                  />
+                ) : (
+                  <div>
+                    <FieldLabel>Customer</FieldLabel>
+                    <Select
+                      name="customer_id"
+                      required
+                      value={customerBaru}
+                      onValueChange={setCustomerBaru}
+                    >
+                      <SelectTrigger aria-label="Customer">
+                        <SelectValue placeholder="Pilih Customer" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {customers.map((c) => (
+                          <SelectItem key={c.id} value={String(c.id)}>
+                            {c.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
                 <div>
                   <FieldLabel>Jarkom</FieldLabel>
                   <ToggleGroup
@@ -1064,15 +1210,19 @@ export function RemotePage() {
                     ))}
                   </ToggleGroup>
                 </div>
-                <label>
-                  <FieldLabel>Site ID</FieldLabel>
-                  <Input
-                    name="site_id"
-                    required
-                    maxLength={BATAS.siteId}
-                    placeholder={`Mis. ${kodeContoh}-0404`}
-                  />
-                </label>
+                {ubah ? (
+                  <NilaiTerkunci label="Site ID" nilai={ubah.site_id} />
+                ) : (
+                  <label>
+                    <FieldLabel>Site ID</FieldLabel>
+                    <Input
+                      name="site_id"
+                      required
+                      maxLength={BATAS.siteId}
+                      placeholder={`Mis. ${kodeContoh}-0404`}
+                    />
+                  </label>
+                )}
                 <label>
                   <FieldLabel>Nama Lokasi ATM</FieldLabel>
                   <Input
@@ -1080,6 +1230,7 @@ export function RemotePage() {
                     required
                     maxLength={BATAS.lokasiAtm}
                     placeholder="Mis. ATM Pasar Atom"
+                    defaultValue={ubah?.location}
                   />
                 </label>
               </div>
@@ -1092,16 +1243,27 @@ export function RemotePage() {
                   rows={2}
                   required
                   maxLength={BATAS.alamat}
+                  defaultValue={ubah?.address}
                 />
               </label>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <label>
                   <FieldLabel>Kota</FieldLabel>
-                  <Input name="city" required maxLength={BATAS.kota} />
+                  <Input
+                    name="city"
+                    required
+                    maxLength={BATAS.kota}
+                    defaultValue={ubah?.city}
+                  />
                 </label>
                 <label>
                   <FieldLabel>Provinsi</FieldLabel>
-                  <Input name="province" required maxLength={BATAS.provinsi} />
+                  <Input
+                    name="province"
+                    required
+                    maxLength={BATAS.provinsi}
+                    defaultValue={ubah?.province}
+                  />
                 </label>
               </div>
             </Kelompok>
@@ -1115,11 +1277,17 @@ export function RemotePage() {
                     maxLength={BATAS.ipLan}
                     placeholder="192.0.2.10"
                     className="font-mono placeholder:text-muted-foreground"
+                    defaultValue={ubah?.ip_lan}
                   />
                 </label>
                 <label>
                   <FieldLabel>Nama PIC</FieldLabel>
-                  <Input name="pic_name" required maxLength={BATAS.namaPic} />
+                  <Input
+                    name="pic_name"
+                    required
+                    maxLength={BATAS.namaPic}
+                    defaultValue={ubah?.pic_name}
+                  />
                 </label>
                 <label>
                   <FieldLabel>Telepon PIC</FieldLabel>
@@ -1128,11 +1296,12 @@ export function RemotePage() {
                     required
                     inputMode="tel"
                     maxLength={BATAS.teleponPic}
+                    defaultValue={ubah?.pic_phone}
                   />
                 </label>
               </div>
             </Kelompok>
-            <Footer onBatal={() => setForm(false)} sibuk={sibuk} />
+            <Footer onBatal={tutupForm} sibuk={sibuk} />
           </form>
         </DialogContent>
       </Dialog>
