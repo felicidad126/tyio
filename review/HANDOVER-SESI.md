@@ -16,6 +16,10 @@ critique yang tersisa, dan pelajarannya ada di `review/HANDOVER-PERBAIKAN-UI.md`
 `review/RENCANA-PERBAIKAN-UI.md`. Temuan baru yang paling penting (belum dikerjakan, menunggu
 keputusan pengguna) ada di bagian 8 dokumen itu dan di bagian 7 di bawah.
 
+**Arah sekarang (P-3, 7 Desember 2026): hanya perbaikan, tanpa fitur baru; setelah selesai, source
+code dikirim ke user.** Perbaikan yang tersisa dan daftar persiapan pengiriman ada di
+`HANDOVER-PERBAIKAN-UI.md` bagian 8.
+
 **Langkah pertama sesi baru:**
 
 1. `git fetch origin Rev-NPR-Tyio && git status -sb`. Harus di branch `Rev-NPR-Tyio` dan sama
@@ -185,6 +189,8 @@ per halaman (43 halaman A4, tiap gambar muat satu halaman).
 | P-1 | 27 November 2026, menggantikan X-02 bagian kategori. Pending hanya **Pending TM** (provider) dan **Pending Customer**. NPR baru langsung Pending TM, karena web ini milik TM. Pending Customer hanya bila penyebabnya di luar jaringan dan ada bukti pengecekan teknisi, mis. arah antena terhalang gedung atau pohon. Bukti cukup diingatkan di form, tidak diwajibkan sistem. Aturan SLA tetap: hanya NPR dengan TT Maintenance. "Reposisi Antena" yang biasa diajukan customer cukup ditulis di catatan, tidak jadi pilihan baru |
 
 | K-1–K-6 | 4 Desember 2026, untuk perbaikan UI/UX hasil critique (`RENCANA-PERBAIKAN-UI.md`). K-1: isian pertama NPR Baru berupa kotak cari site; Customer dan Jarkom terisi dari site. K-2: NPR Aktif di atas grafik di Dashboard (membalik `e60a767`). K-3: ukuran huruf 14/13/12 px. K-4: F6, F25, F36 ikut dikerjakan (Ubah Remote/Customer, daftar NPR dibuka dengan saringan Aktif, pintasan keyboard). K-5: tanpa migrasi; menonaktifkan remote ditunda. K-6: Site ID, customer pemilik remote, dan kode customer tidak bisa diubah |
+
+| P-3 | 7 Desember 2026. Tidak menambah fitur baru; yang dikerjakan hanya perbaikan aplikasi NPR. Setelah perbaikan selesai, source code dikirim ke user. Daftar perbaikan yang tersisa dan persiapan pengiriman ada di `HANDOVER-PERBAIKAN-UI.md` bagian 8 |
 
 Rincian keputusan ada di `review/RENCANA-REVISI.md` (D-, T-, P-) dan `review/RENCANA-PERBAIKAN-UI.md`
 (K-). Temuan review ada di `review/REVIEW-NPR.md`.

@@ -16,9 +16,9 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
   Ringkasan dan kandidat pekerjaan berikutnya di bagian 8, tabel 44 temuan di bagian 11. Laporan
   aslinya di `.impeccable/critique/` (lokal, diabaikan git; hilang bersama container), jadi
   bagian 8 dan 11 adalah catatan resminya.
-- **Berikutnya: belum ada yang dijadwalkan.** Dari daftar kandidat, nomor 1, 2, 3, dan 5 sudah
-  dikerjakan atas permintaan pengguna; tersisa nomor 4 (Gamas terlihat dari NPR, perlu dirancang
-  dulu) dan kandidat lanjutan. Keduanya di bagian 8. Tanyakan pengguna.
+- **Arah (keputusan P-3, 7 Desember 2026): tidak menambah fitur baru, hanya perbaikan. Setelah
+  selesai, source code dikirim ke user.** Perbaikan yang tersisa dan persiapan pengiriman ada di
+  bagian 8. Belum ada yang dijadwalkan; tanyakan pengguna.
 - **Tidak ada pekerjaan setengah jalan.** Semua sudah di-commit dan di-push ke `Rev-NPR-Tyio`.
 - Cabang lokal sesi bernama `Rev-NPR-Tyio` (dibuat dari `origin/Rev-NPR-Tyio`), jadi
   `git push origin HEAD:Rev-NPR-Tyio` tetap cara push yang dipakai.
@@ -372,26 +372,45 @@ tanpa migrasi kecuali disebut.
 | ~~1~~ | F14, F26 (P2/P3), **selesai** | Satu aturan warna SLA bulan berjalan untuk Customer dan Laporan SLA (mis. amber "berisiko"); "NPR aktif" di Remote memakai `Penanda` rose, juga di kartu HP. Keduanya tertinggal dari fase 4–6 | XS | `Master.tsx`, `Sla.tsx` |
 | ~~2~~ | F6, F7 (P2), **selesai** | Kembali Online sebelum Mulai (atau sesudah Waktu Tindakan) ditolak di browser sebelum dialog dibuka, dengan pesan di bawah isian; durasi 0 menit tidak pernah ditampilkan. Pesan wajib-isi berbahasa Indonesia (`noValidate` + pesan inline) | S | `Npr.tsx`, `Gamas.tsx`, `components/tanggal.tsx` |
 | ~~3~~ | F3, F4 (P2), **selesai** | "Gagal memperbarui sejak HH.MM" + Muat ulang bila muat ulang latar gagal (`useMuat` sudah menyimpan galat tanpa membuang data); banner "Ada tindakan baru" di detail NPR tanpa membuang draf | S–M | `useMuat.ts`, `components/npr.tsx` (`PageHeader`), `Npr.tsx` |
-| 4 | F2, F12, F13 (P1/P2) | Gamas terlihat dari NPR: banner di detail NPR, penanda di daftar dan Dashboard, peringatan di NPR Baru, strip Gamas aktif di bawah kartu Dashboard. Tutup NPR terkait saat menutup Gamas (F13) adalah fitur baru. Perlu dirancang dulu (`/impeccable shape`); butuh data Gamas per site di `/api/nprs` dan `/api/master` (baca saja) | M–L | `worker/baca.ts`, `Npr.tsx`, `Dashboard.tsx`, `Gamas.tsx` |
+| ~~4~~ | F2, F13 (P1/P2), **tidak dikerjakan (P-3: fitur baru)** | Gamas terlihat dari NPR (banner, penanda, peringatan) dan tutup NPR terkait saat menutup Gamas menambah fungsi baru. F12 (urutan kartu Dashboard) dipindah ke kandidat lanjutan sebagai perbaikan tata letak | M–L | — |
 | ~~5~~ | F5, F10, F11 (P2), **selesai** | Judul tab berisi nomor NPR; Tindakan Terakhir dengan waktu dan pelaku; urutan daftar Aktif sama dengan Dashboard (terlama dulu) | S | `App.tsx`, `Npr.tsx` |
 
-**Kandidat lanjutan** (dipilah dari lampiran bagian 11; belum dikerjakan):
+**Kandidat lanjutan** (dipilah dari lampiran bagian 11; belum dikerjakan). Sesuai P-3, hanya
+baris "perbaikan" yang dikerjakan; baris "fitur baru" tidak dikerjakan kecuali pengguna mengubah
+keputusannya.
 
 | Kelompok | Temuan | Isi | Ukuran | Berkas |
 |---|---|---|---|---|
-| Kecil, berdiri sendiri | F21 (P3) | `/npr/<id>` yang tidak ada: empty state dengan "Kembali ke daftar NPR", galat muat dengan "Coba lagi" | XS | `Npr.tsx` (`NprDetail`) |
-| Kecil, berdiri sendiri | F29 (P3) | Sel Durasi di ringkasan detail NPR memakai `warnaDurasi` seperti daftar | XS | `Npr.tsx` |
-| Kecil, berdiri sendiri | F22 (P3) | Label Report Teknisi di form Gamas: "Diisi saat menutup", bukan "(opsional)" + "Wajib sebelum menutup" | XS | `Gamas.tsx` |
-| Kecil, berdiri sendiri | F27 (P3) | Panah di kartu angka Dashboard selalu tampak (kini hanya saat disorot) | XS | `components/npr.tsx` (`Ringkasan`) |
-| Kecil, berdiri sendiri | F36, F37 (P3) | HP: placeholder cari lebih pendek; jarak chevron dan pensil di kartu Customer | XS | halaman daftar, `Master.tsx` |
-| Kecil, berdiri sendiri | F44 (P3) | Catatan "Cara hitung" di Laporan SLA dibatasi sekitar 80 karakter per baris | XS | `Sla.tsx` |
-| Sedang | F16 (P2) | Site dengan NPR aktif di NPR Baru: "Buka NPR/…" jadi tombol utama, simpan jadi sekunder | S | `Npr.tsx` (`NprBaru`) |
-| Sedang | F17 (P2) | Gamas yang sudah ditutup: label "NPR aktif saat ini" (atau NPR selama jendela Gamas) | S | `Gamas.tsx`, mungkin `worker/baca.ts` |
-| Sedang | F41 (P3) | Daftar TT dibuka dengan saringan "Belum selesai", pola sama dengan 7.3 | S | `Tiket.tsx` |
-| Sedang | F15 (P2) | Riwayat gangguan site di detail NPR ("3 NPR dalam 30 hari" + tautan) | S–M | `worker/baca.ts`, `Npr.tsx` |
-| Perlu rancangan | F9 (P2) | Mode ringkas tabel NPR (lebih banyak baris per layar) | M | `Npr.tsx`, `components/tabel.tsx` |
-| Perlu keputusan | F8 (P2), F39 (P3) | Satu nama untuk "Pending"/"Pihak yang Ditunggu"; pisahkan jenis gangguan dan pekerjaan. Menyentuh istilah kerja (D-8) | — | — |
-| Fitur baru | F13, F18, F38 | Tutup massal NPR saat menutup Gamas; koreksi tindakan; mode gelap | — | — |
+| Perbaikan kecil | F12 (P2) | Kartu "Gangguan Massal Aktif" di Dashboard dinaikkan bila ada Gamas aktif (kini paling bawah, di HP sekitar tiga layar ke bawah) | XS–S | `Dashboard.tsx` |
+| Perbaikan kecil | F21 (P3) | `/npr/<id>` yang tidak ada: empty state dengan "Kembali ke daftar NPR", galat muat dengan "Coba lagi" | XS | `Npr.tsx` (`NprDetail`) |
+| Perbaikan kecil | F29 (P3) | Sel Durasi di ringkasan detail NPR memakai `warnaDurasi` seperti daftar | XS | `Npr.tsx` |
+| Perbaikan kecil | F22 (P3) | Label Report Teknisi di form Gamas: "Diisi saat menutup", bukan "(opsional)" + "Wajib sebelum menutup" | XS | `Gamas.tsx` |
+| Perbaikan kecil | F27 (P3) | Panah di kartu angka Dashboard selalu tampak (kini hanya saat disorot) | XS | `components/npr.tsx` (`Ringkasan`) |
+| Perbaikan kecil | F36, F37 (P3) | HP: placeholder cari lebih pendek; jarak chevron dan pensil di kartu Customer | XS | halaman daftar, `Master.tsx` |
+| Perbaikan kecil | F44 (P3) | Catatan "Cara hitung" di Laporan SLA dibatasi sekitar 80 karakter per baris | XS | `Sla.tsx` |
+| Perbaikan sedang | F16 (P2) | Site dengan NPR aktif di NPR Baru: "Buka NPR/…" jadi tombol utama, simpan jadi sekunder | S | `Npr.tsx` (`NprBaru`) |
+| Perbaikan sedang | F17 (P2) | Gamas yang sudah ditutup: label "NPR aktif saat ini" (atau NPR selama jendela Gamas) | S | `Gamas.tsx`, mungkin `worker/baca.ts` |
+| Perbaikan sedang | F41 (P3) | Daftar TT dibuka dengan saringan "Belum selesai", pola sama dengan 7.3 | S | `Tiket.tsx` |
+| Fitur baru (tidak dikerjakan, P-3) | F15 (P2) | Riwayat gangguan site di detail NPR ("3 NPR dalam 30 hari" + tautan) | S–M | `worker/baca.ts`, `Npr.tsx` |
+| Fitur baru (tidak dikerjakan, P-3) | F9 (P2) | Mode ringkas tabel NPR (lebih banyak baris per layar) | M | `Npr.tsx`, `components/tabel.tsx` |
+| Perlu keputusan | F8 (P2), F39 (P3) | Satu nama untuk "Pending"/"Pihak yang Ditunggu"; pisahkan jenis gangguan dan pekerjaan. Menyentuh istilah kerja (D-8); tidak dikerjakan tanpa keputusan pengguna | — | — |
+| Fitur baru (tidak dikerjakan, P-3) | F13, F18, F38 | Tutup massal NPR saat menutup Gamas; koreksi tindakan; mode gelap | — | — |
+
+**Sebelum source code dikirim ke user** (P-3; belum dikerjakan):
+
+1. **Panduan PDF usang.** `review/PANDUAN-PENGGUNAAN-NPR.pdf` dibuat dari kode `a7db2b6`
+   (28 November). Sejak itu banyak layar dan alur berubah: NPR Baru (cari site), Tutup NPR dan Tutup
+   TT Gamas (dialog konfirmasi, Kembali Online kosong), daftar NPR yang dibuka dengan saringan Aktif,
+   Ubah Remote dan Customer, pesan validasi, istilah ("Kondisi Remote", "NPR Dibuat"). Perbarui
+   dengan skrip di `review/panduan/` (cara di `HANDOVER-SESI.md` bagian 7) bila panduan ikut dikirim.
+2. **Pilah isi kiriman.** Aplikasinya di `monitoring-vsat/` (README, `MULAI-WINDOWS.cmd`). Folder
+   `review/` berisi dokumen internal (serah terima, prompt agent, critique, rencana, uji);
+   `REVIEW-NPR.md` memuat akun dan password demo dari kode asli. Folder `apps/`, `packages/`,
+   `deploy/` milik proyek lama. Tanyakan pengguna apa saja yang ikut dikirim.
+3. **README dan cara menjalankan** diperiksa ulang terhadap kode terbaru; `MULAI-WINDOWS.cmd`
+   belum pernah dicoba di Windows.
+4. **Pemeriksaan akhir** pada commit yang dikirim: semua pemeriksaan di bagian 4, CI hijau, dan
+   critique ulang bila pengguna memintanya.
 
 Temuan yang bertentangan dengan keputusan pengguna (jangan dikerjakan tanpa keputusan baru): F24 dan
 F25 (status Open/Pending/Closed dan tab "Problem", D-8), F19 (Site ID terkunci, K-6), F33 (teks login
