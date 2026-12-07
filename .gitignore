@@ -24,3 +24,5 @@ deploy/kunci/
 
 # Laporan Impeccable (critique) disimpan lokal, tidak di-commit.
 .impeccable/
+# Worktree sementara agen Claude Code
+.claude/worktrees/
