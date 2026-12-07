@@ -167,7 +167,10 @@ per halaman (43 halaman A4, tiap gambar muat satu halaman).
 | P-2 | 27 November 2026. Data demo dibutuhkan sampai penilaian KP selesai. Di server: dibiarkan apa adanya (tidak disegarkan, termasuk tindakan percobaan tim) dan tidak dihapus sampai penilaian selesai; data asli belum dicatat selama itu. Konsekuensi yang sudah dijelaskan ke pengguna: grafik "NPR Masuk per Hari" (7 hari) kosong mulai sekitar 4 Desember bila tidak ada NPR baru, dan durasi NPR aktif terus bertambah. Di ZIP: `MULAI-WINDOWS.cmd` langsung menyiapkan mode server Node dengan data demo lengkap (lihat bagian 7) |
 | P-1 | 27 November 2026, menggantikan X-02 bagian kategori. Pending hanya **Pending TM** (provider) dan **Pending Customer**. NPR baru langsung Pending TM, karena web ini milik TM. Pending Customer hanya bila penyebabnya di luar jaringan dan ada bukti pengecekan teknisi, mis. arah antena terhalang gedung atau pohon. Bukti cukup diingatkan di form, tidak diwajibkan sistem. Aturan SLA tetap: hanya NPR dengan TT Maintenance. "Reposisi Antena" yang biasa diajukan customer cukup ditulis di catatan, tidak jadi pilihan baru |
 
-Rincian keputusan ada di `review/RENCANA-REVISI.md`. Temuan review ada di `review/REVIEW-NPR.md`.
+| K-1–K-6 | 4 Desember 2026, untuk perbaikan UI/UX hasil critique (`RENCANA-PERBAIKAN-UI.md`). K-1: isian pertama NPR Baru berupa kotak cari site; Customer dan Jarkom terisi dari site. K-2: NPR Aktif di atas grafik di Dashboard (membalik `e60a767`). K-3: ukuran huruf 14/13/12 px. K-4: F6, F25, F36 ikut dikerjakan (Ubah Remote/Customer, daftar NPR dibuka dengan saringan Aktif, pintasan keyboard). K-5: tanpa migrasi; menonaktifkan remote ditunda. K-6: Site ID, customer pemilik remote, dan kode customer tidak bisa diubah |
+
+Rincian keputusan ada di `review/RENCANA-REVISI.md` (D-, T-, P-) dan `review/RENCANA-PERBAIKAN-UI.md`
+(K-). Temuan review ada di `review/REVIEW-NPR.md`.
 
 ## 4. Peta kode `monitoring-vsat/`
 
@@ -228,20 +231,23 @@ Catatan perilaku:
 `Rev-NPR-Tyio`. Isinya: `tsc -b`, lint, Prettier (`src`, `server`, `review/uji`), shellcheck dan
 `uji-perbarui-otomatis.sh`, build (gagal bila ada berkas JS tampilan di atas 500 KB), server uji
 dengan data demo, `uji-browser.cjs`, `test:api`, lalu build image Docker dan cek `/api/health`. Ringkasan hasil uji ada di halaman run. Setelah push,
-cek hasilnya (`mcp__github__actions_list`, `branch: Rev-NPR-Tyio`). Server hanya memasang commit
+cek hasilnya (alat MCP github sering gagal tersambung; `gh api` REST berfungsi, lihat
+`HANDOVER-PERBAIKAN-UI.md` bagian 3 untuk loop cek CI dan versi). Server hanya memasang commit
 yang job ini lulus, jadi **jangan mengganti nama job** tanpa mengganti `NAMA_CEK` di
 `perbarui-otomatis.sh`. Workflow proyek lama `ci.yml` dimatikan untuk branch ini lewat
 `branches-ignore`; dulu selalu gagal di branch ini karena memeriksa proyek lama. Run pertama
 (commit `fe417ad`, 27 November 2026) lulus dalam 2 menit 40 detik: uji browser 38/38, `test:api`
 49/49, image Docker sehat dengan versi commit. Sejak `6f8da70`: uji browser 53/53, `test:api` 51/51.
+Sejak `a617a82` (7 Desember 2026, akhir perbaikan UI/UX fase 1–7): uji browser **159/159**,
+`test:api` **60/60**.
 
 Pemeriksaan yang sama bisa dijalankan lokal dari folder `monitoring-vsat/`:
 
 ```bash
-npx tsc -b && npm run lint && npx prettier --check src
+npx tsc -b && npm run lint && npx prettier --check src server worker scripts ../review/uji
 npm run build && npm run build:server
 npm run setup                     # database lokal wrangler
-TEST_BASE_URL=http://127.0.0.1:3100 TEST_USERNAME=<admin> TEST_PASSWORD=<sandi> npm run test:api   # harus 51/51
+TEST_BASE_URL=http://127.0.0.1:3100 TEST_USERNAME=<admin> TEST_PASSWORD=<sandi> npm run test:api   # harus 60/60
 ```
 
 Server lokal untuk uji, dengan database uji yang terpisah:
@@ -259,22 +265,27 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
   ```bash
   DB_PATH=<folder-uji>/npr.sqlite node dist/server/demo.js   # data demo, sebelum test:api
   TEST_BASE_URL=http://127.0.0.1:3100 TEST_USERNAME=<admin> TEST_PASSWORD=<sandi> \
-    UJI_OUT=<folder-hasil> node ../review/uji/uji-browser.cjs   # harus 53/53
+    UJI_OUT=<folder-hasil> node ../review/uji/uji-browser.cjs   # harus 159/159
   ```
 
   `uji-browser.cjs` memeriksa urut No. NPR dan Status, filter `kondisi` (termasuk urutan dan
   panah saat dibuka dari Dashboard), link `/npr/<id>` di tab baru dan tanpa sesi, PDF TT dan
   Gamas, `/sla?bulan=…` lalu F5, durasi di bawah 1 jam, riwayat "jam oleh nama", kolom
   Gangguan Terakhir di Remote (1920 px), kategori pending hanya TM atau Customer beserta
-  pengingat Pending Customer (laptop dan HP, form tidak dikirim), grafik Dashboard di atas NPR
-  Aktif (1366 dan 1920 px), berkas halaman yang hilang (chunk SLA diblokir: unduhan latar tidak
+  pengingat Pending Customer (laptop dan HP, form tidak dikirim), NPR Aktif di atas grafik
+  Dashboard (1366 dan 1920 px, dibalik di langkah 6.1), berkas halaman yang hilang (chunk SLA diblokir: unduhan latar tidak
   memuat ulang, membuka halaman memuat ulang sekali lalu pesan), paket C review UI/UX (warna
   durasi, filter Aktif, tombol × pencarian, konfirmasi Batal, `tel:` PIC, dropdown bernama, Pending
   kosong di NPR Closed, durasi di kartu HP, Data Site di HP), serta kartu di HP. Tangkapan layar
   dan PDF disimpan di `UJI_OUT`. Durasi memakai spasi tak terpisah (`\u00a0`) antara angka dan
   satuan; di regex uji pakai `\s`, bukan spasi biasa.
-- **Hasil terakhir (27 November 2026, `6f8da70`):**
-  - `uji-browser.cjs` 53/53 di atas data demo, tanpa galat konsol, lalu `test:api` 51/51.
+  Sejak perbaikan UI/UX (5–7 Desember 2026) skrip ini juga memeriksa setiap langkah fase 1–7; daftar
+  fungsinya di `HANDOVER-PERBAIKAN-UI.md` bagian 5. **Selalu pakai database baru dengan data demo
+  untuk setiap putaran**, jalankan `uji-browser.cjs` dulu baru `test:api`, dan buka daftar NPR yang
+  butuh NPR Closed atau halaman 2 dengan `/npr?status=semua` (sejak 7.3 `/npr` menyaring Aktif).
+- **Hasil terakhir (7 Desember 2026, `a617a82`):**
+  - `uji-browser.cjs` 159/159 di atas data demo, tanpa galat konsol, lalu `test:api` 60/60.
+    CI "Periksa NPR" hijau untuk setiap commit fase 1–7.
   - Uji lengkap dan uji alamat sesi lalu (31/32 dan 21/21) skripnya hilang bersama container.
     Sebagian besar isinya sekarang tercakup di `uji-browser.cjs`.
 - **Folder `server/` tidak dicek `tsc -b`** (tidak ada di tsconfig mana pun, hanya di-build

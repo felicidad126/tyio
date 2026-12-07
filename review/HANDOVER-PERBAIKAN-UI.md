@@ -1,4 +1,4 @@
-# Serah terima: perbaikan UI/UX hasil critique (diperbarui 6 Desember 2026)
+# Serah terima: perbaikan UI/UX hasil critique (diperbarui 7 Desember 2026, fase 1–8 selesai)
 
 Untuk sesi Claude Code berikutnya. Baca dulu `CLAUDE.md` dan `review/HANDOVER-SESI.md` (konteks
 proyek NPR), lalu dokumen ini. Rencana lengkap ada di `review/RENCANA-PERBAIKAN-UI.md` (fase 1–8,
@@ -31,8 +31,20 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 | 4.2 | Detail Gamas: NPR aktif per site (tautan dan status, atau "Tanpa NPR aktif"); perbaikan jam bawaan form Gamas | `95864a3`, `c49f879`, `fcbf1c9` | 123 | 53 |
 | 4.3 | Laporan SLA bulan berjalan: label "Sementara", capaian netral (abu), CSV "Sementara: ..." | `eb95625` | 127 | 53 |
 | 4.4 | Trouble Ticket: "sejak ..." di bawah Menunggu Report (laptop dan kartu HP), warna umur | `80315ad` | 129 | 53 |
+| 4.5 | Remote di bawah 1660 px: kolom ringkas Status, kotak "NPR aktif" bertaut ke NPR itu | `77f6617` | 132 | 53 |
+| 5.1 | Label tampilan: "NPR Dibuat", "Gamas Dibuat", "Lainnya" (nilai tersimpan tetap) | `29b1d36` | 135 | 53 |
+| 5.2 | Satu label "Kondisi Remote", pilihan dikelompokkan Gangguan dan Pekerjaan, hint Jarkom | `9bb5c7a` | 137 | 53 |
+| 5.3 | "Site Terdampak", contoh Site ID mengikuti customer, contoh customer netral | `12d7173` | 140 | 53 |
+| 6.1 | Dashboard: NPR Aktif di atas grafik (K-2) | `f79045b` | 141 | 53 |
+| 6.2 | `Penanda` (kotak + teks) dan `Ringkasan` bersama Dashboard dan SLA (angka 24 px) | `5ab2693` | 143 | 53 |
+| 6.3 | Open kotak berongga navy, Eskalasi/Ditangani kotak berisi ungu | `d8778c7` | 144 | 53 |
+| 6.4 | Huruf 14/13/12 px (`text-xs` di tema = 13 px), lebar kolom disesuaikan | `97eb3de` | 146 | 53 |
+| 7.1 | Server: `POST /api/remotes/:id` dan `POST /api/customers/:id` (isian terkunci diabaikan) | `bea46b8` | 146 | 60 |
+| 7.2 | Tombol pensil "Ubah" dan dialog Ubah Remote/Customer (form sama dengan Tambah) | `9c0c3fb` | 151 | 60 |
+| 7.3 | `/npr` terbuka dengan saringan Aktif, "semua status" di alamat (`?status=semua`) | `a7616e9` | 155 | 60 |
+| 7.4 | Pintasan "/" (cari) dan "N" (NPR Baru), daftar pintasan di menu akun | `a617a82` | 159 | 60 |
 
-Angka di `CLAUDE.md` dan `HANDOVER-SESI.md` ("51/51", "53/53") sudah usang. Perbarui di fase 8.
+Angka di `CLAUDE.md` dan `HANDOVER-SESI.md` sudah diperbarui di fase 8 (159/159 dan 60/60).
 
 ## 2. Aturan kerja yang berlaku
 
@@ -139,17 +151,33 @@ Tambahan sejak langkah 3.4:
 | `src/pages/Tiket.tsx` | "sejak ..." (`data-testid="sejak"`) memakai `lama()` dan `warnaDurasi()` |
 | `worker/baca.ts` | Query site detail Gamas memuat `npr_aktif_id/number/status` (baca saja) |
 
-Halaman yang berubah: `Npr.tsx` (form tindakan, `NprBaru`, `NprList`, detail), `Gamas.tsx`,
-`Pengguna.tsx`, `Tiket.tsx`, `Master.tsx`, `Sla.tsx`, `Dashboard.tsx` (hanya tautan kartu/baris).
+Tambahan sejak langkah 4.5:
 
-Server: satu-satunya perubahan di `worker/baca.ts` (`/api/master` memuat `npr_aktif_id`,
-`npr_aktif_number`, `npr_aktif_status`; hanya baca, tanpa migrasi) dan satu cek di
-`scripts/test-api.mjs`.
+| Berkas | Isi |
+|---|---|
+| `src/lib/tipe.ts` | `labelJenis()` (label tampilan nilai tersimpan), `KONDISI_REMOTE` (grup Gangguan/Pekerjaan; menggantikan `JENIS_GANGGUAN`) |
+| `src/components/npr.tsx` | `IsiKondisiRemote`, `Penanda` (`data-testid="penanda"`), `Ringkasan` (dipindah dari Dashboard, `titik` md/xl, `data-testid="angka-utama"`), gaya status Open berongga (`data-testid="tanda-status"`) |
+| `src/components/tabel.tsx` | `Kbd`; kotak cari `Toolbar` bertanda `data-pintasan-cari` dan petunjuk "/" |
+| `src/App.tsx` | Penangan pintasan "/" dan "N"; daftar pintasan di menu akun (`data-testid="daftar-pintasan"`) |
+| `src/pages/Master.tsx` | Kolom Status (4.5); `TombolUbah`, `NilaiTerkunci`, satu dialog untuk Tambah dan Ubah Customer/Remote; kolom Remote Site ID 120, Lokasi 215, Jarkom 90, tombol 48 px |
+| `src/pages/Npr.tsx` | `statusBawaan` (Aktif, atau semua bila ada `kondisi`); hapus chip kondisi dan "Hapus Semua" menulis `status=semua` |
+| `tailwind.config.cjs` | `fontSize.xs` = 13 px / 18 px (langkah 6.4) |
+| `worker/domain.ts` | `isianRemote()` dipakai bersama buat dan ubah remote; rute `/api/remotes/:id` dan `/api/customers/:id` |
+
+Halaman yang berubah: semua halaman di `src/pages/` (ukuran huruf 6.4), terutama `Npr.tsx`,
+`Gamas.tsx`, `Master.tsx`, `Tiket.tsx`, `Sla.tsx`, `Dashboard.tsx`, `Pengguna.tsx`.
+
+Server: `worker/baca.ts` (`/api/master` memuat `npr_aktif_id`, `npr_aktif_number`,
+`npr_aktif_status`; hanya baca) dan `worker/domain.ts` (ubah Remote/Customer, 7.1). Tanpa migrasi.
+`scripts/test-api.mjs` punya 8 cek baru (1 di 4.2, 7 di 7.1).
 
 Uji: `review/uji/uji-browser.cjs` punya fungsi per langkah: `cekIsianClose`, `cekTutupGamas`,
 `cekNonaktifkanPengguna`, `cekCariSite`, `cekPeringatanSiteAktif`, `cekFilterAlamat`,
-`cekFilterHalamanLain`, `cekTautanBaris`. Urutannya di dalam skrip penting: versi HP (yang
-benar-benar menutup NPR dan Gamas) dijalankan paling akhir.
+`cekFilterHalamanLain`, `cekTautanBaris`, `cekStatusRemote`, `cekLabelJenis`, `cekKondisiNprBaru`,
+`cekNamaSiteDanContoh`, `cekPenandaSeragam`, `cekBentukStatus`, `cekTidakTerpotong` (8 halaman
+di 1366 px), `cekUbahRemote` (laptop dan HP), `cekUbahCustomer`, `cekNprAktifBawaan`,
+`cekPintasan`. Urutannya di dalam skrip penting: versi HP (yang benar-benar menutup NPR dan Gamas)
+dijalankan paling akhir.
 
 Cara filter di alamat bekerja: nilai dibaca dari `window.location.search` setiap render dan ditulis
 dengan `replaceState`, jadi Back dan F5 memulihkannya dan riwayat tidak bertambah. Nilai yang sama
@@ -176,6 +204,19 @@ dengan bawaan tidak ditulis. `go()` (pushState) ke halaman yang sama mengosongka
   menolak (400) bila menit berganti di antaranya. Kini keduanya memakai `jamForm`.
 - **4.3:** label "Sementara: di bawah target" membungkus jadi dua baris di kolom Capaian pada
   1366 px. Percobaan `whitespace-nowrap` membuat tabel terpotong, jadi dibatalkan.
+- **5.2:** hint Jarkom ditaruh di label teks (Jarkom di NPR Baru ikut site, bukan dropdown):
+  "Jarkom (Jenis jaringan: VSAT atau M2M)". Kolom CSV NPR masih bernama "Jenis Gangguan".
+- **5.3:** warna placeholder IP ternyata sudah sama sebelum perubahan; hanya dibuat eksplisit.
+- **6.2:** angka utama `Ringkasan` 24 px (Dashboard turun dari 28 px). Di 1366 px "November 2026"
+  dan "329 jam 24 menit" di SLA membungkus dua baris. Kotak ringkasan kini `div`/`span`, bukan
+  `dl`/`dt`/`dd` (tombol di Dashboard tidak boleh berisi `dt`/`dd`).
+- **6.3:** Eskalasi/Ditangani memakai `violet-600` (rencana: "ungu"; sebelumnya `indigo`).
+- **6.4:** `text-xs` dinaikkan ke 13 px untuk seluruh aplikasi (bukan hanya tabel). Kolom TT dan
+  Gamas "Report Teknisi" dilebarkan supaya "Menunggu Report" satu baris.
+- **7.2:** tombol ikon pensil langsung, bukan menu "⋯" seperti Pengguna (hanya satu aksi).
+- **7.3:** label chip dipendekkan menjadi "Status: Aktif" (label panjang terpotong di HP dan
+  tombol × tersembunyi). Menghapus chip kondisi Dashboard menulis `status=semua`, supaya menghapus
+  chip tidak menambah saringan Aktif.
 
 ## 7. Belum diuji atau terbuka
 
@@ -194,13 +235,27 @@ dengan bawaan tidak ditulis. `go()` (pushState) ke halaman yang sama mengosongka
   400 tiruan (`page.route`).
 - 4.1: dropdown Customer dan Jarkom di Gamas Baru belum diuji lewat skrip; membuat Gamas sampai
   tersimpan setelah memakai saringan belum diuji ujung ke ujung.
-- 4.2: teks "Tanpa NPR aktif" belum terbukti lewat uji (semua site demo di Gamas yang diuji
-  punya NPR aktif).
+- 4.2: teks "Tanpa NPR aktif" sekarang muncul di uji HP (laporan "tanpa NPR aktif=1", setelah uji
+  laptop menutup satu NPR), tetapi belum ada cek yang mensyaratkannya.
 - 4.3 dan 4.4: tampilan kartu HP hanya dicek lewat teks dan warna, tanpa tangkapan layar.
   Warna oranye durasi 24 sampai 48 jam di TT tidak ada contohnya di data demo.
 - Uji baru "Gamas: Waktu Perkembangan dan Kembali Online berjam sama" belum dibuktikan gagal
   pada kode lama.
-- Versi 4.4 belum dicek di server (menunggu cron).
+- 4.5: kartu HP Remote tidak punya kolom Status (memang hanya tabel laptop).
+- 5.1: "Gamas Dibuat", "Lainnya" di PDF/CSV/Dashboard belum punya cek sendiri. Cek "Lainnya"
+  memakai respons tiruan; nilai kirim `"Other"` yang dibuktikan, bukan simpan sungguhan.
+- 6.1: "tanpa scroll" diukur dengan 10 NPR aktif data demo.
+- 6.2: penanda SLA di bawah target di Customer tidak punya cek (data demo tidak punya contohnya).
+- 6.3: status Ditangani (Gamas) tidak diukur terpisah; kontras warna tidak diukur dengan alat.
+- 6.4: kenaikan `text-xs` di form, dialog, dan toast hanya tercakup cek lama dan tangkapan layar.
+- 7.1: ganti nama customer ke nama yang sudah dipakai dijawab 409 dengan pesan "…Gunakan kode/site
+  lain…" (kurang pas). Perubahan data master tidak dicatat di riwayat (siapa dan kapan).
+- 7.2: ubah Jarkom/IP/alamat lewat dialog dan ubah nama customer di HP belum diuji di browser;
+  PDF TT sesudah perubahan belum dibuka.
+- 7.3: Ekspor CSV kini mengikuti saringan Aktif bila chip belum dihapus (konsisten, belum diuji).
+- 7.4: "/" hanya diuji di daftar NPR; Ctrl+N tidak diuji langsung (Alt+N yang diuji).
+- `PROMPT-UJI-BROWSER.md` diperbarui untuk `a617a82`, tetapi alur lengkapnya belum dijalankan ulang
+  oleh agent browser.
 
 ## 8. Langkah berikutnya
 
@@ -246,6 +301,19 @@ Hal yang berubah sejak rencana ditulis dan perlu diperhatikan fase berikutnya:
   `timeout`.
 - Tangkapan layar cepat: skrip Playwright kecil di scratchpad (login, `goto`, `screenshot`),
   lalu dilihat dengan Read. Berguna untuk memergoki tata letak yang terjepit atau terpotong.
+  Tiga cacat fase 6–7 (kotak SLA kelima jatuh ke baris kedua, "Menunggu Report" dua baris, chip
+  Aktif terpotong di HP) lolos uji dan baru terlihat di tangkapan layar; setelah itu tiap cacat
+  diberi cek sendiri.
+- Tailwind: `last:odd:col-span-2` lebih spesifik daripada `md:last:col-span-1`, jadi varian
+  layar lebar kalah. Pakai `max-md:last:odd:…` untuk membatasi ke layar kecil.
+- Playwright: `getByRole` mengabaikan elemen tersembunyi, tetapi `locator(...).first()` tidak
+  (di HP memilih `<li>` tersembunyi). Pakai `.filter({ visible: true })`. Tangkapan layar dialog
+  yang diambil langsung setelah dibuka tampak pudar karena animasi; tunggu sekitar 400 ms.
+- TypeScript tidak memeriksa atribut bertanda hubung (`aria-hidden`, `data-*`) pada komponen
+  buatan sendiri; komponen harus meneruskan `...props` supaya atributnya sampai ke elemen.
+- `gh api .../actions/runs` kadang mengembalikan kosong sesaat; tambahkan `2>&1` dan ulangi.
+- Mesin container bisa berganti di antara giliran (versi kernel berubah). Cek `git status`,
+  cabang, dan `node_modules` di awal giliran.
 
 ## 10. Gaya kerja pengguna
 

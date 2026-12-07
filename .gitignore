@@ -21,3 +21,6 @@ deploy/kunci/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Laporan Impeccable (critique) disimpan lokal, tidak di-commit.
+.impeccable/
