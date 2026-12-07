@@ -6,12 +6,14 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 
 ## 1. Posisi sekarang
 
-- **Selesai:** langkah 1.1 sampai 4.4 (fase 1, 2, 3 selesai penuh; fase 4 kurang 4.5).
-- **Commit terakhir:** `80315ad` (langkah 4.4), CI "Periksa NPR" hijau. Saat dokumen ini ditulis
-  `/api/health` menunjukkan `eb95625` (4.3); 4.4 menyusul lewat cron pembaruan otomatis.
-- **Berikutnya:** langkah 4.5 (status site di Remote pada layar laptop), lalu fase 5 sampai 8.
+- **Selesai:** semua langkah 1.1 sampai 7.4 dan fase 8 (pemeriksaan akhir).
+- **Commit kode terakhir:** `a617a82` (langkah 7.4), CI "Periksa NPR" hijau, terpasang di server
+  (`/api/health` = `a617a82`). Commit sesudahnya hanya dokumen (dipasang tanpa build).
+- **Critique ulang (fase 8, 7 Desember 2026): 28/40 (Good, batas bawah)**, dari 25/40 pada 4 Desember.
+  Ringkasan dan temuannya di bagian 8. Laporan lengkap di `.impeccable/critique/` (lokal, diabaikan
+  git; hilang bersama container).
 - **Tidak ada pekerjaan setengah jalan.** Semua sudah di-commit dan di-push ke `Rev-NPR-Tyio`.
-- Cabang lokal sesi ini bernama `Rev-NPR-Tyio` (dibuat dari `origin/Rev-NPR-Tyio`), jadi
+- Cabang lokal sesi bernama `Rev-NPR-Tyio` (dibuat dari `origin/Rev-NPR-Tyio`), jadi
   `git push origin HEAD:Rev-NPR-Tyio` tetap cara push yang dipakai.
 
 | Langkah | Isi | Commit | Uji browser | `test:api` |
@@ -257,34 +259,42 @@ dengan bawaan tidak ditulis. `go()` (pushState) ke halaman yang sama mengosongka
 - `PROMPT-UJI-BROWSER.md` diperbarui untuk `a617a82`, tetapi alur lengkapnya belum dijalankan ulang
   oleh agent browser.
 
-## 8. Langkah berikutnya
+## 8. Hasil fase 8 dan langkah berikutnya
 
-### 4.5 Status site di Remote pada layar laptop (S), langkah berikutnya
+**Critique ulang (Impeccable, dua penilai terpisah, server lokal dengan data demo di `a617a82`,
+1366×820 dan Pixel 7): 28/40.** Skor per heuristik: H1 3, H2 3, H3 3, H4 3, H5 3, H6 3, H7 2, H8 3,
+H9 3, H10 2. Temuan: 0 P0, 2 P1, 17 P2, 25 P3 (44). Laporan 4 Desember tidak tersedia, jadi tidak
+ada perbandingan per heuristik; penilai dan lingkungannya juga berbeda (lokal vs live).
 
-Dari `RENCANA-PERBAIKAN-UI.md`: di bawah 1660 px, kolom ringkas "Status" di Remote menampilkan
-kotak merah + "NPR aktif" (tautan ke NPR itu) atau kosong. Kolom lengkap di layar lebar tidak
-berubah. Data `npr_aktif_id/number/status` sudah ada di `/api/master`. Berkas: `src/pages/Master.tsx`;
-pakai `TautanDetail`. Uji baru di 1366 px: kolom Status tampil dan lebar kolom lain tidak
-bergeser; cek lama 1920 px (kolom Gangguan Terakhir) harus tetap lulus.
+Detektor: sumber 0 temuan (regex). Browser 3: line-length catatan "Cara hitung" SLA (benar, P3),
+side-tab menu sidebar aktif dan nested-cards kolom "Pilih File" (keduanya positif palsu).
 
-### Fase 5 sampai 8
+Masalah prioritas yang ditemukan (belum dikerjakan, menunggu keputusan pengguna):
 
-Lihat `RENCANA-PERBAIKAN-UI.md`. Ringkasnya: 5 (istilah dan teks), 6 (NPR Aktif di atas grafik, penanda status, ukuran huruf), 7
-(ubah Remote dan Customer, daftar NPR terbuka dengan saringan Aktif, pintasan "/" dan "N"), 8
-(pemeriksaan akhir, `/impeccable critique` ulang, perbarui dokumen serah terima).
+- **F1 (P1):** mencari NPR yang sudah Closed di `/npr` memberi 0 hasil karena saringan Aktif (akibat
+  7.3), dan tombol "Hapus Semua Filter" di empty state ikut menghapus kata kunci (`Npr.tsx` sekitar
+  baris 710, `setCari("")`). Perbaikan kecil: pertahankan kata kunci; tawarkan hasil di luar saringan.
+- **F2 (P1):** site yang termasuk Gamas aktif tidak diberi tanda di NPR (detail, daftar, Dashboard,
+  NPR Baru); kartu Gamas aktif paling bawah di Dashboard (F12); NPR site terdampak ditutup satu per
+  satu (F13).
+- **F6 (P2):** Kembali Online sebelum Mulai lolos ke dialog konfirmasi ("Durasi 0 menit"); server baru
+  menolak setelah dikonfirmasi. F7: bubble validasi browser berbahasa Inggris.
+- **F3, F4 (P2):** muat ulang latar yang gagal tidak memberi tanda; detail NPR tidak tahu tindakan rekan.
+- **F14, F26 (P2/P3):** SLA bulan berjalan di bawah target merah di Customer tetapi abu di Laporan SLA;
+  "NPR aktif" di Remote masih pil (`bg-rose-100`), bukan `Penanda` (tertinggal dari 4.5).
 
-Hal yang berubah sejak rencana ditulis dan perlu diperhatikan fase berikutnya:
+Temuan yang bertentangan dengan keputusan pengguna (jangan dikerjakan tanpa keputusan baru): F24 dan
+F25 (status Open/Pending/Closed dan tab "Problem", D-8), F19 (Site ID terkunci, K-6), F33 (teks login
+disengaja). F38 (mode gelap) dan F18 (koreksi tindakan) adalah fitur baru.
 
-- Pola tautan: gunakan `TautanDetail` dari `components/tabel.tsx`.
-- Uji yang membuka form yang sama (NPR Baru, form tindakan NPR) harus `sessionStorage.clear()`
-  dulu: draf disimpan tiap detik dan di CI yang lambat bisa terisi dari uji sebelumnya (pernah
-  menggagalkan CI `c49f879`).
-- 7.3 (`/npr` terbuka dengan saringan Aktif): daftar NPR sudah memakai `useFilterAlamat`; nilai
-  bawaan status ada di sana, dan "semua status" harus ditulis eksplisit di alamat (`?status=semua`).
-  Cek lama yang butuh halaman 2 (urut No. NPR) harus memakai `?status=semua`.
-- 7.4 (pintasan keyboard): pastikan tidak bentrok dengan kotak cari `CariSite` (combobox) dan dialog.
-- 5.2 dan 6.x menyentuh label "Jenis Gangguan"/"Status Remote" dan penanda status: beberapa uji
-  baru mencari teks label (`Pending oleh`, `Status Remote`, `Report Teknisi`); sesuaikan bila diganti.
+Pola yang tetap berlaku untuk pekerjaan berikutnya:
+
+- Pola tautan: `TautanDetail` dari `components/tabel.tsx`; penanda status: `Penanda` dan
+  `StatusBadge` dari `components/npr.tsx`.
+- Uji yang membuka form yang sama (NPR Baru, form tindakan NPR) harus `sessionStorage.clear()` dulu.
+- Uji yang butuh NPR Closed atau halaman 2 membuka `/npr?status=semua`.
+- Setiap cacat tata letak yang ditemukan lewat tangkapan layar diberi cek sendiri di
+  `uji-browser.cjs` (lihat bagian 9).
 
 ## 9. Pelajaran dari sesi ini (supaya tidak ditemukan ulang)
 

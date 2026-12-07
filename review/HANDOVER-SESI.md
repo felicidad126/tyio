@@ -1,30 +1,39 @@
 # Serah terima sesi Claude Code: NPR (Network Problem Report)
 
 Dokumen ini untuk sesi Claude Code berikutnya, supaya bisa melanjutkan tanpa membaca ulang
-percakapan lama. Keadaan per 28 November 2026 di branch `Rev-NPR-Tyio`. Server menjalankan
-commit `a7db2b6` (batas isian bersama), dipasang otomatis (build ulang) oleh cron pembaruan; lihat bagian 6.
+percakapan lama. Keadaan per 7 Desember 2026 di branch `Rev-NPR-Tyio`. Server menjalankan
+commit `a617a82` (akhir perbaikan UI/UX fase 1–7), dipasang otomatis (build ulang) oleh cron
+pembaruan; lihat bagian 6.
 
-## 0. Mulai di sini (serah terima terakhir: 28 November 2026, sekitar 11.00 WIB)
+## 0. Mulai di sini (serah terima terakhir: 7 Desember 2026)
 
 Tidak ada pekerjaan yang setengah jalan. Semua sudah di-commit, di-push, dan terpasang di server.
 
-**Perbaikan UI/UX hasil critique (4 Desember 2026) sedang berjalan.** Baca
-`review/HANDOVER-PERBAIKAN-UI.md` lebih dulu: posisi terakhir (langkah 1.1 sampai 3.3 selesai),
-cara push, cara uji, dan langkah berikutnya (3.4). Rencananya di `review/RENCANA-PERBAIKAN-UI.md`.
+**Perbaikan UI/UX hasil critique (4 Desember 2026) selesai: fase 1–8, 31 langkah.** Critique ulang
+pada 7 Desember memberi **28/40** (dari 25/40). Rincian langkah, commit, uji, penyimpangan, temuan
+critique yang tersisa, dan pelajarannya ada di `review/HANDOVER-PERBAIKAN-UI.md`; rencananya di
+`review/RENCANA-PERBAIKAN-UI.md`. Temuan baru yang paling penting (belum dikerjakan, menunggu
+keputusan pengguna) ada di bagian 8 dokumen itu dan di bagian 7 di bawah.
 
 **Langkah pertama sesi baru:**
 
 1. `git fetch origin Rev-NPR-Tyio && git status -sb`. Harus di branch `Rev-NPR-Tyio` dan sama
-   dengan `origin`. Saat serah terima, HEAD = commit "Catat pembuatan ulang PDF panduan di
-   serah terima" (atau yang lebih baru dari sesi lain).
-2. `curl -s https://kp.helonoia.com/api/health`. Saat serah terima: versi = `a7db2b6`. Commit
+   dengan `origin` (sesi bisa dimulai di branch bawaan `claude/...`; lihat
+   `HANDOVER-PERBAIKAN-UI.md` bagian 3 untuk cara pindah dan push).
+2. `curl -s https://kp.helonoia.com/api/health`. Saat serah terima: versi = `a617a82`. Commit
    dokumen sesudahnya dipasang tanpa build, jadi versinya tetap.
-3. Cek CI terakhir: `mcp__github__actions_list`, `list_workflow_runs`, `resource_id: npr.yml`,
-   branch `Rev-NPR-Tyio`. Run #1–#22 hijau, kecuali #12 yang dibatalkan push berikutnya
-   (`cancel-in-progress`, wajar). Run #23 (PDF dibuat ulang) masih berjalan dan run untuk
-   commit serah terima ini belum dicek saat menulis. Bila #23 dibatalkan oleh push sesudahnya,
-   itu wajar: run commit serah terima memeriksa isi yang sama.
+3. Cek CI terakhir lewat REST (alat MCP github sering gagal tersambung):
+   `gh api "repos/felicidad126/tyio/actions/runs?branch=Rev-NPR-Tyio&per_page=1"`. Semua commit
+   fase 1–8 hijau.
 4. Tanyakan pengguna apa yang ingin dikerjakan.
+
+**Selesai di sesi 5–7 Desember 2026:** perbaikan UI/UX langkah 3.4 sampai 7.4 dan fase 8 (commit
+`b20d5b5` sampai `a617a82`, lalu dokumen). Antara lain: muat ulang otomatis 60 detik, galat di form
+dan draf, Gamas Baru dengan saringan, NPR aktif per site di Gamas, SLA "Sementara", "sejak …" di TT,
+kolom Status di Remote, istilah ("NPR Dibuat", "Kondisi Remote", "Site Terdampak"), NPR Aktif di atas
+grafik, `Penanda` dan `Ringkasan` seragam, Open berongga, huruf 14/13/12 px, Ubah Remote dan Customer
+(server dan tampilan), `/npr` dengan saringan Aktif, pintasan "/" dan "N". Uji browser 159/159,
+`test:api` 60/60, CI hijau di setiap commit, setiap versi kode terpasang di server.
 
 **Sesi Claude lain juga push ke branch ini** (diagram laporan KP: `review/DIAGRAM-NPR.md`,
 `review/gambar/diagram/`). Selalu `git fetch` sebelum mengedit dokumen bersama, terutama berkas
@@ -351,6 +360,15 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
   ```
 
 ## 7. Yang belum selesai atau perlu dicek
+
+**Dari perbaikan UI/UX (5–7 Desember 2026).** Daftar lengkap di `HANDOVER-PERBAIKAN-UI.md` bagian 7
+(belum diuji) dan bagian 8 (temuan critique ulang). Yang terpenting:
+- Critique ulang menemukan 2 P1 yang belum dikerjakan: F1 (mencari NPR Closed di `/npr` memberi 0
+  hasil karena saringan Aktif, dan tombol empty state menghapus kata kunci) dan F2 (site dalam Gamas
+  aktif tidak diberi tanda di NPR). Menunggu keputusan pengguna.
+- `PROMPT-UJI-BROWSER.md` sudah disesuaikan dengan `a617a82`, tetapi alur lengkapnya belum dijalankan
+  ulang oleh agent browser.
+- Tampilan di HP sungguhan belum dilihat (hanya emulasi Pixel 7).
 
 Pemeriksaan berikut dulu tertunda karena data di server masih kosong. Semuanya sudah lulus di
 server lokal (`uji-browser.cjs`) dan **di kp.helonoia.com dengan data demo** (laporan agent
