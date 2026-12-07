@@ -39,11 +39,12 @@ import {
   KepalaUrut,
   Toolbar,
   urutkan,
-  useUrut,
+  useUrutAlamat,
   type Chip,
 } from "@/components/tabel";
+import { useNilaiAlamat } from "@/lib/alamat";
 import { useApp } from "@/lib/app";
-import type { Akun } from "@/lib/tipe";
+import { labelJenis, type Akun } from "@/lib/tipe";
 import { useMuat } from "@/useMuat";
 import { cn } from "@/lib/utils";
 import { BATAS } from "../../shared/batas";
@@ -193,15 +194,32 @@ export function PenggunaPage() {
   const data = useMuat<{ users: Akun[] }>("/api/users", api, versi);
   const [form, setForm] = useState<Form | null>(null);
   const [peranBaru, setPeranBaru] = useState("helpdesk");
-  const [cari, setCari] = useState("");
-  const [peran, setPeran] = useState("semua");
-  const [status, setStatus] = useState("semua");
-  const [urut, gantiUrut] = useUrut<Kolom>({ kolom: "status", arah: "naik" }, [
-    "npr",
-    "tt",
-    "bulanIni",
-    "aktivitas",
+  // Cari, filter, dan urutan tersimpan di alamat (/pengguna?peran=admin).
+  const [cari, setCari] = useNilaiAlamat("q");
+  const [peran, setPeran] = useNilaiAlamat("peran", "semua", [
+    "semua",
+    "admin",
+    "helpdesk",
   ]);
+  const [status, setStatus] = useNilaiAlamat("status", "semua", [
+    "semua",
+    "aktif",
+    "nonaktif",
+  ]);
+  const [urut, gantiUrut] = useUrutAlamat<Kolom>(
+    { kolom: "status", arah: "naik" },
+    ["npr", "tt", "bulanIni", "aktivitas"],
+    [
+      "nama",
+      "username",
+      "peran",
+      "status",
+      "npr",
+      "tt",
+      "bulanIni",
+      "aktivitas",
+    ],
+  );
 
   const semua = useMemo(
     () =>
@@ -285,6 +303,7 @@ export function PenggunaPage() {
           cari={cari}
           onCari={setCari}
           placeholder="Cari Nama atau Username"
+          placeholderPendek="Cari Pengguna"
           jumlahFilter={chip.length}
           onHapusFilter={hapusFilter}
         >
@@ -336,7 +355,7 @@ export function PenggunaPage() {
             <div className="hidden overflow-x-auto md:block">
               {/* Kolom berlebar tetap; Tindakan Terakhir (isi teks) mengisi sisa
                   ruang. Layar ≥1536 px menampilkan dua kolom angka tambahan. */}
-              <table className="w-full min-w-[960px] table-fixed text-[13px]">
+              <table className="w-full min-w-[960px] table-fixed text-[14px]">
                 <colgroup>
                   {/* ≥1880 px: kolom diperlebar merata supaya sisa ruang tidak
                       menumpuk di satu tempat. */}
@@ -435,7 +454,7 @@ export function PenggunaPage() {
                         {u.ak.terakhir ? (
                           <>
                             <div>
-                              {u.ak.terakhir.jenis}{" "}
+                              {labelJenis(u.ak.terakhir.jenis)}{" "}
                               <span className="text-muted-foreground">
                                 · {u.ak.terakhir.ref}
                               </span>
@@ -489,7 +508,7 @@ export function PenggunaPage() {
                     <div className="mt-1.5 text-xs text-muted-foreground tabular-nums">
                       {u.ak.npr} NPR dicatat ·{" "}
                       {u.ak.terakhir
-                        ? `terakhir ${u.ak.terakhir.jenis}, ${waktu(u.ak.terakhir.at)}`
+                        ? `terakhir ${labelJenis(u.ak.terakhir.jenis)}, ${waktu(u.ak.terakhir.at)}`
                         : "belum ada tindakan"}
                     </div>
                   </div>

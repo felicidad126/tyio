@@ -1,26 +1,63 @@
 # Serah terima sesi Claude Code: NPR (Network Problem Report)
 
 Dokumen ini untuk sesi Claude Code berikutnya, supaya bisa melanjutkan tanpa membaca ulang
-percakapan lama. Keadaan per 28 November 2026 di branch `Rev-NPR-Tyio`. Server menjalankan
-commit `a7db2b6` (batas isian bersama), dipasang otomatis (build ulang) oleh cron pembaruan; lihat bagian 6.
+percakapan lama. Keadaan per 7 Desember 2026 di branch `Rev-NPR-Tyio`. Server menjalankan
+commit `071b34a` (perbaikan UI/UX fase 1–8, 21 temuan critique ulang, dan dokumen aplikasi untuk
+pengiriman), dipasang otomatis (build ulang) oleh cron pembaruan; lihat bagian 6.
 
-## 0. Mulai di sini (serah terima terakhir: 28 November 2026, sekitar 11.00 WIB)
+## 0. Mulai di sini (serah terima terakhir: 7 Desember 2026)
 
 Tidak ada pekerjaan yang setengah jalan. Semua sudah di-commit, di-push, dan terpasang di server.
+**Perbaikan (P-3) dan pengiriman source code (P-4) selesai.** Belum ada permintaan berikutnya;
+tanyakan pengguna (mis. tanggapan penerima ZIP, panduan PDF, atau critique ulang).
+
+**Perbaikan UI/UX hasil critique (4 Desember 2026) selesai: fase 1–8, 31 langkah.** Critique ulang
+pada 7 Desember memberi **28/40** (dari 25/40). Rincian langkah, commit, uji, penyimpangan, temuan
+critique yang tersisa, dan pelajarannya ada di `review/HANDOVER-PERBAIKAN-UI.md`; rencananya di
+`review/RENCANA-PERBAIKAN-UI.md`. Temuan baru yang paling penting (belum dikerjakan, menunggu
+keputusan pengguna) ada di bagian 8 dokumen itu dan di bagian 7 di bawah.
+
+**Arah sekarang (P-3, 7 Desember 2026): hanya perbaikan, tanpa fitur baru; setelah selesai, source
+code dikirim ke user.** Semua perbaikan dari critique ulang sudah selesai (21 dari 44 temuan; sisanya
+fitur baru atau perlu keputusan pengguna). **ZIP source code sudah dibuat, diuji, dan dikirim**
+(P-4): `npr-source-9522adc.zip`, isi `monitoring-vsat/` di folder `npr/`, dikirim ke pengguna
+lewat percakapan (tidak di-commit; folder scratch hilang bersama container). Penerima akan
+mengunggahnya ke GitHub miliknya dan mungkin memasangnya di server sungguhan. Cara membuat ulang
+dan apa yang sengaja tidak ikut ada di bagian 7 "ZIP pengiriman". Bila kode berubah lagi, buat ZIP
+baru dari commit terbaru dan perbarui `monitoring-vsat/HASIL-PEMERIKSAAN.md`.
 
 **Langkah pertama sesi baru:**
 
 1. `git fetch origin Rev-NPR-Tyio && git status -sb`. Harus di branch `Rev-NPR-Tyio` dan sama
-   dengan `origin`. Saat serah terima, HEAD = commit "Catat pembuatan ulang PDF panduan di
-   serah terima" (atau yang lebih baru dari sesi lain).
-2. `curl -s https://kp.helonoia.com/api/health`. Saat serah terima: versi = `a7db2b6`. Commit
-   dokumen sesudahnya dipasang tanpa build, jadi versinya tetap.
-3. Cek CI terakhir: `mcp__github__actions_list`, `list_workflow_runs`, `resource_id: npr.yml`,
-   branch `Rev-NPR-Tyio`. Run #1–#22 hijau, kecuali #12 yang dibatalkan push berikutnya
-   (`cancel-in-progress`, wajar). Run #23 (PDF dibuat ulang) masih berjalan dan run untuk
-   commit serah terima ini belum dicek saat menulis. Bila #23 dibatalkan oleh push sesudahnya,
-   itu wajar: run commit serah terima memeriksa isi yang sama.
+   dengan `origin` (sesi bisa dimulai di branch bawaan `claude/...`; lihat
+   `HANDOVER-PERBAIKAN-UI.md` bagian 3 untuk cara pindah dan push).
+2. `curl -s https://kp.helonoia.com/api/health`. Saat serah terima: versi = `071b34a` (commit
+   dokumen sesudah kode terakhir `03c7f88` dan dokumen aplikasi `9522adc`; versi adalah HEAD saat
+   build). Commit yang hanya mengubah berkas di luar `monitoring-vsat/` dipasang tanpa build, jadi
+   versinya tetap.
+3. Cek CI terakhir lewat REST (alat MCP github sering gagal tersambung):
+   `gh api "repos/felicidad126/tyio/actions/runs?branch=Rev-NPR-Tyio&per_page=1"`. Semua commit
+   fase 1–8 hijau.
 4. Tanyakan pengguna apa yang ingin dikerjakan.
+
+**Selesai di sesi 5–7 Desember 2026:** perbaikan UI/UX langkah 3.4 sampai 7.4 dan fase 8 (commit
+`b20d5b5` sampai `a5c338e`, ditambah commit dokumen). Antara lain: muat ulang otomatis 60 detik, galat di form
+dan draf, Gamas Baru dengan saringan, NPR aktif per site di Gamas, SLA "Sementara", "sejak …" di TT,
+kolom Status di Remote, istilah ("NPR Dibuat", "Kondisi Remote", "Site Terdampak"), NPR Aktif di atas
+grafik, `Penanda` dan `Ringkasan` seragam, Open berongga, huruf 14/13/12 px, Ubah Remote dan Customer
+(server dan tampilan), `/npr` dengan saringan Aktif, pintasan "/" dan "N", critique ulang (28/40)
+dan perbaikan F1 (cari NPR Closed dari daftar yang tersaring Aktif), lalu F14 dan F26 (satu aturan
+warna SLA bulan berjalan, penanda "NPR aktif" di Remote), lalu F6 dan F7 (waktu diperiksa di browser
+sebelum dikirim, pesan wajib-isi berbahasa Indonesia di bawah isian), lalu F3 dan F4 (tanda "Gagal
+memperbarui" bila muat ulang otomatis gagal, pemberitahuan tindakan baru di detail NPR), lalu F5,
+F10, F11 (judul tab dan breadcrumb berisi nomor, waktu dan pelaku tindakan terakhir di daftar NPR,
+daftar Aktif berurut seperti Dashboard). Lalu semua perbaikan sisa critique ulang sesuai P-3:
+F16, F17, F41 (sesi utama) dan F12, F21, F22, F27, F29, F36, F37, F44 (empat sub-agent paralel,
+digabung dengan cherry-pick; catatan caranya di `HANDOVER-PERBAIKAN-UI.md` bagian 3). Uji browser
+205/205, `test:api` 61/61, CI hijau, versi kode terakhir terpasang di server. Lalu pengiriman
+source code (P-4): dokumen aplikasi diperbarui (`9522adc`: README, PANDUAN-MULAI, PASANG-SERVER
+dibuat umum, HASIL-PEMERIKSAAN), ZIP dibuat dari commit itu dan diuji dari salinan bersih (install,
+build, setup, data dummy, start, uji browser 205/205, `test:api` 61/61), lalu dikirim.
 
 **Sesi Claude lain juga push ke branch ini** (diagram laporan KP: `review/DIAGRAM-NPR.md`,
 `review/gambar/diagram/`). Selalu `git fetch` sebelum mengedit dokumen bersama, terutama berkas
@@ -123,9 +160,10 @@ per halaman (43 halaman A4, tiap gambar muat satu halaman).
 ## 2. Aturan wajib (dari pengguna)
 
 1. **Branch:**
-   - Kerjakan hanya di branch `Rev-NPR-Tyio`.
-   - Jangan merge ke `main` dan jangan membuat pull request.
-   - Jangan mengubah `main` atau branch lain. Branch ini harus tetap terpisah.
+   - Kerjakan hanya di branch `Rev-NPR-Tyio`; server memasang dari branch ini.
+   - `main` hanya disamakan dengan `Rev-NPR-Tyio` lewat merge (lalu push ke `main`) bila pengguna
+     memintanya (P-5). Jangan membuat pull request.
+   - Jangan mengubah branch lain.
 2. **Data rahasia:** repo ini publik.
    - Jangan menulis password, isi cookie, atau ID database asli di kode, dokumen, atau prompt.
      ID D1 di `wrangler.jsonc` sengaja diisi `ISI_ID_DATABASE`.
@@ -163,7 +201,14 @@ per halaman (43 halaman A4, tiap gambar muat satu halaman).
 | P-2 | 27 November 2026. Data demo dibutuhkan sampai penilaian KP selesai. Di server: dibiarkan apa adanya (tidak disegarkan, termasuk tindakan percobaan tim) dan tidak dihapus sampai penilaian selesai; data asli belum dicatat selama itu. Konsekuensi yang sudah dijelaskan ke pengguna: grafik "NPR Masuk per Hari" (7 hari) kosong mulai sekitar 4 Desember bila tidak ada NPR baru, dan durasi NPR aktif terus bertambah. Di ZIP: `MULAI-WINDOWS.cmd` langsung menyiapkan mode server Node dengan data demo lengkap (lihat bagian 7) |
 | P-1 | 27 November 2026, menggantikan X-02 bagian kategori. Pending hanya **Pending TM** (provider) dan **Pending Customer**. NPR baru langsung Pending TM, karena web ini milik TM. Pending Customer hanya bila penyebabnya di luar jaringan dan ada bukti pengecekan teknisi, mis. arah antena terhalang gedung atau pohon. Bukti cukup diingatkan di form, tidak diwajibkan sistem. Aturan SLA tetap: hanya NPR dengan TT Maintenance. "Reposisi Antena" yang biasa diajukan customer cukup ditulis di catatan, tidak jadi pilihan baru |
 
-Rincian keputusan ada di `review/RENCANA-REVISI.md`. Temuan review ada di `review/REVIEW-NPR.md`.
+| K-1–K-6 | 4 Desember 2026, untuk perbaikan UI/UX hasil critique (`RENCANA-PERBAIKAN-UI.md`). K-1: isian pertama NPR Baru berupa kotak cari site; Customer dan Jarkom terisi dari site. K-2: NPR Aktif di atas grafik di Dashboard (membalik `e60a767`). K-3: ukuran huruf 14/13/12 px. K-4: F6, F25, F36 ikut dikerjakan (Ubah Remote/Customer, daftar NPR dibuka dengan saringan Aktif, pintasan keyboard). K-5: tanpa migrasi; menonaktifkan remote ditunda. K-6: Site ID, customer pemilik remote, dan kode customer tidak bisa diubah |
+
+| P-3 | 7 Desember 2026. Tidak menambah fitur baru; yang dikerjakan hanya perbaikan aplikasi NPR. Setelah perbaikan selesai, source code dikirim ke user. Daftar perbaikan yang tersisa dan persiapan pengiriman ada di `HANDOVER-PERBAIKAN-UI.md` bagian 8 |
+| P-5 | 7 Desember 2026, menggantikan aturan "jangan merge ke `main`". Atas permintaan pengguna, `Rev-NPR-Tyio` digabung ke `main` (commit merge, isi `main` sama dengan `Rev-NPR-Tyio`) dan di-push, supaya halaman repo dan "Download ZIP" GitHub memakai versi terbaru. Pengembangan tetap di `Rev-NPR-Tyio`; `main` disamakan lagi hanya bila pengguna meminta. Workflow lama `ci.yml` berjalan di `main` dan gagal di langkah Lint sejak PR #20: `pnpm lint` proyek lama ikut membaca `monitoring-vsat/eslint.config.js` dan tidak menemukan `eslint-plugin-react-hooks`. Tidak diperbaiki (proyek lama, di luar P-3); `npr.yml` hanya untuk `Rev-NPR-Tyio` |
+| P-4 | 7 Desember 2026, pengiriman source code. Penerima mengunggahnya ke GitHub miliknya sendiri, butuh ZIP, dan nanti mungkin memasang di server sungguhan. Isi: ZIP dari commit terakhir, isi `monitoring-vsat/` saja (folder `npr/`), tanpa dua skrip pembaruan otomatis server ini; data dummy lewat `npm run demo`. Panduan PDF tidak disertakan. HASIL-PEMERIKSAAN.md, PANDUAN-MULAI.md, dan PASANG-SERVER.md diperbarui (PASANG-SERVER.md dibuat umum) |
+
+Rincian keputusan ada di `review/RENCANA-REVISI.md` (D-, T-, P-) dan `review/RENCANA-PERBAIKAN-UI.md`
+(K-). Temuan review ada di `review/REVIEW-NPR.md`.
 
 ## 4. Peta kode `monitoring-vsat/`
 
@@ -224,20 +269,26 @@ Catatan perilaku:
 `Rev-NPR-Tyio`. Isinya: `tsc -b`, lint, Prettier (`src`, `server`, `review/uji`), shellcheck dan
 `uji-perbarui-otomatis.sh`, build (gagal bila ada berkas JS tampilan di atas 500 KB), server uji
 dengan data demo, `uji-browser.cjs`, `test:api`, lalu build image Docker dan cek `/api/health`. Ringkasan hasil uji ada di halaman run. Setelah push,
-cek hasilnya (`mcp__github__actions_list`, `branch: Rev-NPR-Tyio`). Server hanya memasang commit
+cek hasilnya (alat MCP github sering gagal tersambung; `gh api` REST berfungsi, lihat
+`HANDOVER-PERBAIKAN-UI.md` bagian 3 untuk loop cek CI dan versi). Server hanya memasang commit
 yang job ini lulus, jadi **jangan mengganti nama job** tanpa mengganti `NAMA_CEK` di
 `perbarui-otomatis.sh`. Workflow proyek lama `ci.yml` dimatikan untuk branch ini lewat
 `branches-ignore`; dulu selalu gagal di branch ini karena memeriksa proyek lama. Run pertama
 (commit `fe417ad`, 27 November 2026) lulus dalam 2 menit 40 detik: uji browser 38/38, `test:api`
 49/49, image Docker sehat dengan versi commit. Sejak `6f8da70`: uji browser 53/53, `test:api` 51/51.
+Sejak `a617a82` (7 Desember 2026, akhir perbaikan UI/UX fase 1–7): uji browser 159/159,
+`test:api` 60/60. Sejak `f82c88d` (7 Desember, perbaikan F1 critique ulang): uji browser
+161/161, `test:api` 60/60. Sejak `795c605` (F14, F26): 164/164. Sejak `f05db06` (F6, F7): 168/168.
+Sejak `bebda6a` (F3, F4): 170/170. Sejak `a5c338e` (F5, F10, F11): 173/173. Sejak `03c7f88`
+(kelompok perbaikan P-3: F12–F44): uji browser **205/205**, `test:api` **61/61**.
 
 Pemeriksaan yang sama bisa dijalankan lokal dari folder `monitoring-vsat/`:
 
 ```bash
-npx tsc -b && npm run lint && npx prettier --check src
+npx tsc -b && npm run lint && npx prettier --check src server worker scripts ../review/uji
 npm run build && npm run build:server
 npm run setup                     # database lokal wrangler
-TEST_BASE_URL=http://127.0.0.1:3100 TEST_USERNAME=<admin> TEST_PASSWORD=<sandi> npm run test:api   # harus 51/51
+TEST_BASE_URL=http://127.0.0.1:3100 TEST_USERNAME=<admin> TEST_PASSWORD=<sandi> npm run test:api   # harus 61/61
 ```
 
 Server lokal untuk uji, dengan database uji yang terpisah:
@@ -255,22 +306,27 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
   ```bash
   DB_PATH=<folder-uji>/npr.sqlite node dist/server/demo.js   # data demo, sebelum test:api
   TEST_BASE_URL=http://127.0.0.1:3100 TEST_USERNAME=<admin> TEST_PASSWORD=<sandi> \
-    UJI_OUT=<folder-hasil> node ../review/uji/uji-browser.cjs   # harus 53/53
+    UJI_OUT=<folder-hasil> node ../review/uji/uji-browser.cjs   # harus 205/205
   ```
 
   `uji-browser.cjs` memeriksa urut No. NPR dan Status, filter `kondisi` (termasuk urutan dan
   panah saat dibuka dari Dashboard), link `/npr/<id>` di tab baru dan tanpa sesi, PDF TT dan
   Gamas, `/sla?bulan=…` lalu F5, durasi di bawah 1 jam, riwayat "jam oleh nama", kolom
   Gangguan Terakhir di Remote (1920 px), kategori pending hanya TM atau Customer beserta
-  pengingat Pending Customer (laptop dan HP, form tidak dikirim), grafik Dashboard di atas NPR
-  Aktif (1366 dan 1920 px), berkas halaman yang hilang (chunk SLA diblokir: unduhan latar tidak
+  pengingat Pending Customer (laptop dan HP, form tidak dikirim), NPR Aktif di atas grafik
+  Dashboard (1366 dan 1920 px, dibalik di langkah 6.1), berkas halaman yang hilang (chunk SLA diblokir: unduhan latar tidak
   memuat ulang, membuka halaman memuat ulang sekali lalu pesan), paket C review UI/UX (warna
   durasi, filter Aktif, tombol × pencarian, konfirmasi Batal, `tel:` PIC, dropdown bernama, Pending
   kosong di NPR Closed, durasi di kartu HP, Data Site di HP), serta kartu di HP. Tangkapan layar
   dan PDF disimpan di `UJI_OUT`. Durasi memakai spasi tak terpisah (`\u00a0`) antara angka dan
   satuan; di regex uji pakai `\s`, bukan spasi biasa.
-- **Hasil terakhir (27 November 2026, `6f8da70`):**
-  - `uji-browser.cjs` 53/53 di atas data demo, tanpa galat konsol, lalu `test:api` 51/51.
+  Sejak perbaikan UI/UX (5–7 Desember 2026) skrip ini juga memeriksa setiap langkah fase 1–7; daftar
+  fungsinya di `HANDOVER-PERBAIKAN-UI.md` bagian 5. **Selalu pakai database baru dengan data demo
+  untuk setiap putaran**, jalankan `uji-browser.cjs` dulu baru `test:api`, dan buka daftar NPR yang
+  butuh NPR Closed atau halaman 2 dengan `/npr?status=semua` (sejak 7.3 `/npr` menyaring Aktif).
+- **Hasil terakhir (7 Desember 2026, `03c7f88`, kelompok perbaikan P-3 critique ulang):**
+  - `uji-browser.cjs` 205/205 di atas data demo, tanpa galat konsol, lalu `test:api` 61/61.
+    CI "Periksa NPR" hijau untuk setiap commit fase 1–7.
   - Uji lengkap dan uji alamat sesi lalu (31/32 dan 21/21) skripnya hilang bersama container.
     Sebagian besar isinya sekarang tercakup di `uji-browser.cjs`.
 - **Folder `server/` tidak dicek `tsc -b`** (tidak ada di tsconfig mana pun, hanya di-build
@@ -288,9 +344,13 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
 - **Container:** `npr-kp-app-1`.
 - **Folder:** `/opt/monitoring-vsat`, dengan `docker-compose.yml` di `monitoring-vsat/`.
 - **Volume data:** `npr-kp_npr-data`, dipasang di `/data`. Cadangan disimpan di `/data/cadangan/`.
-- **Commit yang berjalan:** `6f8da70`, sehat. Dipasang otomatis 27 November 2026 pukul 03.55
-  WIB, 4 menit setelah CI hijau. Pemasangan otomatis dengan build pertama: `e60a767` pukul 03.00
-  WIB. Sebelumnya `dc554a4`
+- **Commit yang berjalan:** `071b34a` (kode `03c7f88` ditambah dokumen), sehat, terpasang
+  otomatis 7 Desember 2026; sebelumnya `0227d88` (kode `03c7f88`), `a5c338e` (F5, F10, F11),
+  `bebda6a` (F3, F4), `f05db06` (F6, F7), `795c605` (F14,
+  F26), `f82c88d` (F1). Semua commit perbaikan UI/UX
+  5–7 Desember dipasang otomatis oleh cron, sekitar 3–6 menit setelah CI hijau, tanpa migrasi.
+  Sebelumnya `6f8da70` dipasang otomatis 27 November 2026 pukul 03.55 WIB. Pemasangan otomatis
+  dengan build pertama: `e60a767` pukul 03.00 WIB. Sebelumnya `dc554a4`
   dipasang manual lewat agent pukul 02.30 WIB karena migrasi `0003` (cadangan
   `npr-20261127-0230.sqlite`).
 - **Cek dari sesi Claude:** `curl -s https://kp.helonoia.com/api/health` bisa dijalankan dari
@@ -336,6 +396,18 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
   ```
 
 ## 7. Yang belum selesai atau perlu dicek
+
+**Dari perbaikan UI/UX (5–7 Desember 2026).** Daftar lengkap di `HANDOVER-PERBAIKAN-UI.md` bagian 7
+(belum diuji) dan bagian 8 (temuan critique ulang). Yang terpenting:
+- Critique ulang (28/40) menemukan 44 temuan; 21 sudah diperbaiki (F1, F3, F4, F5, F6, F7, F10,
+  F11, F12, F14, F16, F17, F21, F22, F26, F27, F29, F36, F37, F41, F44). Sisanya fitur baru (tidak
+  dikerjakan, P-3), termasuk P1 F2 (site dalam Gamas aktif tidak diberi tanda di NPR), atau perlu
+  keputusan pengguna (F8, F39). Rinciannya di `HANDOVER-PERBAIKAN-UI.md` bagian 8.
+- Panduan PDF (`PANDUAN-PENGGUNAAN-NPR.pdf`) masih versi 28 November dan tidak ikut dikirim (P-4).
+- `MULAI-WINDOWS.cmd` belum pernah dijalankan di Windows sungguhan.
+- `PROMPT-UJI-BROWSER.md` sudah disesuaikan dengan `03c7f88`, tetapi alur lengkapnya belum dijalankan
+  ulang oleh agent browser.
+- Tampilan di HP sungguhan belum dilihat (hanya emulasi Pixel 7).
 
 Pemeriksaan berikut dulu tertunda karena data di server masih kosong. Semuanya sudah lulus di
 server lokal (`uji-browser.cjs`) dan **di kp.helonoia.com dengan data demo** (laporan agent
@@ -387,6 +459,22 @@ nama bank fiktif):
   `npm start`. Tiap langkahnya diuji di Linux dari salinan bersih; berkas `.cmd`-nya sendiri
   belum dijalankan di Windows. Mode pengembang (`npm run setup` + `npm run dev`, port 5173)
   memakai database Cloudflare lokal terpisah yang hanya berisi 3 bank dan 6 site.
+- **ZIP pengiriman (P-4, 7 Desember 2026):** berbeda dari ZIP penilai di atas, isinya hanya
+  aplikasi, siap dijadikan repo sendiri. Dibuat dari commit terakhir (folder teratas `npr/`):
+
+  ```bash
+  C=$(git rev-parse --short=7 HEAD); K=<folder-kerja>; mkdir -p $K/isi
+  git archive --format=tar --prefix=npr/ HEAD:monitoring-vsat | tar -x -C $K/isi
+  rm $K/isi/npr/scripts/perbarui-otomatis.sh $K/isi/npr/scripts/uji-perbarui-otomatis.sh
+  (cd $K/isi && zip -qr -X ../npr-source-$C.zip npr)
+  ```
+
+  Dua skrip itu dibuang karena terikat ke repo ini (`REPO_DIR/monitoring-vsat`, branch
+  `Rev-NPR-Tyio`, job "Periksa NPR"); PASANG-SERVER.md memakai pembaruan manual. `MULAI-WINDOWS.cmd`
+  tetap CRLF (tersimpan begitu di git). Diuji dari salinan bersih: `npm install`, build,
+  `setup:server`, `npm run demo`, `npm start` di port lain, lalu `uji-browser.cjs` dan `test:api`
+  terhadap server itu. `npr-source-9522adc.zip` (400 KB, 89 berkas) dikirim ke pengguna lewat
+  percakapan, tidak di-commit.
 - `--hapus` menghapus data demo saja (dikenali dari kode + nama customer demo), menyetel ulang
   penghitung nomor, dan membiarkan akun serta data lain. Gamas campuran hanya kehilangan site
   demonya. Dijalankan di server setelah penilaian KP selesai, sebelum data asli dicatat (P-2).

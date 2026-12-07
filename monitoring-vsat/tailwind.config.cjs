@@ -4,6 +4,11 @@ module.exports = {
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
+      // Langkah 6.4 (K-3): teks 12 px terlalu kecil. text-xs dipakai untuk
+      // baris kedua, keterangan, dan kepala tabel, jadi dinaikkan ke 13 px.
+      fontSize: {
+        xs: ["0.8125rem", { lineHeight: "1.125rem" }],
+      },
       colors: {
         navy: {
           DEFAULT: "#032459",

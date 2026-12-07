@@ -1,10 +1,4 @@
-import {
-  Suspense,
-  useCallback,
-  useEffect,
-  useState,
-  type MouseEvent,
-} from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import {
   BarChart3,
   Building2,
@@ -20,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { hapusSemuaDraf } from "@/lib/draf";
 import { Toaster } from "@/components/ui/sonner";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import {
@@ -30,7 +25,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { AppCtx, type AppState, type Page } from "@/lib/app";
+import { AppCtx, type AppState, type NamaDetail, type Page } from "@/lib/app";
+import { ikutiTautan, Kbd } from "@/components/tabel";
+import { pasangValidasiIsian } from "@/lib/validasi";
 import { keAlamat, lokasiSekarang, type Lokasi } from "@/lib/alamat";
 import type { User } from "@/lib/tipe";
 import { cn } from "@/lib/utils";
@@ -161,7 +158,7 @@ function Navigasi({
         if (!item.length) return null;
         return (
           <div key={g.grup}>
-            <div className="mb-1.5 px-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+            <div className="mb-1.5 px-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-slate-400">
               {g.grup}
             </div>
             <ul className="space-y-0.5">
@@ -213,7 +210,16 @@ function KakiSidebar() {
   );
 }
 
-function Breadcrumb({ page, go }: { page: Page; go: (p: Page) => void }) {
+function Breadcrumb({
+  page,
+  go,
+  nama,
+}: {
+  page: Page;
+  go: (p: Page) => void;
+  /** Nama halaman detail (mis. nomor NPR) menggantikan "Detail". */
+  nama?: string;
+}) {
   const induk = indukHalaman[page];
   const garis = (
     <span className="mx-1.5 text-border" aria-hidden>
@@ -243,21 +249,10 @@ function Breadcrumb({ page, go }: { page: Page; go: (p: Page) => void }) {
         aria-current="page"
         className="truncate font-medium text-foreground"
       >
-        {judulHalaman[page]}
+        {nama ?? judulHalaman[page]}
       </span>
     </nav>
   );
-}
-
-/**
- * Klik biasa pada tautan menu: pindah halaman tanpa memuat ulang. Ctrl/Cmd/
- * Shift atau klik tengah dibiarkan ke browser (buka di tab atau jendela baru).
- */
-function ikutiTautan(e: MouseEvent<HTMLAnchorElement>, pindah: () => void) {
-  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
-    return;
-  e.preventDefault();
-  pindah();
 }
 
 /** Lokasi awal dari alamat; alamat yang tidak dikenal kembali ke Dashboard. */
@@ -285,6 +280,18 @@ export default function App() {
   const [gantiPassword, setGantiPassword] = useState(false);
   const [versi, setVersi] = useState(0);
   const [sibuk, setSibuk] = useState(false);
+  const [galatSimpan, setGalatSimpan] = useState({ pesan: "", di: "" });
+  // Nama detail yang dilaporkan halaman detail (F5); dipakai bila id-nya cocok.
+  const [namaDetail, setNamaDetail] = useState<NamaDetail | null>(null);
+  const namaKini =
+    (page === "npr-detail" || page === "gamas-detail") &&
+    namaDetail &&
+    namaDetail.param === param
+      ? namaDetail
+      : null;
+  const lokasiKini = `${page}/${param ?? ""}`;
+  // Galat simpan hanya berlaku untuk halaman tempat galat itu terjadi.
+  const galatForm = galatSimpan.di === lokasiKini ? galatSimpan.pesan : "";
 
   // Dibungkus useCallback supaya tetap sama di setiap render dan aman
   // dipakai sebagai dependensi useEffect.
@@ -360,11 +367,56 @@ export default function App() {
 
   useUnduhSemuaHalaman(!!user);
 
-  // Judul tab mengikuti halaman, mis. "NPR Baru | PT. Tangara Mitrakom".
+  // Pesan validasi isian berbahasa Indonesia di bawah isian (critique ulang F7).
+  useEffect(() => pasangValidasiIsian(), []);
+
+  // Langkah 7.4: pintasan keyboard. "/" memfokuskan kotak cari di halaman
+  // daftar, "N" membuka NPR Baru. Tidak bereaksi saat mengetik di isian, saat
+  // dialog, menu, dropdown, atau popover terbuka, dan bersama Ctrl/Alt/Meta
+  // (supaya pintasan browser seperti Ctrl+N tetap milik browser).
   useEffect(() => {
-    const judul = !user ? "Masuk" : judulTab[page];
+    if (!user) return;
+    const tekan = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat) return;
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      const sasaran = e.target instanceof Element ? e.target : null;
+      if (
+        sasaran?.closest(
+          "input, textarea, select, [contenteditable=''], [contenteditable='true'], [role=combobox], [role=listbox], [role=menu], [role=dialog], [role=alertdialog]",
+        )
+      )
+        return;
+      if (
+        document.querySelector(
+          "[role=dialog], [role=alertdialog], [role=menu], [role=listbox], [data-radix-popper-content-wrapper]",
+        )
+      )
+        return;
+      if (e.key === "/") {
+        const cari = document.querySelector<HTMLInputElement>(
+          "[data-pintasan-cari]",
+        );
+        if (!cari || !cari.offsetParent) return;
+        e.preventDefault();
+        cari.focus();
+        cari.select();
+      } else if ((e.key === "n" || e.key === "N") && page !== "npr-baru") {
+        e.preventDefault();
+        go("npr-baru");
+      }
+    };
+    window.addEventListener("keydown", tekan);
+    return () => window.removeEventListener("keydown", tekan);
+  }, [user, page, go]);
+
+  // Judul tab mengikuti halaman, mis. "NPR Baru | PT. Tangara Mitrakom". Halaman
+  // detail memakai nomornya (critique ulang F5), supaya banyak tab NPR yang
+  // terbuka bisa dibedakan.
+  const judulKini = namaKini?.tab;
+  useEffect(() => {
+    const judul = !user ? "Masuk" : (judulKini ?? judulTab[page]);
     document.title = `${judul} | PT. Tangara Mitrakom`;
-  }, [user, page]);
+  }, [user, page, judulKini]);
 
   async function kirim<T = { id?: number }>(
     path: string,
@@ -373,13 +425,20 @@ export default function App() {
   ) {
     if (sibuk) return undefined;
     setSibuk(true);
+    setGalatSimpan({ pesan: "", di: "" });
     try {
       const hasil = await api<T>(path, body);
       setVersi((v) => v + 1);
       toast.success(pesan);
       return hasil;
     } catch (e) {
-      toast.error((e as Error).message);
+      // TypeError dari fetch = tidak ada koneksi; selain itu pesan dari server.
+      const pesan =
+        e instanceof TypeError || !(e as Error).message
+          ? "Gagal menyimpan. Periksa koneksi lalu coba lagi."
+          : (e as Error).message;
+      setGalatSimpan({ pesan, di: lokasiKini });
+      toast.error(pesan);
       return undefined;
     } finally {
       setSibuk(false);
@@ -393,6 +452,7 @@ export default function App() {
       toast.error((e as Error).message);
       return;
     }
+    hapusSemuaDraf();
     setUser(null);
     go("dashboard");
   }
@@ -431,12 +491,24 @@ export default function App() {
     versi,
     kirim,
     sibuk,
+    galatForm,
     galat: (pesan) => toast.error(pesan),
+    setNamaDetail,
   };
 
   return (
     <AppCtx.Provider value={state}>
       <div className="min-h-screen">
+        <a
+          href="#konten"
+          onClick={(e) => {
+            e.preventDefault();
+            document.getElementById("konten")?.focus();
+          }}
+          className="sr-only rounded-md bg-white px-3 py-2 text-sm font-semibold text-navy shadow focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50"
+        >
+          Lewati ke konten
+        </a>
         {/* Sidebar layar lebar */}
         <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-navy lg:flex">
           <div className="flex h-14 items-center border-b border-white/10 px-3">
@@ -470,7 +542,7 @@ export default function App() {
             >
               <Menu className="size-5" />
             </button>
-            <Breadcrumb page={page} go={go} />
+            <Breadcrumb page={page} go={go} nama={namaKini?.jejak} />
 
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -498,6 +570,22 @@ export default function App() {
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                {/* Daftar pintasan keyboard (langkah 7.4); tidak di HP. */}
+                <div
+                  className="hidden px-2 py-1.5 text-sm sm:block"
+                  data-testid="daftar-pintasan"
+                >
+                  <div className="mb-1 text-xs font-medium text-muted-foreground">
+                    Pintasan keyboard
+                  </div>
+                  <div className="flex items-center justify-between py-0.5">
+                    Cari di daftar <Kbd>/</Kbd>
+                  </div>
+                  <div className="flex items-center justify-between py-0.5">
+                    NPR Baru <Kbd>N</Kbd>
+                  </div>
+                </div>
+                <DropdownMenuSeparator className="hidden sm:block" />
                 <DropdownMenuItem onClick={() => setGantiPassword(true)}>
                   <KeyRound className="mr-2 size-4" /> Ganti Password
                 </DropdownMenuItem>
@@ -511,7 +599,11 @@ export default function App() {
             </DropdownMenu>
           </header>
 
-          <main className="w-full px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pt-7">
+          <main
+            id="konten"
+            tabIndex={-1}
+            className="w-full outline-none px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pt-7"
+          >
             <BatasHalaman key={page}>
               <Suspense fallback={<MemuatHalaman />}>
                 {page === "dashboard" && <Dashboard />}

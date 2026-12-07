@@ -1,9 +1,9 @@
-# Memasang NPR di server sendiri (Docker + aaPanel)
+# Memasang NPR di server sendiri (Docker)
 
-Panduan ini untuk server Linux dengan Docker dan Nginx yang dikelola aaPanel.
-Aplikasi berjalan di dalam container, hanya terbuka di `127.0.0.1:3000`, lalu
-dibuka dari luar lewat situs reverse proxy di aaPanel. Node.js tidak perlu
-dipasang di server.
+Panduan ini untuk server Linux dengan Docker. Aplikasi berjalan di dalam
+container, hanya terbuka di `127.0.0.1:3000`, lalu dibuka dari luar lewat
+reverse proxy (misalnya Nginx, atau situs reverse proxy di aaPanel). Node.js
+tidak perlu dipasang di server.
 
 Isi container:
 
@@ -12,16 +12,20 @@ Isi container:
   dalam container);
 - zona waktu WIB.
 
+Contoh di bawah memakai folder `/opt/npr`. **Folder aplikasi** adalah folder
+yang berisi `docker-compose.yml` dan `package.json`. Bila aplikasi ada di
+subfolder repo Anda, masuk ke subfolder itu.
+
 ## 1. Ambil kode
 
+Dari repo Git Anda (ganti alamatnya):
+
 ```sh
-cd /opt
-git clone -b Rev-NPR-Tyio https://github.com/felicidad126/tyio.git monitoring-vsat
-# Jika folder sudah ada:
-cd /opt/monitoring-vsat && git fetch origin Rev-NPR-Tyio && git checkout Rev-NPR-Tyio && git pull --ff-only
+git clone https://github.com/<akun-anda>/<nama-repo>.git /opt/npr
+cd /opt/npr
 ```
 
-Folder aplikasinya `/opt/monitoring-vsat/monitoring-vsat`.
+Tanpa Git: salin isi ZIP ke `/opt/npr` (misalnya dengan `scp` lalu `unzip`).
 
 ## 2. Isi alamat publik
 
@@ -29,20 +33,19 @@ Buat berkas `.env` di folder aplikasi, berisi alamat yang akan dibuka pengguna
 (tanpa garis miring di akhir):
 
 ```sh
-cd /opt/monitoring-vsat/monitoring-vsat
 echo "ALAMAT_PUBLIK=https://npr.contoh.id" > .env
 ```
 
 Alamat ini dipakai untuk memeriksa asal permintaan dan cookie login. Jika
 salah, tombol Simpan akan ditolak dengan pesan "Asal permintaan tidak
-diizinkan."
+diizinkan." Berkas `.env` tidak ikut di-commit (sudah ada di `.gitignore`).
 
 ## 3. Build dan jalankan
 
 ```sh
 docker compose up -d --build
 docker compose ps          # tunggu sampai status "healthy"
-curl -s http://127.0.0.1:3000/api/health   # hasil: {"ok":true}
+curl -s http://127.0.0.1:3000/api/health   # hasil: {"ok":true,...}
 ```
 
 Build pertama memerlukan beberapa menit dan akses internet ke registry npm.
@@ -54,9 +57,9 @@ docker compose exec app node dist/server/setup.js
 ```
 
 Isi username, nama lengkap, dan password (minimal 12 karakter). Password
-tidak tampil di layar dan diminta dua kali. Akun lain
-dibuat lewat menu Pengguna di aplikasi. Tambahkan `--contoh` jika ingin data
-bank dan site contoh untuk percobaan.
+tidak tampil di layar dan diminta dua kali. Akun lain dibuat lewat menu
+Pengguna di aplikasi. Tambahkan `--contoh` jika ingin data bank dan site contoh
+(tanpa NPR) untuk percobaan.
 
 Ganti password satu akun dari terminal (misalnya admin lupa password):
 
@@ -64,11 +67,12 @@ Ganti password satu akun dari terminal (misalnya admin lupa password):
 docker compose exec app node dist/server/setup.js --reset-password
 ```
 
-### Data demo
+### Data dummy (demo)
 
 Untuk mencoba aplikasi sebelum data asli masuk: 6 customer bank fiktif,
-20 remote, sekitar 50 NPR (Open, Pending, Eskalasi, Closed) dengan kasus
-gangguan yang umum, TT, dan 4 TT Gamas, sejak awal bulan lalu.
+20 remote, 50 NPR (Open, Pending, Eskalasi, Closed) dengan kasus gangguan yang
+umum, 19 TT, dan 4 TT Gamas. Tanggalnya dibuat dari awal bulan lalu sampai
+saat perintah dijalankan, jadi Dashboard dan Laporan SLA langsung berisi.
 
 ```sh
 docker compose exec -T app node dist/server/demo.js          # isi
@@ -76,21 +80,32 @@ docker compose exec -T app node dist/server/demo.js --hapus  # hapus
 ```
 
 - Pengisian hanya berjalan bila database belum berisi NPR atau TT Gamas.
-- Data dicatat atas nama akun admin pertama.
+- Data dicatat atas nama akun admin pertama, jadi buat akun admin dulu.
 - `--hapus` menghapus customer demo beserta remote, NPR, TT, dan Gamas-nya,
   lalu nomor dokumen kembali mulai dari 0001. Akun pengguna dan data lain
   tidak ikut terhapus. Jalankan sebelum data asli mulai dicatat.
 - Kedua perintah membuat cadangan lebih dulu di `/data/cadangan/`.
 
-## 5. Situs di aaPanel
+## 5. Domain, reverse proxy, dan HTTPS
 
 1. DNS: buat A record untuk subdomain, mengarah ke IP server.
-2. aaPanel, menu **Website**: tambah situs dengan domain tersebut, tanpa
-   database dan tanpa FTP, PHP "Static".
-3. Pengaturan situs, **Reverse proxy**: tambah proxy dengan target
-   `http://127.0.0.1:3000`, kirim domain `$host`.
-4. Pengaturan situs, **SSL**: Let's Encrypt, lalu aktifkan **Force HTTPS**.
-5. Buka alamatnya di browser dan login dengan akun admin.
+2. Reverse proxy ke `http://127.0.0.1:3000` dengan header `Host` diteruskan.
+   - **aaPanel:** menu **Website**, tambah situs dengan domain tersebut (tanpa
+     database dan FTP, PHP "Static"). Di pengaturan situs, **Reverse proxy**:
+     target `http://127.0.0.1:3000`, kirim domain `$host`.
+   - **Nginx biasa:** di blok `server` untuk domain itu:
+
+     ```nginx
+     location / {
+       proxy_pass http://127.0.0.1:3000;
+       proxy_set_header Host $host;
+       proxy_set_header X-Forwarded-Proto $scheme;
+     }
+     ```
+
+3. HTTPS: pasang sertifikat (misalnya Let's Encrypt) dan alihkan HTTP ke
+   HTTPS. Alamat di `.env` harus sama dengan alamat yang dibuka pengguna.
+4. Buka alamatnya di browser dan login dengan akun admin.
 
 ## 6. Cadangan database
 
@@ -105,51 +120,28 @@ Untuk menyalin ke folder server:
 docker compose cp app:/data/cadangan ./cadangan
 ```
 
-Agar berjalan otomatis setiap hari, tambahkan perintah pertama di menu
-**Cron** aaPanel (jenis Shell Script), diawali
-`cd /opt/monitoring-vsat/monitoring-vsat &&`.
+Agar berjalan otomatis setiap hari, jadwalkan lewat cron (atau menu **Cron**
+aaPanel, jenis Shell Script), misalnya pukul 01.00:
+
+```sh
+0 1 * * * cd /opt/npr && docker compose exec -T app node dist/server/cadangan.js
+```
 
 ## 7. Memperbarui aplikasi
 
-### Otomatis (disarankan)
-
-Setiap push ke branch `Rev-NPR-Tyio` diperiksa workflow **NPR** di GitHub
-Actions: cek tipe, lint, build, uji API, uji browser dengan data demo, dan
-build image Docker. Server memeriksa GitHub setiap 5 menit dan memasang commit
-baru yang lulus: cadangan database, `git pull`, build ulang, lalu
-`/api/health` harus sehat dan menunjukkan commit baru. Bila tidak sehat, server
-kembali ke commit sebelumnya.
-
-Pasang sekali di menu **Cron** aaPanel (jenis Shell Script, setiap 5 menit):
+Setelah kode baru ada di repo Anda:
 
 ```sh
-/opt/monitoring-vsat/monitoring-vsat/scripts/perbarui-otomatis.sh
-```
-
-- Coba tanpa mengubah apa pun: tambahkan `--coba`.
-- Catatan kejadian: `/var/log/npr-perbarui.log`. Waktu cek terakhir:
-  `/var/lib/npr-perbarui/cek-terakhir`.
-- Commit yang terpasang: `curl -s http://127.0.0.1:3000/api/health` menampilkan
-  `{"ok":true,"versi":"<commit>"}`.
-- Jeda sementara: `mkdir -p /var/lib/npr-perbarui && touch /var/lib/npr-perbarui/jeda`.
-  Lanjutkan dengan `rm /var/lib/npr-perbarui/jeda`.
-- **Tidak dipasang otomatis** (perlu cara manual di bawah): perubahan di
-  `migrations/`, `schema.sql`, `Dockerfile`, `docker-compose.yml`, atau commit
-  yang pesannya berisi `[manual]`. Log mencatat "Perlu pembaruan lewat agent
-  browser".
-
-### Manual
-
-```sh
-mkdir -p /var/lib/npr-perbarui && touch /var/lib/npr-perbarui/jeda
-cd /opt/monitoring-vsat && git pull --ff-only
-cd monitoring-vsat && docker compose exec -T app node dist/server/cadangan.js
+cd /opt/npr
+docker compose exec -T app node dist/server/cadangan.js   # cadangan dulu
+git pull --ff-only
 NPR_VERSI=$(git rev-parse --short=7 HEAD) docker compose up -d --build
-rm /var/lib/npr-perbarui/jeda
+curl -s http://127.0.0.1:3000/api/health   # "versi" menunjukkan commit baru
 ```
 
-Perubahan struktur database (folder `migrations/`) dijalankan otomatis saat
-container mulai. Data tetap ada di volume.
+`NPR_VERSI` hanya label versi di `/api/health`; boleh dilewati. Perubahan
+struktur database (folder `migrations/`) dijalankan otomatis saat container
+mulai. Data tetap ada di volume.
 
 ## Perintah lain
 

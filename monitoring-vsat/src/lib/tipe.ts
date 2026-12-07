@@ -61,6 +61,9 @@ export type NprRow = {
   customer_name: string;
   ticket_number: string | null;
   ticket_report: string | null;
+  // Tindakan terakhir (waktu dan pelaku), untuk kolom Tindakan Terakhir.
+  tindakan_terakhir_at?: string | null;
+  tindakan_terakhir_oleh?: string | null;
 };
 export type Action = {
   id: number;
@@ -168,16 +171,31 @@ export type Akun = {
   tindakan_terakhir_at: string | null;
 };
 
-export const JENIS_GANGGUAN = [
-  "ATM Offline",
-  "Remote Down",
-  "Remote Idle",
-  "Relokasi",
-  "Reposisi",
-  "Maintenance",
-  "Preventive Maintenance",
-  "Other",
+/** Kondisi remote: nilai yang tersimpan, dikelompokkan untuk pilihan. */
+export const KONDISI_REMOTE = [
+  { judul: "Gangguan", isi: ["ATM Offline", "Remote Down", "Remote Idle"] },
+  {
+    judul: "Pekerjaan",
+    isi: [
+      "Relokasi",
+      "Reposisi",
+      "Maintenance",
+      "Preventive Maintenance",
+      "Other",
+    ],
+  },
 ];
+
+/** Label tampilan untuk nilai yang tersimpan. Nilai di database dan yang
+ *  dikirim ke server tidak berubah ("Other" dicek server, "Create NPR" dipakai
+ *  hitung SLA); hanya teks di layar, PDF, dan CSV yang memakai label ini. */
+const LABEL_JENIS: Record<string, string> = {
+  "Create NPR": "NPR Dibuat",
+  "Create Gamas": "Gamas Dibuat",
+  Other: "Lainnya",
+};
+export const labelJenis = (nilai: string | null | undefined) =>
+  LABEL_JENIS[nilai ?? ""] ?? nilai ?? "";
 
 /** "2026-11-25T09:05" (WIB, dari isian) → ISO UTC untuk server. */
 export const keIso = (wib: string) => new Date(wib + ":00+07:00").toISOString();

@@ -6,8 +6,9 @@ uji, dan keadaan server.
 Aturan singkat (rincian di dokumen itu):
 
 - **Branch:**
-  - Kerjakan dan push hanya ke `Rev-NPR-Tyio`.
-  - Jangan merge atau membuat pull request ke `main`.
+  - Kerjakan dan push ke `Rev-NPR-Tyio` (server memasang dari branch ini).
+  - `main` hanya disamakan dengan `Rev-NPR-Tyio` lewat merge bila pengguna memintanya
+    (keputusan P-5, 7 Desember 2026). Jangan membuat pull request.
   - Jangan mengubah branch lain.
 - **Data rahasia:** repo ini publik. Jangan menulis password, cookie, nama asli, atau ID
   database asli.
@@ -15,7 +16,7 @@ Aturan singkat (rincian di dokumen itu):
 - **Kode aplikasi** ada di `monitoring-vsat/`. Folder `apps/`, `packages/`, `deploy/` milik
   proyek lama.
 - **Pemeriksaan setelah perubahan:**
-  - `tsc -b`, lint, Prettier, build, build:server, `test:api` (51/51), uji browser (53/53).
+  - `tsc -b`, lint, Prettier, build, build:server, `test:api` (61/61), uji browser (205/205).
   - Uji browser di lebar laptop dan HP.
   - Setelah push, pastikan job "Periksa NPR" (workflow NPR di GitHub Actions) lulus. Server
     hanya memasang commit yang lulus.

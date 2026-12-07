@@ -1,7 +1,10 @@
 // Komponen kecil yang dipakai di semua halaman, supaya tampilannya seragam.
 import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import { ArrowRight, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { KONDISI_REMOTE, keIso, labelJenis } from "@/lib/tipe";
+import { SelectGroup, SelectItem, SelectLabel } from "@/components/ui/select";
+import { useApp } from "@/lib/app";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -26,6 +29,51 @@ export function waktu(iso?: string | null) {
 
 /** Lama gangguan: "48 menit", "5 jam", "1 hari 2 jam". Di bawah 1 jam ditulis
  *  dalam menit supaya gangguan singkat tidak tampil "0 jam". */
+/**
+ * Pemeriksaan waktu di form tindakan NPR dan perkembangan Gamas sebelum dikirim
+ * (critique ulang F6). Aturannya sama dengan server (`worker/domain.ts`):
+ * waktu tindakan tidak di masa depan dan tidak mendahului awal gangguan atau
+ * tindakan terakhir; Kembali Online di antara awal gangguan dan waktu tindakan.
+ * Isian kosong tidak diperiksa di sini (ditangani validasi wajib-isi).
+ */
+export function cekWaktuForm({
+  mulai,
+  terakhir,
+  tindakan,
+  online,
+  namaTindakan,
+}: {
+  /** Awal gangguan (ISO). */
+  mulai: string;
+  /** Waktu tindakan terakhir di riwayat (ISO), bila ada. */
+  terakhir?: string;
+  /** Isian waktu tindakan "YYYY-MM-DDTHH:MM" (WIB). */
+  tindakan: string;
+  /** Isian Kembali Online (WIB), hanya saat menutup. */
+  online?: string;
+  /** Nama isian waktu tindakan untuk pesan, mis. "Waktu tindakan". */
+  namaTindakan: string;
+}): { tindakan?: string; online?: string } {
+  const hasil: { tindakan?: string; online?: string } = {};
+  if (!tindakan) return hasil;
+  const t = Date.parse(keIso(tindakan));
+  const awal = Date.parse(mulai);
+  const batas =
+    terakhir && Date.parse(terakhir) > awal ? Date.parse(terakhir) : awal;
+  if (t > Date.now() + 60_000)
+    hasil.tindakan = `${namaTindakan} tidak boleh di masa depan.`;
+  else if (t < batas)
+    hasil.tindakan = `${namaTindakan} tidak boleh sebelum ${
+      batas === awal ? "awal gangguan" : "riwayat terakhir"
+    } (${waktu(new Date(batas).toISOString())}).`;
+  if (online) {
+    const o = Date.parse(keIso(online));
+    if (o < awal || o > t)
+      hasil.online = `Kembali Online harus di antara awal gangguan (${waktu(mulai)}) dan ${namaTindakan.toLowerCase()} (${waktu(keIso(tindakan))}).`;
+  }
+  return hasil;
+}
+
 export function lama(iso: string, sampai?: string | null) {
   const menit = Math.max(
     0,
@@ -55,21 +103,27 @@ export function warnaDurasi(mulai: string) {
 
 // Status ditulis sebagai teks berwarna dengan penanda kotak kecil.
 // Sengaja tanpa pil, latar, atau bingkai supaya tabel tetap tenang.
+// Open berupa kotak berongga (garis tepi navy), Eskalasi dan Ditangani kotak
+// berisi ungu: bentuk membedakan keduanya, bukan hanya rona.
 const gayaStatus: Record<
   string,
   { label: string; teks: string; tanda: string }
 > = {
-  OPEN: { label: "Open", teks: "text-sky-800", tanda: "bg-sky-600" },
+  OPEN: {
+    label: "Open",
+    teks: "text-navy",
+    tanda: "border-2 border-navy bg-white",
+  },
   PENDING: { label: "Pending", teks: "text-amber-800", tanda: "bg-amber-500" },
   ESKALASI: {
     label: "Eskalasi",
-    teks: "text-indigo-800",
-    tanda: "bg-indigo-600",
+    teks: "text-violet-800",
+    tanda: "bg-violet-600",
   },
   "IN PROGRESS": {
     label: "Ditangani",
-    teks: "text-indigo-800",
-    tanda: "bg-indigo-600",
+    teks: "text-violet-800",
+    tanda: "bg-violet-600",
   },
   CLOSED: { label: "Closed", teks: "text-slate-500", tanda: "bg-slate-400" },
 };
@@ -84,13 +138,142 @@ export function StatusBadge({ status }: { status: string }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-2 whitespace-nowrap text-[13px] font-semibold",
+        "inline-flex items-center gap-2 whitespace-nowrap text-[14px] font-semibold",
         g.teks,
       )}
     >
-      <span className={cn("size-2 shrink-0", g.tanda)} />
+      <span
+        data-testid="tanda-status"
+        className={cn("size-2 shrink-0", g.tanda)}
+      />
       {g.label}
     </span>
+  );
+}
+
+const NADA_PENANDA = {
+  amber: { teks: "text-amber-700", tanda: "bg-amber-500" },
+  rose: { teks: "text-rose-700", tanda: "bg-rose-600" },
+  emerald: { teks: "text-emerald-700", tanda: "bg-emerald-600" },
+  abu: { teks: "text-muted-foreground", tanda: "bg-slate-400" },
+};
+
+type NadaPenanda = keyof typeof NADA_PENANDA;
+
+/**
+ * Satu aturan warna capaian SLA untuk Laporan SLA, Customer, dan Remote.
+ * Bulan berjalan belum final: di bawah target "berisiko" (kuning), tercapai
+ * netral (abu). Bulan yang sudah lewat: di bawah target merah, tercapai hijau.
+ */
+export function nadaSla(capai: boolean, sementara: boolean): NadaPenanda {
+  if (sementara) return capai ? "abu" : "amber";
+  return capai ? "emerald" : "rose";
+}
+
+/** Kelas warna teks untuk satu nada, mis. angka persen SLA di tabel. */
+export const teksNada = (nada: NadaPenanda) => NADA_PENANDA[nada].teks;
+
+/** Penanda status: kotak kecil + teks, sama dengan StatusBadge. Dipakai untuk
+ *  "Menunggu Report", capaian SLA, dan keadaan lain yang perlu ditandai. */
+export function Penanda({
+  nada,
+  children,
+  className,
+}: {
+  nada: NadaPenanda;
+  children: ReactNode;
+  className?: string;
+}) {
+  const g = NADA_PENANDA[nada];
+  return (
+    <span
+      data-testid="penanda"
+      className={cn(
+        "inline-flex items-center gap-2 font-semibold",
+        g.teks,
+        className,
+      )}
+    >
+      <span className={cn("size-2 shrink-0", g.tanda)} />
+      {children}
+    </span>
+  );
+}
+
+/** Kotak ringkasan satu strip bersekat (Dashboard dan Laporan SLA). Angka
+ *  utama selalu sama besar; diberi warna hanya jika perlu perhatian. Kotak
+ *  yang punya onClick menjadi tombol. */
+export function Ringkasan({
+  items,
+  titik = "xl",
+}: {
+  items: {
+    label: string;
+    value: ReactNode;
+    hint: ReactNode;
+    warna?: string;
+    onClick?: () => void;
+  }[];
+  /** Lebar layar tempat semua kotak sebaris. Di bawahnya 2 kolom. */
+  titik?: "md" | "xl";
+}) {
+  const kolom = titik === "md" ? "md:grid-cols-5" : "xl:grid-cols-4";
+  // Kotak terakhir selebar 2 kolom hanya di tampilan 2 kolom (jumlah ganjil).
+  const akhir =
+    titik === "md"
+      ? "max-md:last:odd:col-span-2"
+      : "max-xl:last:odd:col-span-2";
+  return (
+    <div
+      className={cn(
+        "grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-border",
+        kolom,
+      )}
+    >
+      {items.map((it) => {
+        const isi = (
+          <>
+            <span className="block text-[13px] font-medium text-muted-foreground">
+              {it.label}
+            </span>
+            <span
+              data-testid="angka-utama"
+              className={cn(
+                "mt-1.5 block break-words text-[24px] font-bold leading-tight tabular-nums",
+                it.warna,
+              )}
+            >
+              {it.value}
+            </span>
+            <span className="mt-2 flex w-full items-center justify-between gap-2 break-words text-xs text-muted-foreground">
+              {it.hint}
+              {/* Panah selalu tampak samar supaya kotak terlihat bisa
+                  diklik; lebih jelas saat disorot atau difokus. */}
+              {it.onClick && (
+                <ArrowRight className="size-3.5 shrink-0 opacity-50 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+              )}
+            </span>
+          </>
+        );
+        const kelas = cn("min-w-0 bg-card px-5 py-4 text-left", akhir);
+        return it.onClick ? (
+          <button
+            key={it.label}
+            onClick={it.onClick}
+            className={cn(
+              kelas,
+              "group flex flex-col items-start transition-colors hover:bg-muted/40 focus-visible:bg-muted/60 focus-visible:outline-none",
+            )}
+          >
+            {isi}
+          </button>
+        ) : (
+          <div key={it.label} className={kelas}>
+            {isi}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -111,7 +294,7 @@ export function Pill({
   return (
     <span
       className={cn(
-        "inline-flex items-center whitespace-nowrap rounded-[3px] px-1.5 py-px text-[11px] font-semibold tracking-wide",
+        "inline-flex items-center whitespace-nowrap rounded-[3px] px-1.5 py-px text-[12px] font-semibold tracking-wide",
         cls,
       )}
     >
@@ -120,17 +303,46 @@ export function Pill({
   );
 }
 
+// Galat simpan di atas tombol simpan form (toast tetap ada, tetapi hilang sendiri).
+export function GalatForm() {
+  const { galatForm } = useApp();
+  if (!galatForm) return null;
+  return (
+    <p
+      role="alert"
+      data-testid="galat-form"
+      className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+    >
+      {galatForm}
+    </p>
+  );
+}
+
 export function PageHeader({
   title,
   desc,
   actions,
   back,
+  diperbarui,
+  gagal,
+  onMuatUlang,
 }: {
   title: ReactNode;
   desc?: ReactNode;
   actions?: ReactNode;
   back?: ReactNode;
+  // Waktu data terakhir diterima (ms); 0 atau kosong = tidak ditampilkan.
+  diperbarui?: number;
+  // Muat ulang otomatis terakhir gagal (useMuat): data yang tampil sudah lama.
+  gagal?: boolean;
+  onMuatUlang?: () => void;
 }) {
+  const jam = (ms: number) =>
+    new Date(ms).toLocaleTimeString("id-ID", {
+      timeZone: "Asia/Jakarta",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
@@ -139,6 +351,34 @@ export function PageHeader({
           {title}
         </h1>
         {desc && <p className="mt-1 text-sm text-muted-foreground">{desc}</p>}
+        {!!diperbarui && gagal ? (
+          // Critique ulang F3: data tidak diam-diam basi saat koneksi putus.
+          <p
+            role="status"
+            className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-xs font-medium text-amber-700"
+            data-testid="gagal-perbarui"
+          >
+            Gagal memperbarui sejak {jam(diperbarui)}.
+            {onMuatUlang && (
+              <button
+                type="button"
+                onClick={onMuatUlang}
+                className="font-semibold underline underline-offset-2 hover:no-underline"
+              >
+                Muat ulang
+              </button>
+            )}
+          </p>
+        ) : (
+          !!diperbarui && (
+            <p
+              className="mt-0.5 text-xs text-muted-foreground"
+              data-testid="diperbarui"
+            >
+              Diperbarui {jam(diperbarui)}
+            </p>
+          )
+        )}
       </div>
       {actions && (
         <div className="flex flex-wrap items-center gap-2">{actions}</div>
@@ -286,6 +526,24 @@ export function FieldLabel({
  * Dialog konfirmasi menutup NPR atau TT Gamas. "Kembali" menutup dialog tanpa
  * mengirim apa pun, jadi isian form tetap utuh.
  */
+/** Isi dropdown Kondisi Remote: grup Gangguan dan Pekerjaan. */
+export function IsiKondisiRemote() {
+  return (
+    <>
+      {KONDISI_REMOTE.map((g) => (
+        <SelectGroup key={g.judul}>
+          <SelectLabel>{g.judul}</SelectLabel>
+          {g.isi.map((j) => (
+            <SelectItem key={j} value={j}>
+              {labelJenis(j)}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      ))}
+    </>
+  );
+}
+
 export function KonfirmasiTutup({
   buka,
   judul,

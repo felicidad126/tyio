@@ -14,16 +14,25 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { EmptyState, FieldLabel, PageHeader } from "@/components/npr";
+import {
+  EmptyState,
+  FieldLabel,
+  PageHeader,
+  Penanda,
+  Ringkasan,
+  nadaSla,
+  teksNada,
+} from "@/components/npr";
 import {
   BarisRingkasan,
   KepalaUrut,
   Toolbar,
   urutkan,
-  useUrut,
+  useUrutAlamat,
   type Chip,
   type Urut,
 } from "@/components/tabel";
+import { useNilaiAlamat } from "@/lib/alamat";
 import { useApp } from "@/lib/app";
 import { unduhCsv, type Sla, type SlaRow } from "@/lib/tipe";
 import { useMuat } from "@/useMuat";
@@ -154,21 +163,26 @@ function PilihPeriode({
 }
 
 export function LaporanSla() {
-  const { api, versi, param, gantiParam } = useApp();
-  // Periode tersimpan di alamat (/sla?bulan=2026-10); tanpa itu, bulan ini.
+  const { api, versi } = useApp();
+  // Periode, cari, filter, dan urutan tersimpan di alamat (/sla?bulan=2026-10);
+  // tanpa bulan, bulan ini.
+  const [bulanAlamat, setBulanAlamat] = useNilaiAlamat("bulan");
   const bulan =
-    typeof param === "string" &&
-    /^\d{4}-(0[1-9]|1[0-2])$/.test(param) &&
-    param <= bulanIni()
-      ? param
+    /^\d{4}-(0[1-9]|1[0-2])$/.test(bulanAlamat) && bulanAlamat <= bulanIni()
+      ? bulanAlamat
       : bulanIni();
-  const setBulan = (b: string) => gantiParam(b === bulanIni() ? undefined : b);
-  const [cari, setCari] = useState("");
-  const [customer, setCustomer] = useState("semua");
-  const [capaian, setCapaian] = useState("semua");
-  const [urut, gantiUrut, setUrut] = useUrut<Kolom>(
+  const setBulan = (b: string) => setBulanAlamat(b === bulanIni() ? "" : b);
+  const [cari, setCari] = useNilaiAlamat("q");
+  const [customer, setCustomer] = useNilaiAlamat("customer", "semua");
+  const [capaian, setCapaian] = useNilaiAlamat("capaian", "semua", [
+    "semua",
+    "dibawah",
+    "tercapai",
+  ]);
+  const [urut, gantiUrut, setUrut] = useUrutAlamat<Kolom>(
     { kolom: "sla", arah: "naik" },
     ["downtime"],
+    ["site", "customer", "downtime", "sla", "capaian"],
   );
 
   // Dihitung server per bulan WIB (lihat worker/domain.ts).
@@ -221,11 +235,33 @@ export function LaporanSla() {
   const [hariIni] = useState(() =>
     new Date(Date.now() + 7 * 3600_000).getUTCDate(),
   );
+  // Bulan berjalan belum final: berlabel "Sementara"; di bawah target kuning
+  // (berisiko), tercapai abu, supaya angka yang masih berubah tidak terbaca
+  // sebagai hasil akhir. Aturan yang sama dipakai Customer dan Remote.
+  const nadaCapaian = (capai: boolean) => nadaSla(capai, berjalan);
+  const labelCapaian = (capai: boolean) =>
+    berjalan
+      ? `Sementara: ${capai ? "tercapai" : "di bawah target"}`
+      : capai
+        ? "Tercapai"
+        : "Di Bawah Target";
 
   return (
     <>
       <PageHeader
-        title="Laporan SLA"
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            Laporan SLA
+            {berjalan && (
+              <span
+                data-testid="label-sementara"
+                className="rounded-sm bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
+              >
+                Sementara
+              </span>
+            )}
+          </span>
+        }
         desc="Ketersediaan layanan tiap site dalam satu bulan, dihitung otomatis dari data NPR dan TT Gamas."
         actions={
           <>
@@ -252,7 +288,7 @@ export function LaporanSla() {
                     Math.round(r.total_minutes),
                     Math.round(r.downtime_minutes),
                     r.sla.toFixed(2),
-                    r.sla >= target ? "Tercapai" : "Di bawah target",
+                    `${berjalan ? "Sementara: " : ""}${r.sla >= target ? (berjalan ? "tercapai" : "Tercapai") : berjalan ? "di bawah target" : "Di bawah target"}`,
                   ]),
                 ])
               }
@@ -267,59 +303,42 @@ export function LaporanSla() {
       />
 
       {semua.length > 0 && (
-        <dl className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-border md:grid-cols-5">
-          {[
-            [
-              "Periode",
-              namaBulan(bulan),
-              berjalan
-                ? `1–${hariIni} ${NAMA_BULAN[Number(bulan.slice(5, 7)) - 1].slice(0, 3)}, masih berjalan`
-                : "Satu bulan penuh",
-              "",
-            ],
-            ["Target SLA", persen(target), "Per site, per bulan", ""],
-            [
-              "Rata-rata SLA",
-              persen(rata),
-              `${semua.length} site`,
-              rata < target ? "text-rose-700" : "",
-            ],
-            [
-              "Di Bawah Target",
-              `${dibawah} site`,
-              `dari ${semua.length} site`,
-              dibawah ? "text-rose-700" : "",
-            ],
-            [
-              "Total Downtime TM",
-              jamMenit(totalDown),
-              `${angka(totalDown)} menit`,
-              "",
-            ],
-          ].map(([label, nilai, ket, warna]) => (
-            // HP: 5 kotak dalam 2 kolom, kotak terakhir dibuat selebar 2 kolom
-            // supaya tidak ada kotak kosong.
-            <div
-              key={label}
-              className="min-w-0 bg-card px-4 py-3 last:col-span-2 md:last:col-span-1"
-            >
-              <dt className="text-xs font-medium text-muted-foreground">
-                {label}
-              </dt>
-              <dd
-                className={cn(
-                  "mt-1 break-words text-sm font-semibold tabular-nums",
-                  warna,
-                )}
-              >
-                {nilai}
-              </dd>
-              <dd className="mt-0.5 break-words text-xs text-muted-foreground">
-                {ket}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <div className="mb-5">
+          <Ringkasan
+            titik="md"
+            items={[
+              {
+                label: "Periode",
+                value: namaBulan(bulan),
+                hint: berjalan
+                  ? `1–${hariIni} ${NAMA_BULAN[Number(bulan.slice(5, 7)) - 1].slice(0, 3)}, masih berjalan`
+                  : "Satu bulan penuh",
+              },
+              {
+                label: "Target SLA",
+                value: persen(target),
+                hint: "Per site, per bulan",
+              },
+              {
+                label: "Rata-rata SLA",
+                value: persen(rata),
+                hint: `${semua.length} site`,
+                warna: rata < target ? teksNada(nadaCapaian(false)) : "",
+              },
+              {
+                label: "Di Bawah Target",
+                value: `${dibawah} site`,
+                hint: `dari ${semua.length} site`,
+                warna: dibawah ? teksNada(nadaCapaian(false)) : "",
+              },
+              {
+                label: "Total Downtime TM",
+                value: jamMenit(totalDown),
+                hint: `${angka(totalDown)} menit`,
+              },
+            ]}
+          />
+        </div>
       )}
 
       <div className="rounded-md border bg-card">
@@ -327,6 +346,7 @@ export function LaporanSla() {
           cari={cari}
           onCari={setCari}
           placeholder="Cari Site, Lokasi, atau Customer"
+          placeholderPendek="Cari Site, Lokasi"
           jumlahFilter={chip.length}
           onHapusFilter={hapusFilter}
         >
@@ -401,7 +421,7 @@ export function LaporanSla() {
         ) : hasil.length ? (
           <>
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[820px] table-fixed text-[13px]">
+              <table className="w-full min-w-[820px] table-fixed text-[14px]">
                 <colgroup>
                   <col className="w-[160px]" />
                   <col />
@@ -469,27 +489,16 @@ export function LaporanSla() {
                         <td
                           className={cn(
                             "px-4 py-3 text-right font-semibold tabular-nums",
-                            !capai && "text-rose-700",
+                            !capai && teksNada(nadaCapaian(false)),
                           )}
                         >
                           {persen(r.sla)}
                         </td>
                         <td className="px-4 py-3">
-                          <span
-                            className={cn(
-                              "inline-flex items-center gap-2 font-semibold",
-                              capai ? "text-emerald-700" : "text-rose-700",
-                            )}
-                          >
-                            <span
-                              className={cn(
-                                "size-2 shrink-0",
-                                capai ? "bg-emerald-600" : "bg-rose-600",
-                              )}
-                            />
-                            {capai ? "Tercapai" : "Di Bawah Target"}
-                          </span>
-                          {!capai && (
+                          <Penanda nada={nadaCapaian(capai)}>
+                            {labelCapaian(capai)}
+                          </Penanda>
+                          {!capai && !berjalan && (
                             <div className="mt-0.5 pl-4 text-xs text-muted-foreground tabular-nums">
                               selisih{" "}
                               {(target - r.sla).toLocaleString("id-ID", {
@@ -519,7 +528,7 @@ export function LaporanSla() {
                       <span
                         className={cn(
                           "text-sm font-semibold tabular-nums",
-                          !capai && "text-rose-700",
+                          !capai && teksNada(nadaCapaian(false)),
                         )}
                       >
                         {persen(r.sla)}
@@ -536,14 +545,9 @@ export function LaporanSla() {
                           ? jamMenit(r.downtime_minutes)
                           : "tidak ada"}
                       </span>
-                      <span
-                        className={cn(
-                          "font-semibold",
-                          capai ? "text-emerald-700" : "text-rose-700",
-                        )}
-                      >
-                        {capai ? "Tercapai" : "Di Bawah Target"}
-                      </span>
+                      <Penanda nada={nadaCapaian(capai)}>
+                        {labelCapaian(capai)}
+                      </Penanda>
                     </div>
                   </li>
                 );
@@ -575,14 +579,21 @@ export function LaporanSla() {
           />
         )}
 
-        {/* Cara hitung: catatan biasa di bawah tabel, bukan kotak info terpisah. */}
+        {/* Cara hitung: catatan biasa di bawah tabel, bukan kotak info terpisah.
+            Garis atas tetap selebar tabel; teksnya dibatasi sekitar 80 karakter
+            per baris supaya mudah dibaca di layar lebar. Lebar huruf rata-rata
+            sekitar 0,5em, jadi 40em ≈ 80 karakter. Bukan 80ch: di huruf ini ch
+            (lebar angka 0) jauh di atas rata-rata, 80ch ≈ 115 karakter. */}
         <div className="border-t px-4 py-3 text-xs leading-relaxed text-muted-foreground">
-          <span className="font-medium text-foreground">Cara hitung.</span> SLA
-          = (waktu periode − downtime TM) ÷ waktu periode × 100%. Downtime TM
-          dihitung dari NPR ber-TT Maintenance selama penanganan ada di PT.
-          Tangara Mitrakom, ditambah TT Gamas per site. Preventive Maintenance
-          dan gangguan yang menunggu customer tidak dihitung. Waktu yang tumpang
-          tindih dihitung sekali. Bulan berjalan dihitung sampai saat ini.
+          <p className="max-w-[40em]">
+            <span className="font-medium text-foreground">Cara hitung.</span>{" "}
+            SLA = (waktu periode − downtime TM) ÷ waktu periode × 100%. Downtime
+            TM dihitung dari NPR ber-TT Maintenance selama penanganan ada di PT.
+            Tangara Mitrakom, ditambah TT Gamas per site. Preventive Maintenance
+            dan gangguan yang menunggu customer tidak dihitung. Waktu yang
+            tumpang tindih dihitung sekali. Bulan berjalan dihitung sampai saat
+            ini.
+          </p>
         </div>
       </div>
     </>

@@ -1,22 +1,54 @@
-# Hasil pemeriksaan paket
+# Hasil pemeriksaan
 
-- `npm run build`: berhasil (TypeScript, bundle frontend dan Workers).
-- `npm run lint`: berhasil, tanpa error.
-- Uji integrasi API: 20 pemeriksaan berhasil, mencakup autentikasi, sesi, logout, origin, customer/remote, NPR, TT, report wajib, PM, Gamas, dan SLA.
-- Uji tampilan DOM: login dengan backend asli, membuka 9 menu, dan mengirim form New NPR berhasil tanpa error JavaScript.
-- Perhitungan SLA diuji untuk satu bulan penuh WIB, Pending Customer, PM, dan tumpang tindih Gamas/NPR.
-- Pemeriksaan pada database lokal saja. Data QA tidak disertakan dalam ZIP.
-- Browser Chromium tidak dapat dijalankan di lingkungan pemeriksaan karena pembatasan socket. Uji DOM tidak membuktikan kesempurnaan visual atau unduhan PDF di browser; lakukan uji penerimaan di Chrome laptop melalui alur dalam PANDUAN-MULAI.md.
-- Belum dideploy ke akun Cloudflare. Pengguna menjalankan langkah hosting pada panduan dengan akun miliknya.
+Pemeriksaan terakhir: 7 Desember 2026, pada kode commit `03c7f88` (dokumen yang diperbarui
+sesudahnya tidak mengubah kode). Setiap putaran memakai database baru berisi data dummy
+(`npm run demo`); source code tidak membawa database.
+
+| Pemeriksaan | Perintah | Hasil |
+| --- | --- | --- |
+| Cek tipe TypeScript | `npx tsc -b` | lulus |
+| Lint | `npm run lint` | lulus, tanpa temuan |
+| Format | `npm run format:check` | lulus |
+| Build tampilan dan server | `npm run build`, `npm run build:server` | lulus |
+| Uji API | `npm run test:api` | 61/61 lulus |
+| Uji browser (Playwright, Chromium) | lihat di bawah | 205/205 lulus, tanpa galat konsol |
+| CI GitHub Actions | semua di atas, lalu build image Docker dan cek `/api/health` | lulus |
+| Server percobaan (Docker) | pembaruan otomatis setelah CI lulus | terpasang, `/api/health` sehat |
+
+**Uji API** (`scripts/test-api.mjs`) menguji server yang sedang berjalan: login dan sesi (password
+salah, logout mengakhiri sesi), penolakan permintaan dari asal lain, akun pengguna (password minimal
+12 karakter, ganti password, admin tidak bisa menonaktifkan diri sendiri), tambah dan ubah Customer
+dan Remote, alur NPR (Pending, Eskalasi dengan TT, TT ganda ditolak, Close butuh report teknisi bila
+ada TT, riwayat NPR Closed tidak bisa diubah), TT Gamas (Close butuh report), Laporan SLA, data
+master, dan daftar NPR.
+
+**Uji browser** dijalankan di laptop (1366×820 dan 1920 px) dan HP (Pixel 7, juga lebar 360 px):
+login, Dashboard, NPR dari dibuat sampai Close (termasuk dialog konfirmasi dan pesan validasi
+berbahasa Indonesia), Trouble Ticket dan unduh PDF TT, TT Gamas dari dibuat sampai ditutup dan unduh
+PDF, Laporan SLA, Customer dan Remote (tambah dan ubah), Pengguna, filter dan pencarian yang
+tersimpan di alamat (Back dan F5), tautan ke detail, muat ulang otomatis, teks yang tidak terpotong,
+dan tampilan tanpa geser samping di HP. Skrip uji ini (`uji-browser.cjs`) ada di repository
+pengembangan dan dijalankan oleh CI; tidak ikut di folder aplikasi.
+
+## Belum diuji
+
+- `MULAI-WINDOWS.cmd` belum dijalankan di Windows sungguhan. Setiap langkahnya (pasang dependensi,
+  build, setup, data dummy, start) sudah dicoba di Linux dari salinan bersih.
+- Deployment Cloudflare (Workers dan D1) tidak diuji pada pemeriksaan ini; yang diuji adalah server
+  Node.js dengan SQLite (cara cepat dan Docker).
+- Browser selain Chromium (Safari, Firefox) dan HP sungguhan.
 
 ## Uji penerimaan di laptop
 
-1. Login salah -> popup; login benar -> Dashboard; refresh tetap masuk.
-2. Pilih Customer dan remote pada New NPR -> alamat, kota, provinsi, IP LAN dan PIC otomatis.
-3. Submit NPR -> Detail NPR -> Problem/Pending Customer -> Close tanpa TT.
-4. NPR lain -> Eskalasi Service -> Maintenance -> Send Trouble Ticket -> unduh PDF; isi report teknisi sebelum Close.
-5. TT PM tidak menambah downtime SLA.
-6. Buat Gamas untuk beberapa site -> PDF -> report -> Close.
-7. Report NPR -> filter tanggal/status/customer -> CSV dan histori.
-8. Laporan SLA -> pilih bulan dan ekspor CSV.
-9. Logout -> kembali ke login.
+Alur singkat untuk dicoba sendiri setelah aplikasi berjalan (rincian di PANDUAN-MULAI.md bagian B):
+
+1. Login salah → pesan galat; login benar → Dashboard; refresh tetap masuk.
+2. NPR Baru: cari Site ID atau lokasi, pilih site → customer, Jarkom, dan Data Site terisi
+   otomatis. Simpan NPR → detail NPR terbuka.
+3. Tambah Tindakan Problem dengan Pending Customer → status Pending.
+4. Eskalasi Service dengan instruksi Maintenance → Kirim TT → Unduh PDF TT.
+5. Close sebelum ada report ditolak; isi Report Teknisi, lalu Close dengan Kembali Online →
+   dialog ringkasan → NPR Closed.
+6. TT Gamas Baru untuk beberapa site → perkembangan → Tutup TT Gamas → Unduh PDF.
+7. Daftar NPR: cari, Filter, Ekspor CSV. Laporan SLA: pilih bulan, Ekspor CSV.
+8. Menu Pengguna (admin): Tambah Akun helpdesk, login dengan akun itu, lalu Keluar.

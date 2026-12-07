@@ -3,8 +3,7 @@
 // link /npr/<id> di tab baru, PDF TT dan Gamas, /sla?bulan=… lalu F5,
 // durasi di bawah 1 jam dalam menit, riwayat "jam oleh nama", kolom
 // Gangguan Terakhir di Remote (1920 px), kategori pending hanya TM atau
-// Customer beserta pengingat Pending Customer, grafik Dashboard di atas NPR
-// Aktif, berkas halaman yang hilang setelah pembaruan server, serta kartu di
+// Customer beserta pengingat Pending Customer, NPR Aktif di atas grafik Dashboard, berkas halaman yang hilang setelah pembaruan server, serta kartu di
 // HP. Jalankan pada
 // database uji yang sudah diisi data demo (DB_PATH=<db-uji> node
 // dist/server/demo.js).
@@ -60,6 +59,415 @@ async function masuk(page) {
     .waitFor({ state: "detached", timeout: 10000 });
   await page.waitForTimeout(500);
 }
+// Langkah 4.4: lama menunggu report di Trouble Ticket ("sejak 1 hari 4 jam").
+async function cekSejakTt(page, label) {
+  await page.goto(BASE + "/tt");
+  await page.locator("main h1").waitFor();
+  await page.waitForFunction(() => !document.body.innerText.includes("Memuat"));
+  await page.waitForTimeout(500);
+  const hasil = await page.evaluate(() => {
+    const terlihat = (el) => el.getClientRects().length > 0;
+    const sejak = [...document.querySelectorAll("[data-testid=sejak]")].filter(
+      terlihat,
+    );
+    const menunggu = [...document.querySelectorAll("main td, main li")]
+      .filter(terlihat)
+      .filter(
+        (e) => e.children.length < 6 && /Menunggu Report/.test(e.textContent),
+      ).length;
+    return {
+      teks: sejak.map((e) => e.textContent.replace(/\s+/g, " ").trim()),
+      menunggu,
+    };
+  });
+  cek(
+    hasil.teks.length > 0 &&
+      hasil.teks.every((t) =>
+        /^sejak \d+ (menit|jam|hari)( \d+ jam)?$/.test(t),
+      ),
+    `Trouble Ticket (${label}): TT tanpa report menampilkan "sejak ..."`,
+    `${hasil.teks.length} baris; contoh="${hasil.teks[0]}"`,
+  );
+}
+
+// Langkah 4.3: bulan berjalan di Laporan SLA berlabel Sementara dan tanpa merah/hijau.
+async function cekSlaSementara(page, label) {
+  const wib = new Date(Date.now() + 7 * 3600_000);
+  const lalu = new Date(
+    Date.UTC(wib.getUTCFullYear(), wib.getUTCMonth() - 1, 1),
+  );
+  const bulanLalu = `${lalu.getUTCFullYear()}-${String(lalu.getUTCMonth() + 1).padStart(2, "0")}`;
+  const ukur = async (alamat) => {
+    await page.goto(BASE + alamat);
+    await page.locator("main h1").waitFor();
+    await page.waitForFunction(
+      () => !document.body.innerText.includes("Memuat"),
+      null,
+      { timeout: 8000 },
+    );
+    await page.waitForTimeout(400);
+    return page.evaluate(() => {
+      const main = document.querySelector("main");
+      const terlihat = (el) => el.getClientRects().length > 0;
+      const hitung = (kelas) =>
+        [...main.querySelectorAll(kelas)].filter(terlihat).length;
+      const capaian = [...main.querySelectorAll("tbody td, li span")]
+        .filter(terlihat)
+        .map((e) => e.textContent.trim())
+        .filter((t) => /^(Sementara: )?(tercapai|di bawah target)$/i.test(t));
+      // Penanda capaian (kotak + teks) beserta kelas warnanya (F14).
+      const penanda = [...main.querySelectorAll("[data-testid=penanda]")]
+        .filter(terlihat)
+        .map((e) => ({ teks: e.textContent.trim(), kelas: e.className }));
+      return {
+        sementara: !!main.querySelector("[data-testid=label-sementara]"),
+        merah: hitung(".text-rose-700"),
+        hijau: hitung(".text-emerald-700"),
+        kuning: hitung(".text-amber-700"),
+        capaian,
+        penanda,
+      };
+    });
+  };
+  const ini = await ukur("/sla");
+  const sebelumnya = await ukur(`/sla?bulan=${bulanLalu}`);
+  // F14 critique ulang: bulan berjalan di bawah target kuning (berisiko),
+  // tercapai abu; merah dan hijau hanya untuk bulan yang sudah lewat.
+  const warnaBenar = ini.penanda.every((p) =>
+    /di bawah target/i.test(p.teks)
+      ? p.kelas.includes("text-amber-700")
+      : p.kelas.includes("text-muted-foreground"),
+  );
+  cek(
+    ini.sementara &&
+      ini.merah === 0 &&
+      ini.hijau === 0 &&
+      ini.capaian.length > 0 &&
+      ini.capaian.every((t) => t.startsWith("Sementara: ")) &&
+      ini.penanda.length > 0 &&
+      warnaBenar,
+    `Laporan SLA bulan ini (${label}): berlabel Sementara, di bawah target kuning, tercapai abu, tanpa merah/hijau`,
+    `merah=${ini.merah}; hijau=${ini.hijau}; kuning=${ini.kuning}; penanda=${ini.penanda.length}; contoh="${ini.capaian[0]}"`,
+  );
+  cek(
+    !sebelumnya.sementara &&
+      sebelumnya.merah + sebelumnya.hijau > 0 &&
+      sebelumnya.capaian.every((t) => !t.startsWith("Sementara")),
+    `Laporan SLA bulan lalu (${label}): tanpa label Sementara, tetap merah/hijau`,
+    `${bulanLalu}; merah=${sebelumnya.merah}; hijau=${sebelumnya.hijau}; capaian=${sebelumnya.capaian.length}`,
+  );
+}
+
+// Jam bawaan form Gamas: Waktu Perkembangan dan Kembali Online harus sama walau
+// menit berganti sebelum kotak Tutup dicentang (dulu server menolak dengan 400).
+async function cekJamGamasSama(page, url) {
+  const ctx = await page
+    .context()
+    .browser()
+    .newContext({
+      storageState: await page.context().storageState(),
+      viewport: { width: 1366, height: 820 },
+    });
+  const p2 = await ctx.newPage();
+  await p2.clock.install({ time: new Date() });
+  await p2.goto(url);
+  const form = p2.locator("main form").last();
+  await form.waitFor();
+  await p2.clock.runFor(61000);
+  await form.getByRole("checkbox").click();
+  const jam = form.locator("input[placeholder='hh:mm']");
+  await jam.nth(1).waitFor();
+  const a = await jam.nth(0).inputValue();
+  const b = await jam.nth(1).inputValue();
+  await ctx.close();
+  cek(
+    a !== "" && a === b,
+    "Gamas: Waktu Perkembangan dan Kembali Online berjam sama walau menit berganti",
+    `perkembangan=${a}; online=${b}`,
+  );
+}
+
+// Langkah 4.2: status NPR aktif per site di panel Site Terdampak (detail Gamas).
+async function cekNprPerSiteGamas(page, label) {
+  await page.goto(BASE + "/gamas");
+  await page
+    .locator("a[href^='/gamas/']")
+    .locator("visible=true")
+    .first()
+    .waitFor();
+  // Pilih Gamas yang ada site dengan NPR aktif (data demo: Gamas campuran).
+  const hrefs = await page
+    .locator("a[href^='/gamas/']")
+    .evaluateAll((a) => [...new Set(a.map((x) => x.getAttribute("href")))]);
+  let ditemukan = null;
+  let tanpa = 0;
+  for (const h of hrefs) {
+    await page.goto(BASE + h);
+    const kotak = page.getByTestId("npr-site");
+    await kotak.first().waitFor();
+    const tautan = kotak.locator("a[href^='/npr/']");
+    if (await tautan.count()) {
+      tanpa = await kotak.filter({ hasText: "Tanpa NPR aktif" }).count();
+      ditemukan = h;
+      break;
+    }
+  }
+  if (!ditemukan) {
+    cek(
+      false,
+      `Detail Gamas (${label}): NPR aktif per site`,
+      "tidak ada Gamas dengan NPR aktif di data",
+    );
+    return;
+  }
+  const tautan = page
+    .getByTestId("npr-site")
+    .locator("a[href^='/npr/']")
+    .first();
+  const href = await tautan.getAttribute("href");
+  const teks = (await tautan.textContent()).replace(/\s+/g, " ");
+  await tautan.click();
+  await page.waitForURL(BASE + href, { timeout: 4000 }).catch(() => {});
+  cek(
+    /^NPR\/\d{4}\/\d{2}\/\d{4}\s*\([A-Za-z ]+\)$/.test(teks.trim()) &&
+      page.url() === BASE + href,
+    `Detail Gamas (${label}): NPR aktif per site berupa tautan ke NPR`,
+    `${ditemukan}; "${teks.trim()}" -> ${href}; tanpa NPR aktif=${tanpa}`,
+  );
+}
+// Langkah 4.1: cari dan saring remote di dialog TT Gamas Baru.
+async function cekGamasBaruCari(page, label) {
+  await page.goto(BASE + "/gamas");
+  await page.getByRole("button", { name: /TT Gamas Baru/ }).click();
+  const dialog = page.getByRole("dialog");
+  const hasil = dialog.getByTestId("gamas-hasil");
+  await hasil.waitFor();
+  await page.waitForFunction(
+    () =>
+      !/^0 dari 0/.test(
+        document.querySelector("[data-testid=gamas-hasil]")?.textContent ??
+          "0 dari 0",
+      ),
+  );
+  const jumlah = async () => {
+    const t = await hasil.textContent();
+    const m = t.match(/^(\d+) dari (\d+)/);
+    return [Number(m[1]), Number(m[2])];
+  };
+  const [, total] = await jumlah();
+  const baris = dialog
+    .locator("label")
+    .filter({ has: page.locator("[role=checkbox]") });
+  const hint = () => dialog.getByText(/\d+ dipilih/).textContent();
+  // Cari "SWM" (kode customer demo): hasil menyempit, semua baris cocok.
+  await dialog.getByLabel("Cari remote").fill("SWM");
+  const [cocok] = await jumlah();
+  const terlihat = await baris.count();
+  // Pilih semua hasil: jumlah terpilih = jumlah hasil.
+  await dialog.getByRole("button", { name: "Pilih semua hasil" }).click();
+  const terpilih1 = Number((await hint()).match(/(\d+) dipilih/)[1]);
+  // Ganti cari: pilihan tetap ada walau tersaring; hasil kosong menampilkan pesan.
+  await dialog.getByLabel("Cari remote").fill("zzzz-tidak-ada");
+  const kosong = await dialog.getByText("Tidak ada remote yang cocok").count();
+  const terpilih2 = Number((await hint()).match(/(\d+) dipilih/)[1]);
+  await dialog.getByLabel("Cari remote").fill("");
+  const tercentang = await dialog
+    .locator("[role=checkbox][aria-checked=true]")
+    .count();
+  // Enter di kotak cari tidak mengirim form.
+  await dialog.getByLabel("Cari remote").press("Enter");
+  const masihTerbuka = await dialog.isVisible();
+  // Kosongkan.
+  await dialog.getByRole("button", { name: "Kosongkan" }).click();
+  const terpilih3 = Number((await hint()).match(/(\d+) dipilih/)[1]);
+  cek(
+    cocok > 0 &&
+      cocok < total &&
+      terlihat === cocok &&
+      terpilih1 === cocok &&
+      kosong === 1 &&
+      terpilih2 === cocok &&
+      tercentang === cocok &&
+      masihTerbuka &&
+      terpilih3 === 0,
+    `Gamas Baru (${label}): cari, pilih semua hasil, pilihan bertahan, kosongkan`,
+    `total=${total}; cocok=${cocok}; tampil=${terlihat}; terpilih=${terpilih1}/${terpilih2}/${terpilih3}; tercentang=${tercentang}`,
+  );
+  if (label === "hp") {
+    // Dialog bisa di-scroll di HP: tombol kirim terjangkau.
+    const tombol = dialog.getByRole("button", { name: "Kirim TT Gamas" });
+    await tombol.scrollIntoViewIfNeeded();
+    const kotak = await tombol.boundingBox();
+    const vp = page.viewportSize();
+    cek(
+      kotak && kotak.y + kotak.height <= vp.height + 1,
+      "Gamas Baru (hp): tombol kirim terjangkau setelah scroll dialog",
+      `y=${Math.round(kotak?.y ?? -1)}; tinggi layar=${vp.height}`,
+    );
+  }
+  await page.keyboard.press("Escape");
+}
+// Langkah 3.5: galat simpan di form, draf form setelah sesi habis, tautan lewati.
+async function cekGalatDanDraf(page, urlNpr, label) {
+  const hapusCookie = () => page.context().clearCookies();
+  // 1. Galat server tampil di atas tombol simpan; koneksi putus memakai teks cadangan.
+  // Draf dari uji sebelumnya (mengetik di NPR yang sama) dibuang dulu.
+  await page.goto(urlNpr);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(urlNpr);
+  const catatan = page.locator("textarea[name=notes]").first();
+  await catatan.waitFor();
+  await catatan.fill("Uji galat form");
+  const tombol = page.getByRole("button", { name: "Simpan Tindakan" });
+  const awalKonsol = galatKonsol.length;
+  await page.route("**/api/nprs/*/actions", (r) =>
+    r.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({
+        message: "Waktu tindakan tidak boleh mendahului riwayat.",
+      }),
+    }),
+  );
+  await tombol.click();
+  const galat = page.getByTestId("galat-form");
+  await galat.waitFor({ timeout: 4000 });
+  const teksServer = await galat.textContent();
+  await page.unroute("**/api/nprs/*/actions");
+  await page.route("**/api/nprs/*/actions", (r) => r.abort());
+  await tombol.click();
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector("[data-testid=galat-form]")
+        ?.textContent?.startsWith("Gagal menyimpan"),
+    null,
+    { timeout: 4000 },
+  );
+  const teksJaringan = await galat.textContent();
+  await page.unroute("**/api/nprs/*/actions");
+  galatKonsol.splice(awalKonsol);
+  cek(
+    teksServer === "Waktu tindakan tidak boleh mendahului riwayat." &&
+      teksJaringan === "Gagal menyimpan. Periksa koneksi lalu coba lagi.",
+    `Galat simpan tampil di form (${label})`,
+    `"${teksServer}" / "${teksJaringan}"`,
+  );
+  // 2. Draf form tindakan: ketik, sesi habis, masuk lagi, catatan kembali.
+  await page.waitForTimeout(300);
+  await hapusCookie();
+  await page.goto(urlNpr);
+  await masuk(page);
+  await page.goto(urlNpr);
+  const kembali = page.locator("textarea[name=notes]").first();
+  await kembali.waitFor();
+  const nilaiTindakan = await kembali.inputValue();
+  await page.evaluate(() => sessionStorage.clear());
+  // 3. Draf NPR Baru.
+  await page.goto(BASE + "/npr/baru");
+  const awal = page.locator("textarea[name=notes]");
+  await awal.waitFor();
+  await awal.fill("Catatan awal uji draf");
+  await page.waitForTimeout(1400);
+  await hapusCookie();
+  await page.goto(BASE + "/npr/baru");
+  await masuk(page);
+  await page.goto(BASE + "/npr/baru");
+  const awalLagi = page.locator("textarea[name=notes]");
+  await awalLagi.waitFor();
+  const nilaiBaru = await awalLagi.inputValue();
+  await page.evaluate(() => sessionStorage.clear());
+  cek(
+    nilaiTindakan === "Uji galat form" && nilaiBaru === "Catatan awal uji draf",
+    `Draf form pulih setelah sesi habis (${label})`,
+    `tindakan="${nilaiTindakan}"; NPR baru="${nilaiBaru}"`,
+  );
+  // 4. Tautan lewati ke konten: Tab pertama memunculkannya, Enter memindahkan fokus.
+  await page.goto(BASE + "/");
+  await page.locator("main").waitFor();
+  await page.keyboard.press("Tab");
+  const lewati = page.getByRole("link", { name: "Lewati ke konten" });
+  const tampil = await lewati.evaluate(
+    (el) =>
+      el === document.activeElement && el.getBoundingClientRect().width > 20,
+  );
+  await page.keyboard.press("Enter");
+  const fokusMain = await page.evaluate(
+    () => document.activeElement?.id === "konten",
+  );
+  cek(
+    tampil && fokusMain,
+    `Tautan Lewati ke konten (${label})`,
+    `tampil=${tampil}; fokus main=${fokusMain}`,
+  );
+}
+// Langkah 3.4: muat ulang otomatis tiap 60 detik di Dashboard, daftar NPR, TT,
+// dan Gamas (jam Playwright dimajukan). Detail NPR tidak boleh dimuat ulang.
+async function cekMuatUlang(page, label) {
+  const daftar = [
+    ["Dashboard", "/", "/api/dashboard"],
+    ["NPR", "/npr", "/api/nprs"],
+    ["TT", "/tt", "/api/tickets"],
+    ["Gamas", "/gamas", "/api/gamas"],
+  ];
+  await page.clock.install({ time: new Date() });
+  let jumlah = 0;
+  let pathDetail = 0;
+  const hitung = (r) => {
+    const u = new URL(r.url()).pathname;
+    if (u === daftar.find((d) => d[0] === aktif)?.[2]) jumlah++;
+    if (/^\/api\/nprs\/\d+$/.test(u)) pathDetail++;
+  };
+  let aktif = "";
+  page.on("request", hitung);
+  for (const [nama, alamat] of daftar) {
+    aktif = nama;
+    await page.goto(BASE + alamat);
+    const tanda = page.getByTestId("diperbarui");
+    await tanda.waitFor({ timeout: 8000 });
+    const awal = await tanda.textContent();
+    const sebelum = jumlah;
+    await page.clock.runFor(61000);
+    await page.waitForTimeout(800);
+    const akhir = await tanda.textContent();
+    const tanpaMemuat = !(await page.getByText("Memuat data").count());
+    cek(
+      jumlah === sebelum + 1 && awal !== akhir && tanpaMemuat,
+      `Muat ulang otomatis ${nama} (${label})`,
+      `permintaan +${jumlah - sebelum}; "${awal}" -> "${akhir}"`,
+    );
+  }
+  // Detail NPR: tidak ada muat ulang otomatis (isian form bisa terhapus).
+  // Sejak F4 critique ulang riwayat diperiksa di latar, tetapi tampilan dan
+  // isian form tidak boleh berubah selama tidak ada tindakan baru.
+  await page.goto(BASE + "/npr");
+  const baris = page
+    .locator("a[href^='/npr/']")
+    .locator("visible=true")
+    .first();
+  await baris.waitFor();
+  await baris.click();
+  await page.waitForURL(/\/npr\/\d+$/);
+  await page.waitForTimeout(500);
+  const catatan = page.locator("main form textarea[name=notes]").first();
+  await catatan.fill("isian tetap");
+  const awalDetail = pathDetail;
+  await page.clock.runFor(130000);
+  await page.waitForTimeout(500);
+  const tetap = {
+    isian: await catatan.inputValue(),
+    memuat: await page.getByText("Memuat NPR").count(),
+    banner: await page.getByTestId("tindakan-baru").count(),
+  };
+  await catatan.fill("");
+  await page.evaluate(() => sessionStorage.clear());
+  cek(
+    tetap.isian === "isian tetap" && tetap.memuat === 0 && tetap.banner === 0,
+    `Detail NPR tidak dimuat ulang otomatis, isian form tetap (${label})`,
+    `pemeriksaan latar +${pathDetail - awalDetail}; ${JSON.stringify(tetap)}`,
+  );
+  page.off("request", hitung);
+}
 // Langkah 1.1: isian tab Close dan Eskalasi di detail NPR yang belum Closed.
 async function cekIsianClose(page, url, label, tutupSungguhan = false) {
   await page.goto(url);
@@ -74,13 +482,13 @@ async function cekIsianClose(page, url, label, tutupSungguhan = false) {
   await page.waitForTimeout(200);
   const eskalasi = {
     pending: await punya("Pending oleh"),
-    status: await punya("Status Remote"),
+    status: await punya("Kondisi Remote"),
   };
   await pilihTab("Close");
   await page.waitForTimeout(200);
   const close = {
     pending: await punya("Pending oleh"),
-    status: await punya("Status Remote"),
+    status: await punya("Kondisi Remote"),
     online: await form1.locator("input[name=online_at]").count(),
   };
   const nilaiOnline = await form1
@@ -155,12 +563,12 @@ async function cekIsianClose(page, url, label, tutupSungguhan = false) {
   page.off("request", hitung2);
   cek(
     !close.pending && !close.status && close.online > 0,
-    `Tab Close (${label}): Status Remote dan Pending oleh tersembunyi`,
+    `Tab Close (${label}): Kondisi Remote dan Pending oleh tersembunyi`,
     JSON.stringify(close),
   );
   cek(
     !eskalasi.pending && eskalasi.status,
-    `Tab Eskalasi (${label}): Pending oleh tersembunyi, Status Remote tetap`,
+    `Tab Eskalasi (${label}): Pending oleh tersembunyi, Kondisi Remote tetap`,
     JSON.stringify(eskalasi),
   );
   cek(
@@ -210,7 +618,7 @@ async function cekTutupGamas(page, url, label, tutupSungguhan = false) {
       "Report uji" && (await dialog.count()) === 0;
   const tanpaPost = kirimGamas.n === 0;
   cek(
-    /^Report Teknisi \(opsional\)/.test(sebelum) &&
+    /^Report Teknisi\s+Diisi saat menutup/.test(sebelum) &&
       /wajib untuk menutup/.test(sesudah) &&
       !/opsional/.test(sesudah) &&
       adaTombol,
@@ -292,6 +700,9 @@ async function cekNonaktifkanPengguna(page, label) {
 }
 // Langkah 2.1: kotak cari "Site ID atau Lokasi" sebagai isian pertama NPR Baru.
 async function cekCariSite(page, label, pakaiKeyboard) {
+  // Draf NPR Baru dari uji sebelumnya (tersimpan tiap detik) dibuang dulu.
+  await page.goto(BASE + "/npr/baru");
+  await page.evaluate(() => sessionStorage.clear());
   await page.goto(BASE + "/npr/baru");
   const cari = page.getByRole("combobox", { name: "Site ID atau Lokasi" });
   await cari.waitFor();
@@ -308,7 +719,9 @@ async function cekCariSite(page, label, pakaiKeyboard) {
   const lamaAda =
     (await page.getByRole("combobox", { name: "Customer" }).count()) +
     (await page.getByRole("combobox", { name: "Remote / Site ID" }).count());
-  const simpan = page.getByRole("button", { name: "Simpan NPR" });
+  // Tombol submit apa pun labelnya (sejak F16: "Tetap buat NPR baru" bila
+  // site masih punya NPR aktif).
+  const simpan = page.locator("main form button[type=submit]");
   const awalNonaktif = await simpan.isDisabled();
   await cari.click();
   await cari.pressSequentially("SWM-010", { delay: 20 });
@@ -373,6 +786,9 @@ async function cekPeringatanSiteAktif(page, label) {
   const master = await (await page.request.get(BASE + "/api/master")).json();
   const aktif = master.remotes.find((r) => r.npr_aktif > 0 && r.npr_aktif_id);
   const bersih = master.remotes.find((r) => !r.npr_aktif);
+  // Draf NPR Baru dari uji sebelumnya (tersimpan tiap detik) dibuang dulu.
+  await page.goto(BASE + "/npr/baru");
+  await page.evaluate(() => sessionStorage.clear());
   await page.goto(BASE + "/npr/baru");
   const cari = page.getByRole("combobox", { name: "Site ID atau Lokasi" });
   await page.waitForFunction(
@@ -391,9 +807,28 @@ async function cekPeringatanSiteAktif(page, label) {
   const teks = (await peringatan.count()) ? await peringatan.innerText() : "";
   const tautan = peringatan.getByRole("link", { name: aktif.npr_aktif_number });
   const href = (await tautan.count()) ? await tautan.getAttribute("href") : "";
+  // F16: membuka NPR aktif jadi tombol utama; membuat NPR baru tetap bisa.
   const simpanAktif = await page
-    .getByRole("button", { name: "Simpan NPR" })
+    .getByRole("button", { name: "Tetap buat NPR baru" })
     .isEnabled();
+  const tombolBuka = await page
+    .getByRole("button", { name: `Buka ${aktif.npr_aktif_number}` })
+    .count();
+  // Di laptop ketiga tombol sebaris, Buka NPR paling kanan.
+  const kotakTombol = await Promise.all(
+    ["Batal", "Tetap buat NPR baru", `Buka ${aktif.npr_aktif_number}`].map(
+      (nama) =>
+        page
+          .locator("main form")
+          .getByRole("button", { name: nama, exact: true })
+          .boundingBox(),
+    ),
+  );
+  const sebaris =
+    label !== "laptop" ||
+    (kotakTombol.every((k) => k && Math.abs(k.y - kotakTombol[0].y) < 2) &&
+      kotakTombol[2].x > kotakTombol[1].x &&
+      kotakTombol[1].x > kotakTombol[0].x);
   await page.screenshot({
     path: path.join(OUT, `${label}-npr-baru-peringatan.png`),
     fullPage: true,
@@ -407,8 +842,10 @@ async function cekPeringatanSiteAktif(page, label) {
       teks.includes("(") &&
       href === `/npr/${aktif.npr_aktif_id}` &&
       simpanAktif &&
+      tombolBuka === 1 &&
+      sebaris &&
       adaPadaBersih === 0,
-    `NPR Baru (${label}): peringatan NPR aktif dengan tautan, Simpan tetap bisa; site tanpa NPR aktif tanpa peringatan`,
+    `NPR Baru (${label}): peringatan NPR aktif dengan tautan, tombol utama Buka NPR${label === "laptop" ? " (sebaris, paling kanan)" : ""}, Tetap buat NPR baru bisa; site tanpa NPR aktif tanpa peringatan`,
     teks.replace(/\s+/g, " ").slice(0, 120),
   );
   await tautan.click().catch(() => {});
@@ -420,6 +857,1985 @@ async function cekPeringatanSiteAktif(page, label) {
     `NPR Baru (${label}): tautan peringatan membuka NPR itu`,
     page.url().replace(BASE, ""),
   );
+}
+// Langkah 3.1: cari, filter, urutan, dan halaman daftar NPR tersimpan di alamat.
+async function cekFilterAlamat(page, label) {
+  // Sejak 7.3 /npr menyaring Aktif; uji ini butuh semua status dan halaman 2.
+  await page.goto(BASE + "/npr?status=semua");
+  await page.waitForSelector("table tbody tr, [data-kartu]");
+  const cari = page.getByPlaceholder("Cari NPR, TT, Site, atau Lokasi");
+  await cari.fill("ATM");
+  await page.waitForTimeout(700);
+  await page.getByRole("button", { name: /^Filter/ }).click();
+  await page
+    .getByRole("combobox")
+    .filter({ hasText: "Semua Status" })
+    .first()
+    .click();
+  await page.getByRole("option", { name: "Closed", exact: true }).click();
+  await page.waitForTimeout(500);
+  const kepalaMulai = page
+    .locator("th", { hasText: "Mulai" })
+    .locator("button");
+  if (await kepalaMulai.count()) {
+    await kepalaMulai.click();
+    await page.waitForTimeout(500);
+  }
+  await page.getByRole("button", { name: "Halaman berikutnya" }).click();
+  await page.waitForTimeout(600);
+  const nomorAwal = (await nomorTabelNpr(page))[0];
+  const alamatDaftar = new URL(page.url());
+  const sortAwal = await page
+    .locator("th[aria-sort]:not([aria-sort=none])")
+    .first()
+    .innerText()
+    .catch(() => "");
+  const sama = async (nama) => {
+    const ok = {
+      cari: (await cari.inputValue()) === "ATM",
+      status: (await page.getByText("Status: Closed").count()) > 0,
+      halaman: (await page.getByText(/^2 \/ \d+$/).count()) > 0,
+      nomor: (await nomorTabelNpr(page))[0] === nomorAwal,
+      sort:
+        (await page
+          .locator("th[aria-sort]:not([aria-sort=none])")
+          .first()
+          .innerText()
+          .catch(() => "")) === sortAwal,
+    };
+    return { nama, ok, semua: Object.values(ok).every(Boolean) };
+  };
+  // Buka detail, lalu Back.
+  await page.locator("table tbody tr").first().click();
+  await page.waitForURL(/\/npr\/\d+$/);
+  await page.goBack();
+  await page.waitForSelector("table tbody tr");
+  await page.waitForTimeout(600);
+  const setelahBack = await sama("Back");
+  await page.reload();
+  await page.waitForSelector("table tbody tr");
+  await page.waitForTimeout(600);
+  const setelahF5 = await sama("F5");
+  cek(
+    alamatDaftar.searchParams.get("q") === "ATM" &&
+      alamatDaftar.searchParams.get("status") === "CLOSED" &&
+      alamatDaftar.searchParams.get("hal") === "2" &&
+      alamatDaftar.searchParams.has("urut"),
+    `Daftar NPR (${label}): cari, status, urutan, dan halaman tersimpan di alamat`,
+    alamatDaftar.search,
+  );
+  cek(
+    setelahBack.semua,
+    `Daftar NPR (${label}): Back dari detail mengembalikan cari, status, urutan, dan halaman 2`,
+    JSON.stringify(setelahBack.ok),
+  );
+  cek(
+    setelahF5.semua,
+    `Daftar NPR (${label}): F5 tetap di filter yang sama`,
+    JSON.stringify(setelahF5.ok),
+  );
+  // Link lama dari Dashboard tetap bekerja.
+  await page.goto(BASE + "/npr?kondisi=aktif");
+  await page.waitForSelector("table tbody tr");
+  const adaKondisi = (await page.locator("main").innerText()).includes("Aktif");
+  const statusBarisAktif = await page.$$eval(
+    "table tbody tr td:nth-child(5)",
+    (e) => e.map((x) => x.textContent.trim()),
+  );
+  cek(
+    adaKondisi &&
+      statusBarisAktif.length > 0 &&
+      !statusBarisAktif.includes("Closed"),
+    `Daftar NPR (${label}): link lama /npr?kondisi=aktif tetap jalan`,
+    `${statusBarisAktif.length} baris`,
+  );
+}
+// Langkah 3.2: cari dan filter di TT, Gamas, Customer, Remote, Laporan SLA, dan
+// Pengguna tersimpan di alamat, jadi bertahan setelah pindah halaman lalu Back
+// dan setelah F5.
+async function cekFilterHalamanLain(page, label) {
+  const bulanLaluUji = (() => {
+    const d = new Date(Date.now() + 7 * 3600e3);
+    d.setUTCDate(1);
+    d.setUTCMonth(d.getUTCMonth() - 1);
+    return d.toISOString().slice(0, 7);
+  })();
+  const halaman = [
+    ["TT", "/tt", "TT-", "q"],
+    ["Gamas", "/gamas", "GAMAS", "q"],
+    ["Customer", "/customer", "Swasta", "q"],
+    ["Remote", "/remote?customer=1", "SWM", "q"],
+    ["Laporan SLA", "/sla?bulan=" + bulanLaluUji, "SWM", "q"],
+    ["Pengguna", "/pengguna", "admin", "q"],
+  ];
+  for (const [nama, alamat, kata] of halaman) {
+    await page.goto(BASE + alamat);
+    const cari = page
+      .locator("input[placeholder^='Cari']")
+      .locator("visible=true")
+      .first();
+    await cari.waitFor();
+    await page.waitForTimeout(500);
+    await cari.fill(kata);
+    await page.waitForTimeout(500);
+    const urlFilter = new URL(page.url());
+    // Pindah ke Dashboard (pushState), lalu Back.
+    await page.evaluate(() => {
+      history.pushState(null, "", "/");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await page.locator("h2", { hasText: "NPR Aktif" }).waitFor();
+    await page.goBack();
+    await cari.waitFor();
+    await page.waitForTimeout(500);
+    const setelahBack = await cari.inputValue();
+    await page.reload();
+    const cari2 = page
+      .locator("input[placeholder^='Cari']")
+      .locator("visible=true")
+      .first();
+    await cari2.waitFor();
+    await page.waitForTimeout(500);
+    const setelahF5 = await cari2.inputValue();
+    const parameterLama =
+      nama === "Remote"
+        ? urlFilter.searchParams.get("customer") === "1"
+        : nama === "Laporan SLA"
+          ? urlFilter.searchParams.get("bulan") === bulanLaluUji
+          : true;
+    cek(
+      urlFilter.searchParams.get("q") === kata &&
+        parameterLama &&
+        setelahBack === kata &&
+        setelahF5 === kata,
+      `${nama} (${label}): cari tersimpan di alamat, bertahan setelah Back dan F5`,
+      `${urlFilter.search}; Back="${setelahBack}"; F5="${setelahF5}"`,
+    );
+  }
+}
+// Langkah 3.3: nomor dokumen di tabel (laptop) dan kartu (HP) adalah tautan <a href>.
+// Langkah 5.1: label tampilan untuk nilai yang tersimpan; nilai kirim tetap.
+async function cekLabelJenis(page, urlNpr) {
+  await page.goto(urlNpr);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(urlNpr);
+  const catatan = page.locator("textarea[name=notes]").first();
+  await catatan.waitFor();
+  const teks = await page.locator("main").innerText();
+  cek(
+    teks.includes("NPR Dibuat") && !teks.includes("Create NPR"),
+    'Riwayat NPR: "NPR Dibuat", bukan "Create NPR"',
+  );
+  await page.getByRole("combobox", { name: "Kondisi Remote" }).click();
+  const pilihan = await page.getByRole("option").allInnerTexts();
+  cek(
+    pilihan.includes("Lainnya") && !pilihan.includes("Other"),
+    'Pilihan Kondisi Remote memakai "Lainnya"',
+    pilihan.join(", "),
+  );
+  const grup = await page.getByRole("group").allInnerTexts();
+  cek(
+    grup.length === 2 &&
+      grup[0].startsWith("Gangguan") &&
+      grup[0].includes("Remote Idle") &&
+      grup[1].startsWith("Pekerjaan") &&
+      grup[1].includes("Lainnya"),
+    "Kondisi Remote: grup Gangguan dan Pekerjaan",
+    grup.map((g) => g.replaceAll("\n", ", ")).join(" | "),
+  );
+  await page.getByRole("option", { name: "Lainnya" }).click();
+  await catatan.fill("Uji label Lainnya");
+  // Permintaan ditahan dan dijawab tiruan supaya NPR uji tidak berubah.
+  let badan = null;
+  const awalKonsol = galatKonsol.length;
+  await page.route("**/api/nprs/*/actions", (r) => {
+    badan = r.request().postDataJSON();
+    return r.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ message: "tiruan" }),
+    });
+  });
+  await page.getByRole("button", { name: "Simpan Tindakan" }).click();
+  await page.waitForTimeout(600);
+  await page.unroute("**/api/nprs/*/actions");
+  galatKonsol.splice(awalKonsol);
+  cek(
+    badan?.remote_status === "Other",
+    'Pilih "Lainnya": yang dikirim ke server tetap "Other"',
+    JSON.stringify(badan?.remote_status),
+  );
+  await page.evaluate(() => sessionStorage.clear());
+}
+
+// Langkah 5.2: satu label Kondisi Remote di NPR Baru, dengan grup dan hint Jarkom.
+async function cekKondisiNprBaru(page) {
+  await page.goto(BASE + "/npr/baru");
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(BASE + "/npr/baru");
+  const pilih = page.getByRole("combobox", { name: "Kondisi Remote" });
+  await pilih.waitFor();
+  const lama = await page.getByText("Jenis Gangguan", { exact: true }).count();
+  await pilih.click();
+  const grup = await page.getByRole("group").allInnerTexts();
+  await page.keyboard.press("Escape");
+  const hint = await page.getByText("Jenis jaringan: VSAT atau M2M").count();
+  cek(
+    lama === 0 &&
+      grup.length === 2 &&
+      grup[0].startsWith("Gangguan") &&
+      grup[1].startsWith("Pekerjaan") &&
+      hint === 1,
+    "NPR Baru: Kondisi Remote dengan grup Gangguan dan Pekerjaan, hint Jarkom",
+    `${grup.length} grup, hint ${hint}`,
+  );
+  await page.evaluate(() => sessionStorage.clear());
+}
+
+// Langkah 5.3: satu nama "Site Terdampak" dan contoh isian di form Remote dan Customer.
+async function cekNamaSiteDanContoh(page) {
+  await page.goto(BASE + "/gamas");
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(BASE + "/gamas");
+  await page
+    .getByRole("button", { name: /TT Gamas Baru/ })
+    .first()
+    .click();
+  const dialogGamas = page.getByRole("dialog");
+  await dialogGamas.locator("textarea").first().waitFor();
+  const isi = await dialogGamas.innerText();
+  cek(
+    isi.includes("Site Terdampak") && !isi.includes("Remote Terdampak"),
+    'Gamas Baru: "Site Terdampak", tanpa "Remote Terdampak"',
+  );
+  await page.keyboard.press("Escape");
+  await page.goto(BASE + "/remote");
+  await page.getByRole("button", { name: "Tambah Remote" }).first().click();
+  const dialog = page.getByRole("dialog");
+  const siteId = dialog.locator("input[name=site_id]");
+  const awal = await siteId.getAttribute("placeholder");
+  await dialog.getByRole("combobox", { name: "Customer" }).click();
+  const opsi = page.getByRole("option").last();
+  const namaCustomer = (await opsi.innerText()).trim();
+  await opsi.click();
+  const kode = await page.evaluate(async (nama) => {
+    const r = await fetch("/api/master");
+    const d = await r.json();
+    return d.customers.find((c) => c.name === nama)?.code ?? "";
+  }, namaCustomer);
+  const sesudah = await siteId.getAttribute("placeholder");
+  const warna = await dialog
+    .locator("input[name=site_id], input[name=ip_lan]")
+    .evaluateAll((els) =>
+      els.map((e) => getComputedStyle(e, "::placeholder").color),
+    );
+  cek(
+    awal === "Mis. BSK-0404" &&
+      !!kode &&
+      kode !== "BSK" &&
+      sesudah === `Mis. ${kode}-0404` &&
+      warna.length === 2 &&
+      warna[0] === warna[1],
+    "Tambah Remote: contoh Site ID mengikuti customer; warna placeholder IP sama",
+    `${awal} -> ${sesudah}; ${warna.join(" / ")}`,
+  );
+  await page.keyboard.press("Escape");
+  await page.goto(BASE + "/customer");
+  await page.getByRole("button", { name: "Tambah Customer" }).first().click();
+  const d2 = page.getByRole("dialog");
+  const contoh = [
+    await d2.locator("input[name=code]").getAttribute("placeholder"),
+    await d2.locator("input[name=name]").getAttribute("placeholder"),
+  ];
+  cek(
+    contoh[0] === "Mis. BSK" && contoh[1] === "Mis. Bank Baskara",
+    "Tambah Customer: contoh tidak memakai nama bank sungguhan",
+    contoh.join(" / "),
+  );
+  await page.keyboard.press("Escape");
+}
+
+// Langkah 6.2: penanda status (kotak + teks) dan angka utama ringkasan seragam.
+async function cekPenandaSeragam(page) {
+  await page.setViewportSize({ width: 1366, height: 820 });
+  const ukuran = async (url, tunggu) => {
+    await page.goto(BASE + url);
+    await page.locator(tunggu).first().waitFor();
+    await page.waitForTimeout(500);
+    return page.evaluate(() => {
+      const angka = [
+        ...document.querySelectorAll("[data-testid=angka-utama]"),
+      ].map((e) => getComputedStyle(e).fontSize);
+      const barisAngka = [
+        ...new Set(
+          [...document.querySelectorAll("[data-testid=angka-utama]")].map((e) =>
+            Math.round(e.getBoundingClientRect().top),
+          ),
+        ),
+      ].length;
+      const penanda = [...document.querySelectorAll("[data-testid=penanda]")]
+        .filter((e) => e.getBoundingClientRect().width > 0)
+        .map((e) => ({
+          teks: e.textContent.trim(),
+          kotak: Math.round(e.firstElementChild.getBoundingClientRect().width),
+          tinggi: Math.round(e.getBoundingClientRect().height),
+        }));
+      return { angka, penanda, barisAngka };
+    });
+  };
+  const dash = await ukuran("/", "[data-testid=angka-utama]");
+  const sla = await ukuran("/sla", "[data-testid=angka-utama]");
+  const tt = await ukuran("/tt", "table tbody tr");
+  const gamas = await ukuran("/gamas", "table tbody tr");
+  const sama = (a) => a.length > 0 && a.every((x) => x === a[0]);
+  cek(
+    sama([...dash.angka, ...sla.angka]) &&
+      dash.barisAngka === 1 &&
+      sla.barisAngka === 1 &&
+      dash.angka.length === 4 &&
+      sla.angka.length === 5,
+    "Ringkasan Dashboard dan Laporan SLA (1366 px): angka utama sama besar dan sebaris",
+    `Dashboard ${dash.angka[0]} x${dash.angka.length}; SLA ${sla.angka[0]} x${sla.angka.length}`,
+  );
+  const menunggu = (x) => x.penanda.filter((p) => p.teks === "Menunggu Report");
+  const semuaPenanda = [...menunggu(tt), ...menunggu(gamas), ...sla.penanda];
+  cek(
+    menunggu(tt).length > 0 &&
+      menunggu(gamas).length > 0 &&
+      sla.penanda.length > 0 &&
+      semuaPenanda.every((p) => p.kotak === 8) &&
+      [...menunggu(tt), ...menunggu(gamas)].every((p) => p.tinggi <= 24),
+    "Penanda status: Menunggu Report (TT, Gamas) dan capaian SLA memakai kotak + teks yang sama; Menunggu Report satu baris",
+    `TT ${menunggu(tt).length}, Gamas ${menunggu(gamas).length}, SLA ${sla.penanda.length}; kotak ${[...new Set(semuaPenanda.map((p) => p.kotak))].join(",")} px; tinggi Menunggu Report ${[...new Set([...menunggu(tt), ...menunggu(gamas)].map((p) => p.tinggi))].join(",")} px`,
+  );
+}
+
+// Langkah 6.3: Open berongga, Eskalasi dan Ditangani berisi (bentuk, bukan hanya warna).
+async function cekBentukStatus(page) {
+  await page.setViewportSize({ width: 1366, height: 820 });
+  await page.goto(BASE + "/");
+  await page.locator("[data-testid=tanda-status]").first().waitFor();
+  const hasil = await page.evaluate(() => {
+    const ambil = (teks) => {
+      const e = [...document.querySelectorAll("[data-testid=tanda-status]")]
+        .filter((t) => t.parentElement.textContent.trim() === teks)
+        .find((t) => t.getBoundingClientRect().width > 0);
+      if (!e) return null;
+      const c = getComputedStyle(e);
+      return {
+        garis: parseFloat(c.borderTopWidth),
+        isi: c.backgroundColor,
+        lebar: Math.round(e.getBoundingClientRect().width),
+      };
+    };
+    return { open: ambil("Open"), eskalasi: ambil("Eskalasi") };
+  });
+  const { open, eskalasi } = hasil;
+  cek(
+    !!open &&
+      !!eskalasi &&
+      open.garis > 0 &&
+      open.isi === "rgb(255, 255, 255)" &&
+      eskalasi.garis === 0 &&
+      eskalasi.isi !== "rgb(255, 255, 255)" &&
+      open.lebar === eskalasi.lebar,
+    "Status: Open berupa kotak berongga, Eskalasi kotak berisi, ukuran sama",
+    JSON.stringify(hasil),
+  );
+}
+
+// Langkah 6.4: dengan huruf 14/13 px, isi sel tabel tidak meluber dan tabel
+// tidak perlu digeser ke samping di layar laptop 1366x820.
+async function cekTidakTerpotong(page) {
+  await page.setViewportSize({ width: 1366, height: 820 });
+  const halaman = [
+    "/",
+    "/npr?status=semua",
+    "/tt",
+    "/gamas",
+    "/customer",
+    "/remote",
+    "/sla",
+    "/pengguna",
+  ];
+  const masalah = [];
+  for (const url of halaman) {
+    await page.goto(BASE + url);
+    await page.locator("table tbody tr").first().waitFor();
+    await page.waitForTimeout(400);
+    const temuan = await page.evaluate(() => {
+      const hasil = [];
+      for (const t of document.querySelectorAll("table")) {
+        if (!t.getBoundingClientRect().width) continue;
+        const bungkus = t.parentElement;
+        if (bungkus.scrollWidth > bungkus.clientWidth + 1)
+          hasil.push(`tabel ${bungkus.scrollWidth}>${bungkus.clientWidth}`);
+        for (const c of t.querySelectorAll("th, td")) {
+          if (!c.getBoundingClientRect().width) continue;
+          if (c.scrollWidth > c.clientWidth + 1)
+            hasil.push(
+              `"${c.innerText.trim().split("\n")[0].slice(0, 30)}" ${c.scrollWidth}>${c.clientWidth}`,
+            );
+        }
+      }
+      return hasil;
+    });
+    for (const t of temuan) masalah.push(`${url}: ${t}`);
+  }
+  cek(
+    masalah.length === 0,
+    "Huruf 14/13 px (1366 px): isi sel tidak meluber, tabel tanpa geser samping",
+    masalah.length
+      ? masalah.slice(0, 6).join("; ")
+      : `${halaman.length} halaman`,
+  );
+  const ukuran = await page.evaluate(() => {
+    const ambil = (sel) => {
+      const e = [...document.querySelectorAll(sel)].find(
+        (x) => x.getBoundingClientRect().width,
+      );
+      return e ? getComputedStyle(e).fontSize : "";
+    };
+    return {
+      isi: ambil("table tbody td"),
+      kedua: ambil("table tbody td .text-xs"),
+      sidebar: ambil("aside .uppercase, nav .uppercase"),
+    };
+  });
+  cek(
+    ukuran.isi === "14px" &&
+      ukuran.kedua === "13px" &&
+      ukuran.sidebar === "12px",
+    "Ukuran huruf: isi tabel 14 px, baris kedua 13 px, label grup sidebar 12 px",
+    JSON.stringify(ukuran),
+  );
+}
+
+// Langkah 7.2: ubah telepon PIC lewat dialog Ubah Remote, lalu nilai baru
+// tampil di daftar Remote dan di Data Site detail NPR aktif site itu.
+async function cekUbahRemote(page, label, urutan, nomorBaru) {
+  await page.goto(BASE + "/remote");
+  await page
+    .locator("table tbody tr, ul li")
+    .filter({ visible: true })
+    .first()
+    .waitFor();
+  const r = await page.evaluate(async (i) => {
+    const d = await (await fetch("/api/master")).json();
+    return d.remotes.filter((x) => x.npr_aktif_id)[i];
+  }, urutan);
+  await page.goto(BASE + "/remote?q=" + encodeURIComponent(r.site_id));
+  await page.getByRole("button", { name: `Ubah ${r.site_id}` }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("input[name=pic_phone]").waitFor();
+  const isiDialog = await dialog.innerText();
+  const terkunci = await dialog.getByTestId("nilai-terkunci").allInnerTexts();
+  const awal = await dialog.locator("input[name=pic_phone]").inputValue();
+  const siteBisaDiketik = await dialog.locator("input[name=site_id]").count();
+  await page.waitForTimeout(400); // animasi buka dialog selesai
+  await page.screenshot({ path: path.join(OUT, `${label}-ubah-remote.png`) });
+  await dialog.locator("input[name=pic_phone]").fill(nomorBaru);
+  await dialog.getByRole("button", { name: "Simpan" }).click();
+  await dialog.waitFor({ state: "hidden", timeout: 5000 });
+  const diDaftar = page.locator(`a[href="tel:${nomorBaru}"]`).filter({
+    visible: true,
+  });
+  await diDaftar.first().waitFor({ timeout: 5000 });
+  await page.goto(BASE + "/npr/" + r.npr_aktif_id);
+  const diNpr = page
+    .locator(`a[href="tel:${nomorBaru}"]`)
+    .filter({ visible: true });
+  await diNpr.first().waitFor({ timeout: 5000 });
+  cek(
+    isiDialog.includes(`Ubah Remote ${r.site_id}`) &&
+      isiDialog.includes("PDF yang sudah diunduh tidak berubah") &&
+      terkunci.length === 2 &&
+      terkunci.every((t) =>
+        t.includes("Tidak bisa diubah karena riwayat NPR memakai nilai ini"),
+      ) &&
+      terkunci[1].includes(r.site_id) &&
+      siteBisaDiketik === 0 &&
+      awal === r.pic_phone,
+    `Ubah Remote (${label}): Customer dan Site ID terkunci, isian berisi nilai sekarang`,
+    `${r.site_id}; telepon awal ${awal}`,
+  );
+  cek(
+    (await diDaftar.count()) > 0 && (await diNpr.count()) > 0,
+    `Ubah Remote (${label}): telepon PIC baru tampil di daftar Remote dan Data Site NPR`,
+    `${r.pic_phone} -> ${nomorBaru}, /npr/${r.npr_aktif_id}`,
+  );
+}
+
+// Langkah 7.2: ubah nama customer lewat tombol di baris (tanpa pindah ke
+// Remote), kode terkunci; nama dikembalikan supaya uji lain tidak terganggu.
+async function cekUbahCustomer(page) {
+  await page.goto(BASE + "/customer");
+  await page.locator("table tbody tr").first().waitFor();
+  const c = await page.evaluate(async () => {
+    const d = await (await fetch("/api/master")).json();
+    return d.customers[0];
+  });
+  const ubahNama = async (dari, ke) => {
+    await page.getByRole("button", { name: `Ubah ${dari}` }).click();
+    const dialog = page.getByRole("dialog");
+    const input = dialog.locator("input[name=name]");
+    await input.waitFor();
+    const info = {
+      awal: await input.inputValue(),
+      kode: await dialog.getByTestId("nilai-terkunci").innerText(),
+      kodeBisaDiketik: await dialog.locator("input[name=code]").count(),
+      alamat: new URL(page.url()).pathname,
+    };
+    await input.fill(ke);
+    await dialog.getByRole("button", { name: "Simpan" }).click();
+    await dialog.waitFor({ state: "hidden", timeout: 5000 });
+    await page
+      .locator("table tbody td", { hasText: new RegExp(`^${ke}$`) })
+      .waitFor({ timeout: 5000 });
+    return info;
+  };
+  const baru = `${c.name} Ubah`;
+  const info = await ubahNama(c.name, baru);
+  await ubahNama(baru, c.name);
+  cek(
+    info.awal === c.name &&
+      info.kode.includes(c.code) &&
+      info.kode.includes("Tidak bisa diubah") &&
+      info.kodeBisaDiketik === 0 &&
+      info.alamat === "/customer",
+    "Ubah Customer (laptop): kode terkunci, nama baru tampil di daftar, tetap di halaman Customer",
+    `${c.code}: ${c.name} -> ${baru} -> ${c.name}`,
+  );
+}
+
+// Langkah 7.3: /npr terbuka dengan saringan Aktif; "semua status" tersimpan
+// di alamat sehingga detail lalu Back, dan F5, tidak mengembalikannya ke Aktif.
+async function cekNprAktifBawaan(page) {
+  const jumlahDiLayar = async () => {
+    const t = await page
+      .getByText(/^\d+ NPR( sesuai filter)?$/)
+      .first()
+      .innerText();
+    return Number(t.match(/^\d+/)[0]);
+  };
+  const total = await page.evaluate(async () => {
+    const ambil = async (q) =>
+      (await (await fetch("/api/nprs?halaman=1&per=10" + q)).json()).total;
+    return { semua: await ambil(""), aktif: await ambil("&status=AKTIF") };
+  });
+  await page.goto(BASE + "/npr");
+  await page.locator("table tbody tr").first().waitFor();
+  await page.waitForTimeout(400);
+  const chipAktif = page.getByRole("button", {
+    name: "Hapus filter Status: Aktif",
+    exact: true,
+  });
+  const awal = {
+    chip: await chipAktif.count(),
+    jumlah: await jumlahDiLayar(),
+    closed: await page
+      .locator("table tbody td", { hasText: /^Closed$/ })
+      .count(),
+    alamat: new URL(page.url()).search,
+  };
+  await chipAktif.click();
+  await page.waitForFunction(() => location.search.includes("status=semua"));
+  await page.waitForTimeout(500);
+  const sesudahHapus = {
+    jumlah: await jumlahDiLayar(),
+    alamat: new URL(page.url()).search,
+  };
+  await page.locator("table tbody a[href^='/npr/']").first().click();
+  await page.waitForURL(/\/npr\/\d+$/);
+  await page.goBack();
+  await page.locator("table tbody tr").first().waitFor();
+  await page.waitForTimeout(500);
+  const sesudahBack = {
+    jumlah: await jumlahDiLayar(),
+    alamat: new URL(page.url()).search,
+  };
+  await page.reload();
+  await page.locator("table tbody tr").first().waitFor();
+  await page.waitForTimeout(500);
+  const sesudahF5 = await jumlahDiLayar();
+  cek(
+    awal.chip === 1 &&
+      awal.alamat === "" &&
+      awal.jumlah === total.aktif &&
+      awal.closed === 0 &&
+      total.aktif < total.semua,
+    "Daftar NPR: /npr terbuka dengan saringan Aktif (chip, tanpa NPR Closed)",
+    `${awal.jumlah} dari ${total.semua} NPR, Closed di layar ${awal.closed}`,
+  );
+  cek(
+    sesudahHapus.jumlah === total.semua &&
+      sesudahHapus.alamat.includes("status=semua") &&
+      sesudahBack.jumlah === total.semua &&
+      sesudahBack.alamat.includes("status=semua") &&
+      sesudahF5 === total.semua,
+    "Daftar NPR: hapus chip Aktif = semua status, bertahan setelah detail lalu Back dan F5",
+    `hapus ${sesudahHapus.jumlah} (${sesudahHapus.alamat}); Back ${sesudahBack.jumlah}; F5 ${sesudahF5}`,
+  );
+  // Kartu Dashboard tidak berubah: tanpa chip status tambahan.
+  await page.goto(BASE + "/npr?kondisi=kritis");
+  await page.locator("table tbody tr").first().waitFor();
+  const chipKondisi = await page
+    .getByRole("button", { name: /^Hapus filter / })
+    .allInnerTexts();
+  const labelChip = await page.evaluate(() =>
+    [...document.querySelectorAll("button[aria-label^='Hapus filter ']")].map(
+      (b) => b.getAttribute("aria-label"),
+    ),
+  );
+  cek(
+    chipKondisi.length === 1 &&
+      labelChip[0] === "Hapus filter Aktif Lebih dari 48 Jam",
+    "Daftar NPR dari kartu Dashboard (?kondisi=): tanpa chip status tambahan",
+    labelChip.join(", "),
+  );
+}
+
+// Langkah 7.4: pintasan "/" (fokus ke cari) dan "N" (NPR Baru); tidak
+// bereaksi di isian, textarea, dialog, atau bersama Alt/Ctrl/Meta.
+async function cekPintasan(page, urlNpr) {
+  const lokasi = () => new URL(page.url()).pathname;
+  // 1. "/" di daftar NPR memfokuskan kotak cari; "n" di kotak cari tetap teks.
+  await page.goto(BASE + "/npr");
+  await page.locator("table tbody tr").first().waitFor();
+  await page.locator("h1").first().click();
+  await page.keyboard.press("/");
+  const fokusCari = await page.evaluate(
+    () => document.activeElement?.hasAttribute("data-pintasan-cari") ?? false,
+  );
+  await page.keyboard.type("n");
+  await page.waitForTimeout(300);
+  const nilaiCari = await page
+    .getByPlaceholder("Cari NPR, TT, Site, atau Lokasi")
+    .inputValue();
+  const tetapDiDaftar = lokasi() === "/npr";
+  cek(
+    fokusCari && nilaiCari === "n" && tetapDiDaftar,
+    'Pintasan "/" di daftar NPR memfokuskan cari; mengetik "n" di sana tidak pindah halaman',
+    `fokus=${fokusCari}, isi="${nilaiCari}", ${lokasi()}`,
+  );
+  // 2. "N" di Dashboard membuka NPR Baru; Alt+N tidak.
+  await page.goto(BASE + "/");
+  await page.locator("h1").first().waitFor();
+  await page.locator("h1").first().click();
+  await page.keyboard.press("Alt+n");
+  await page.waitForTimeout(300);
+  const denganAlt = lokasi();
+  await page.keyboard.press("n");
+  await page.waitForURL(/\/npr\/baru$/, { timeout: 4000 }).catch(() => {});
+  cek(
+    denganAlt === "/" && lokasi() === "/npr/baru",
+    'Pintasan "N" di Dashboard membuka NPR Baru; Alt+N tidak',
+    `Alt+N -> ${denganAlt}; N -> ${lokasi()}`,
+  );
+  // 3. "n" di kotak catatan form tindakan tidak pindah halaman.
+  await page.goto(urlNpr);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(urlNpr);
+  const catatan = page.locator("textarea[name=notes]").first();
+  await catatan.waitFor();
+  await catatan.click();
+  await page.keyboard.type("n");
+  await page.waitForTimeout(300);
+  const isiCatatan = await catatan.inputValue();
+  const tetapDiDetail = page.url() === urlNpr;
+  await catatan.fill("");
+  await page.evaluate(() => sessionStorage.clear());
+  // 4. Dialog terbuka (Tambah Remote): "n" dan "/" tidak bereaksi.
+  await page.goto(BASE + "/remote");
+  await page.getByRole("button", { name: "Tambah Remote" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("heading", { name: "Tambah Remote" }).click();
+  await page.keyboard.press("n");
+  await page.keyboard.press("/");
+  await page.waitForTimeout(300);
+  const dialogTetap =
+    lokasi() === "/remote" &&
+    (await dialog.isVisible()) &&
+    !(await page.evaluate(
+      () => document.activeElement?.hasAttribute("data-pintasan-cari") ?? false,
+    ));
+  await page.keyboard.press("Escape");
+  cek(
+    isiCatatan === "n" && tetapDiDetail && dialogTetap,
+    'Pintasan tidak bereaksi saat mengetik "n" di catatan atau saat dialog terbuka',
+    `catatan="${isiCatatan}", detail=${tetapDiDetail}, dialog=${dialogTetap}`,
+  );
+  // 5. Daftar pintasan di menu akun.
+  await page.getByRole("button", { name: "Menu akun" }).click();
+  const daftar = await page.getByTestId("daftar-pintasan").innerText();
+  await page.keyboard.press("Escape");
+  cek(
+    /Pintasan keyboard/.test(daftar) &&
+      /Cari di daftar\s*\//.test(daftar) &&
+      /NPR Baru\s*N/.test(daftar),
+    "Menu akun menampilkan daftar pintasan keyboard",
+    daftar.replaceAll("\n", " | "),
+  );
+}
+
+// Critique ulang F1: mencari NPR Closed di /npr (saringan Aktif bawaan) memberi
+// petunjuk dan tombol "Cari di semua status"; tombol empty state tidak lagi
+// menghapus kata kunci.
+async function cekCariLuarSaringan(page) {
+  const kotak = () => page.getByPlaceholder("Cari NPR, TT, Site, atau Lokasi");
+  const closed = await page.evaluate(async () => {
+    const d = await (
+      await fetch("/api/nprs?halaman=1&per=10&status=CLOSED")
+    ).json();
+    return d.rows[0].number;
+  });
+  await page.goto(BASE + "/npr");
+  await page.locator("table tbody tr").first().waitFor();
+  await kotak().fill(closed);
+  const tombolSemua = page.getByRole("button", {
+    name: "Cari di semua status",
+  });
+  await tombolSemua.waitFor({ timeout: 5000 });
+  const petunjuk = await page
+    .getByText(/NPR berstatus lain yang cocok/)
+    .innerText();
+  await tombolSemua.click();
+  await page
+    .locator("table tbody td", { hasText: closed })
+    .first()
+    .waitFor({ timeout: 5000 });
+  const sesudah = {
+    alamat: new URL(page.url()).search,
+    kataKunci: await kotak().inputValue(),
+    baris: await page.locator("table tbody tr").count(),
+  };
+  cek(
+    petunjuk.includes("Tidak ada NPR aktif yang cocok") &&
+      petunjuk.includes("Ada 1 NPR berstatus lain yang cocok") &&
+      sesudah.alamat.includes("status=semua") &&
+      sesudah.kataKunci === closed &&
+      sesudah.baris === 1,
+    "Cari NPR Closed dengan saringan Aktif: petunjuk dan tombol Cari di semua status, kata kunci tetap",
+    `${closed}; ${sesudah.alamat}; ${sesudah.baris} baris`,
+  );
+  // Tanpa hasil di status mana pun: "Hapus Semua Filter" menghapus chip saja,
+  // lalu "Hapus pencarian" mengosongkan kata kunci.
+  await page.goto(BASE + "/npr?customer=1&q=zzz-tidak-ada");
+  await page.getByRole("button", { name: "Hapus Semua Filter" }).click();
+  await page.waitForTimeout(600);
+  const setelahHapus = {
+    kataKunci: await kotak().inputValue(),
+    chip: await page.getByRole("button", { name: /^Hapus filter / }).count(),
+  };
+  await page.getByRole("button", { name: "Hapus pencarian" }).last().click();
+  await page.locator("table tbody tr").first().waitFor({ timeout: 5000 });
+  const akhir = await kotak().inputValue();
+  cek(
+    setelahHapus.kataKunci === "zzz-tidak-ada" &&
+      setelahHapus.chip === 0 &&
+      akhir === "",
+    "Empty state daftar NPR: Hapus Semua Filter mempertahankan kata kunci, Hapus pencarian mengosongkannya",
+    `${JSON.stringify(setelahHapus)}; akhir="${akhir}"`,
+  );
+}
+
+// Critique ulang F41: daftar TT dibuka dengan saringan Aktif (NPR belum Closed);
+// mencari TT dengan NPR Closed memberi petunjuk dan tombol "Cari di semua status".
+async function cekTtAktifBawaan(page) {
+  const kotak = () => page.getByPlaceholder("Cari TT, NPR, Site, atau Teknisi");
+  const tt = await page.evaluate(async () => {
+    const d = await (await fetch("/api/tickets")).json();
+    const tutup = d.rows.filter((t) => t.npr_status === "CLOSED");
+    return {
+      semua: d.rows.length,
+      aktif: d.rows.length - tutup.length,
+      tutup: tutup.map((t) => t.number),
+    };
+  });
+  const jumlahDiLayar = async () => {
+    const t = await page
+      .getByText(/^\d+ TT( sesuai filter)?$/)
+      .first()
+      .innerText();
+    return Number(t.match(/^\d+/)[0]);
+  };
+  await page.goto(BASE + "/tt");
+  await page.locator("main h1").waitFor();
+  await page.waitForFunction(() => !document.body.innerText.includes("Memuat"));
+  await page.waitForTimeout(400);
+  const chipAktif = page.getByRole("button", {
+    name: "Hapus filter Status NPR: Aktif",
+    exact: true,
+  });
+  const awal = {
+    chip: await chipAktif.count(),
+    jumlah: await jumlahDiLayar(),
+  };
+  await chipAktif.click();
+  await page.waitForFunction(() => location.search.includes("status=semua"));
+  await page.waitForTimeout(400);
+  const semua = await jumlahDiLayar();
+  cek(
+    tt.tutup.length > 0 &&
+      awal.chip === 1 &&
+      awal.jumlah === tt.aktif &&
+      semua === tt.semua,
+    "Daftar TT dibuka dengan saringan Status NPR: Aktif; chip dihapus menjadi semua status di alamat",
+    `awal ${awal.jumlah} (aktif ${tt.aktif}), semua ${semua} (${tt.semua}); TT dengan NPR Closed ${tt.tutup.length}`,
+  );
+  // Mencari TT dengan NPR Closed saat saringan Aktif.
+  const nomor = tt.tutup[0];
+  await page.goto(BASE + "/tt");
+  await page.locator("main h1").waitFor();
+  await kotak().fill(nomor);
+  const tombolSemua = page.getByRole("button", {
+    name: "Cari di semua status",
+  });
+  await tombolSemua.waitFor({ timeout: 5000 }).catch(() => {});
+  const petunjuk = (await tombolSemua.count())
+    ? await page.getByText(/TT lain yang cocok/).innerText()
+    : "";
+  await tombolSemua.click().catch(() => {});
+  await page
+    .locator("table tbody td", { hasText: nomor })
+    .first()
+    .waitFor({ timeout: 5000 })
+    .catch(() => {});
+  const sesudah = {
+    alamat: new URL(page.url()).search,
+    kataKunci: await kotak().inputValue(),
+    baris: await page.locator("table tbody tr").count(),
+  };
+  cek(
+    petunjuk.includes("Tidak ada TT dengan NPR aktif yang cocok") &&
+      petunjuk.includes("Ada 1 TT lain yang cocok") &&
+      sesudah.alamat.includes("status=semua") &&
+      sesudah.kataKunci === nomor &&
+      sesudah.baris === 1,
+    "Cari TT dengan NPR Closed saat saringan Aktif: petunjuk dan tombol Cari di semua status, kata kunci tetap",
+    `${nomor}; ${sesudah.alamat}; ${sesudah.baris} baris`,
+  );
+}
+
+// F21: detail NPR dan TT Gamas yang tidak ditemukan menampilkan pesan dari
+// server beserta tombol "Coba lagi" dan "Kembali ke daftar …".
+// F29: nilai Durasi di ringkasan detail NPR aktif berwarna seperti di daftar
+// NPR dan Dashboard (merah bila lebih dari 48 jam).
+async function cekDetailTidakDitemukanDanDurasi(page) {
+  await page.setViewportSize({ width: 1366, height: 820 });
+  const kasus = [
+    {
+      jenis: "NPR",
+      alamat: "/npr/99999",
+      api: "/api/nprs/99999",
+      judul: "NPR tidak ditemukan.",
+      kembali: "Kembali ke daftar NPR",
+      tujuan: "/npr",
+    },
+    {
+      jenis: "TT Gamas",
+      alamat: "/gamas/99999",
+      api: "/api/gamas/99999",
+      judul: "TT Gamas tidak ditemukan.",
+      kembali: "Kembali ke daftar TT Gamas",
+      tujuan: "/gamas",
+    },
+  ];
+  for (const k of kasus) {
+    // Jawaban 404 dari server memang diharapkan; galat konsolnya dibuang.
+    const awalKonsol = galatKonsol.length;
+    await page.goto(BASE + k.alamat);
+    const main = page.locator("main");
+    const judul = main.getByText(k.judul, { exact: true });
+    await judul.waitFor({ timeout: 8000 });
+    const judulMerah = await main
+      .locator(".text-rose-700")
+      .filter({ hasText: k.judul })
+      .count();
+    const coba = main.getByRole("button", { name: "Coba lagi", exact: true });
+    const kembali = main.getByRole("button", { name: k.kembali, exact: true });
+    const jumlah = { coba: await coba.count(), kembali: await kembali.count() };
+    // "Coba lagi" meminta data yang sama lagi ke server.
+    const minta = page
+      .waitForRequest((r) => new URL(r.url()).pathname === k.api, {
+        timeout: 5000,
+      })
+      .then(
+        () => true,
+        () => false,
+      );
+    await coba.click();
+    const dimintaLagi = await minta;
+    await judul.waitFor({ timeout: 5000 });
+    await kembali.click();
+    const pindah = await page
+      .waitForURL((u) => u.pathname === k.tujuan, { timeout: 5000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    const alamatAkhir = new URL(page.url()).pathname;
+    galatKonsol.splice(awalKonsol);
+    cek(
+      jumlah.coba === 1 &&
+        jumlah.kembali === 1 &&
+        judulMerah === 0 &&
+        dimintaLagi &&
+        pindah,
+      `Detail ${k.jenis} tidak ditemukan (1366 px): "${k.judul}" dengan Coba lagi dan ${k.kembali}`,
+      `tombol ${JSON.stringify(jumlah)}; Coba lagi meminta ulang=${dimintaLagi}; ` +
+        `setelah Kembali di ${alamatAkhir}`,
+    );
+  }
+
+  // F29: NPR aktif yang sudah berjalan lebih dari 2 hari. Diurutkan Mulai
+  // terlama dulu supaya NPR baru dari uji lain tidak menggesernya.
+  const npr = await page.evaluate(async () => {
+    const d = await (
+      await fetch("/api/nprs?halaman=1&per=10&status=AKTIF&urut=terlama")
+    ).json();
+    return d.rows.find(
+      (n) => Date.now() - Date.parse(n.started_at) > 2 * 86_400_000,
+    );
+  });
+  if (!npr) {
+    cek(
+      false,
+      "Detail NPR aktif >48 jam: nilai Durasi merah",
+      "tidak ada NPR aktif yang mulai lebih dari 2 hari lalu",
+    );
+    return;
+  }
+  await page.goto(BASE + "/npr/" + npr.id);
+  const sel = page
+    .locator("main dl > div")
+    .filter({ has: page.locator("dt", { hasText: /^Durasi$/ }) });
+  await sel.waitFor({ timeout: 8000 });
+  const nilai = sel.locator("dd").first();
+  const kelas = (await nilai.getAttribute("class")) ?? "";
+  const teks = (await nilai.innerText()).trim();
+  cek(
+    kelas.split(/\s+/).includes("text-rose-700"),
+    "Detail NPR aktif >48 jam (1366 px): nilai Durasi di ringkasan merah, sama dengan daftar",
+    `${npr.number}; Durasi "${teks}"`,
+  );
+}
+
+// Critique ulang F22 dan F44: label Report Teknisi di form Gamas dan lebar
+// catatan Cara hitung di Laporan SLA. Form tidak dikirim.
+// F22: label Report Teknisi saat belum menutup tidak lagi berbunyi
+//      "(opsional)" + "Wajib sebelum menutup" (saling bertentangan), tetapi
+//      "Report Teknisi" + "Diisi saat menutup". Saat Tutup dicentang tetap
+//      "Report Teknisi (wajib untuk menutup)".
+// F44: catatan "Cara hitung" di bawah tabel Laporan SLA dibatasi sekitar 80
+//      karakter per baris (sebelumnya sekitar 170 karakter di layar laptop).
+//      Diukur dua cara: lebar elemen teks dibagi lebar huruf rata-rata, dan
+//      jumlah karakter yang sungguh tampil per baris; keduanya harus ≤ 90.
+async function cekLabelReportDanCatatanSla(page, urlGamas) {
+  // F22: label Report Teknisi di form "Perbarui Penanganan".
+  await page.goto(urlGamas);
+  await page.locator("main form").last().waitFor();
+  const form = page.locator("main form").last();
+  const report = form.locator("textarea[name=report]");
+  const labelReport = () =>
+    form
+      .locator("span", { hasText: /^Report Teknisi/ })
+      .first()
+      .innerText();
+  const wajib = () => report.evaluate((el) => el.required);
+  const sebelum = await labelReport();
+  const wajibSebelum = await wajib();
+  await form.screenshot({
+    path: path.join(OUT, "laptop-gamas-label-report.png"),
+  });
+  const kotak = form.getByRole("checkbox");
+  await kotak.click();
+  await page.waitForTimeout(200);
+  const sesudah = await labelReport();
+  const wajibSesudah = await wajib();
+  // Centang lagi untuk mengembalikan form ke keadaan semula.
+  await kotak.click();
+  await page.waitForTimeout(200);
+  const kembali = await labelReport();
+  const wajibKembali = await wajib();
+  const tanpaCentangBenar = (t) =>
+    /^Report Teknisi/.test(t) &&
+    !/opsional/i.test(t) &&
+    !/Wajib sebelum menutup/.test(t) &&
+    /Diisi saat menutup/.test(t);
+  cek(
+    tanpaCentangBenar(sebelum) && !wajibSebelum,
+    'Gamas: tanpa centang Tutup, label "Report Teknisi" tanpa "(opsional)", petunjuk "Diisi saat menutup", isian tidak wajib',
+    JSON.stringify(sebelum),
+  );
+  cek(
+    /^Report Teknisi \(wajib untuk menutup\)/.test(sesudah) &&
+      !/opsional/i.test(sesudah) &&
+      !/Diisi saat menutup/.test(sesudah) &&
+      wajibSesudah,
+    'Gamas: dengan centang Tutup, label "Report Teknisi (wajib untuk menutup)", isian wajib',
+    JSON.stringify(sesudah),
+  );
+  cek(
+    tanpaCentangBenar(kembali) && !wajibKembali,
+    "Gamas: centang dilepas lagi, label dan isian Report Teknisi kembali seperti semula",
+    JSON.stringify(kembali),
+  );
+
+  // F44: lebar catatan "Cara hitung" di Laporan SLA.
+  await page.goto(BASE + "/sla");
+  const judul = page.getByText("Cara hitung.", { exact: true });
+  await judul.waitFor();
+  await judul.scrollIntoViewIfNeeded();
+  const ukuran = await judul.evaluate((span) => {
+    // Elemen teks catatan = induk langsung judul "Cara hitung.".
+    const el = span.parentElement;
+    const gaya = getComputedStyle(el);
+    const lebarIsi =
+      el.getBoundingClientRect().width -
+      parseFloat(gaya.paddingLeft) -
+      parseFloat(gaya.paddingRight);
+    // Lebar huruf rata-rata = lebar seluruh teks catatan dalam satu baris
+    // dibagi jumlah karakternya. Bukan satuan ch: lebar angka 0 di huruf
+    // aplikasi jauh di atas rata-rata huruf.
+    const teks = el.textContent.replace(/\s+/g, " ").trim();
+    const ukur = document.createElement("span");
+    ukur.textContent = teks;
+    ukur.style.cssText =
+      "position:absolute;visibility:hidden;white-space:nowrap";
+    el.appendChild(ukur);
+    const rataHuruf = ukur.getBoundingClientRect().width / teks.length;
+    ukur.remove();
+    // Hitung karakter yang sungguh tampil per baris (dikelompokkan menurut
+    // posisi atas tiap karakter).
+    const perBaris = new Map();
+    const jalan = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const r = document.createRange();
+    for (let n = jalan.nextNode(); n; n = jalan.nextNode()) {
+      for (let i = 0; i < n.length; i++) {
+        r.setStart(n, i);
+        r.setEnd(n, i + 1);
+        const huruf = r.getClientRects()[0];
+        if (!huruf) continue;
+        const atas = Math.round(huruf.top);
+        perBaris.set(atas, (perBaris.get(atas) ?? 0) + 1);
+      }
+    }
+    return {
+      lebarIsi: Math.round(lebarIsi),
+      karakter: Math.round(lebarIsi / rataHuruf),
+      baris: perBaris.size,
+      maksPerBaris: Math.max(...perBaris.values()),
+    };
+  });
+  await judul.locator("xpath=../..").screenshot({
+    path: path.join(OUT, "laptop-sla-cara-hitung.png"),
+  });
+  cek(
+    ukuran.karakter > 0 && ukuran.karakter <= 90 && ukuran.maksPerBaris <= 90,
+    'SLA: catatan "Cara hitung" paling lebar sekitar 90 karakter per baris',
+    `lebar ${ukuran.lebarIsi}px ≈ ${ukuran.karakter} karakter, ${ukuran.baris} baris, maks ${ukuran.maksPerBaris} karakter/baris`,
+  );
+}
+
+// Critique ulang F12 dan F27 (Dashboard). Dipanggil di bagian laptop, sebelum
+// bagian HP menutup Gamas sungguhan.
+// F12: bila ada Gamas aktif, panel Gangguan Massal Aktif naik tepat di bawah
+// kotak angka, selebar penuh; batas tata letak lama tetap (1920 px NPR Aktif
+// sejajar Pihak yang Ditunggu, 1366x820 baris pertama NPR Aktif terlihat).
+// Tanpa Gamas aktif panel tetap di bawah dengan teks kosongnya.
+// F27: panah kotak angka Dashboard selalu tampak samar dan jelas saat
+// disorot; kotak ringkasan Laporan SLA (tanpa klik) tetap tanpa panah.
+async function cekGamasDashboardDanPanah(page) {
+  const ukur = () =>
+    page.evaluate(() => {
+      const judul = (t) =>
+        [...document.querySelectorAll("h2")].find((e) =>
+          e.textContent.includes(t),
+        );
+      const atas = (t) => {
+        const r = judul(t)?.getBoundingClientRect();
+        return r ? Math.round(r.top) : -1;
+      };
+      const gamas = judul("Gangguan Massal Aktif")?.closest("section");
+      const kotak = document
+        .querySelector("[data-testid=angka-utama]")
+        ?.closest(".grid");
+      const baris = judul("NPR Aktif")
+        ?.closest("section")
+        ?.querySelector("table tbody tr, ul li");
+      const lebar = (e) =>
+        e ? Math.round(e.getBoundingClientRect().width) : -1;
+      return {
+        gamas: atas("Gangguan Massal Aktif"),
+        aktif: atas("NPR Aktif"),
+        grafik: atas("NPR Masuk per Hari"),
+        pihak: atas("Pihak yang Ditunggu"),
+        jumlahGamas: gamas
+          ? gamas.querySelectorAll("a[href^='/gamas/']").length
+          : -1,
+        kosong:
+          !!gamas &&
+          gamas.textContent.includes("Tidak ada gangguan massal aktif"),
+        lebarGamas: lebar(gamas),
+        lebarKotak: lebar(kotak),
+        barisPertama: baris
+          ? Math.round(baris.getBoundingClientRect().bottom)
+          : -1,
+      };
+    });
+  const buka = async (lebar, tinggi) => {
+    await page.setViewportSize({ width: lebar, height: tinggi });
+    await page.goto(BASE + "/");
+    await page.locator("h2", { hasText: "NPR Masuk per Hari" }).waitFor();
+    // Kursor dijauhkan dari kotak angka supaya tidak ada yang tersorot.
+    await page.mouse.move(5, tinggi - 5);
+    await page.waitForTimeout(400);
+  };
+  // Opasitas panah tiap kotak angka (-1 bila kotak tidak punya panah).
+  const panah = () =>
+    page.$$eval("[data-testid=angka-utama]", (el) =>
+      el.map((e) => {
+        const svg = e.parentElement.querySelector("svg");
+        return svg ? Number(getComputedStyle(svg).opacity) : -1;
+      }),
+    );
+
+  // 1. Dengan Gamas aktif, 1366x820.
+  await buka(1366, 820);
+  const laptop = await ukur();
+  const panahDiam = await panah();
+  await page.screenshot({ path: path.join(OUT, "laptop-dashboard-gamas.png") });
+  await page.locator("[data-testid=angka-utama]").first().hover();
+  await page.waitForTimeout(400);
+  const panahSorot = (await panah())[0];
+  cek(
+    laptop.jumlahGamas > 0 &&
+      laptop.gamas >= 0 &&
+      laptop.gamas < laptop.aktif &&
+      laptop.aktif < laptop.grafik &&
+      laptop.barisPertama > 0 &&
+      laptop.barisPertama <= 820,
+    "Dashboard 1366x820 dengan Gamas aktif: Gangguan Massal Aktif di atas NPR Aktif, baris pertama NPR Aktif tetap terlihat tanpa scroll",
+    laptop.jumlahGamas > 0
+      ? `Gamas ${laptop.gamas}, NPR Aktif ${laptop.aktif}, grafik ${laptop.grafik}; bawah baris pertama ${laptop.barisPertama} px dari 820`
+      : "tidak ada Gamas aktif di data",
+  );
+
+  // 2. Dengan Gamas aktif, 1920 px.
+  await buka(1920, 1080);
+  const lebar = await ukur();
+  await page.screenshot({
+    path: path.join(OUT, "laptop-dashboard-gamas-1920.png"),
+  });
+  cek(
+    lebar.jumlahGamas > 0 &&
+      lebar.gamas >= 0 &&
+      lebar.gamas < lebar.aktif &&
+      Math.abs(lebar.aktif - lebar.pihak) <= 2 &&
+      Math.abs(lebar.lebarGamas - lebar.lebarKotak) <= 2,
+    "Dashboard 1920 px dengan Gamas aktif: panel Gamas selebar kotak angka, NPR Aktif sejajar Pihak yang Ditunggu",
+    `Gamas ${lebar.gamas} (lebar ${lebar.lebarGamas}/${lebar.lebarKotak}), NPR Aktif ${lebar.aktif}, Pihak ${lebar.pihak}`,
+  );
+
+  // 3. Tanpa Gamas aktif (jawaban /api/dashboard diubah di browser saja):
+  //    panel tetap di bawah, berisi teks kosong.
+  await page.route("**/api/dashboard", async (r) => {
+    const jawaban = await r.fetch();
+    const data = await jawaban.json();
+    await r.fulfill({ response: jawaban, json: { ...data, gamas_aktif: [] } });
+  });
+  await buka(1920, 1080);
+  const kosong1920 = await ukur();
+  await buka(1366, 820);
+  const kosong1366 = await ukur();
+  await page.screenshot({
+    path: path.join(OUT, "laptop-dashboard-tanpa-gamas.png"),
+    fullPage: true,
+  });
+  await page.unroute("**/api/dashboard");
+  cek(
+    kosong1920.kosong &&
+      kosong1920.gamas > kosong1920.pihak &&
+      Math.abs(kosong1920.aktif - kosong1920.pihak) <= 2 &&
+      kosong1366.kosong &&
+      kosong1366.gamas > kosong1366.grafik &&
+      kosong1366.aktif < kosong1366.grafik,
+    "Dashboard tanpa Gamas aktif: panel Gangguan Massal Aktif tetap di bawah dengan teks kosong",
+    `1920: Pihak ${kosong1920.pihak}, Gamas ${kosong1920.gamas}; 1366: grafik ${kosong1366.grafik}, Gamas ${kosong1366.gamas}`,
+  );
+
+  // 4. Panah kotak angka: Dashboard samar tanpa sorot, jelas saat disorot;
+  //    Laporan SLA tanpa panah.
+  await page.goto(BASE + "/sla");
+  await page.locator("[data-testid=angka-utama]").first().waitFor();
+  const panahSla = await panah();
+  cek(
+    panahDiam.length === 4 &&
+      panahDiam.every((o) => o > 0 && o < 1) &&
+      panahSorot === 1 &&
+      panahSla.length === 5 &&
+      panahSla.every((o) => o === -1),
+    "Kotak angka Dashboard: panah selalu tampak samar, jelas saat disorot; kotak Laporan SLA tanpa panah",
+    `Dashboard ${panahDiam.join("/")}, disorot ${panahSorot}; SLA ${panahSla.join("/")}`,
+  );
+}
+
+// Critique ulang F36 dan F37 (bagian HP).
+// F36: placeholder kotak cari muat utuh di HP (teks pendek di bawah 640 px),
+//      aria-label tetap teks lengkap, dan di laptop placeholder tetap lengkap.
+// F37: kartu Customer di HP: tombol Ubah terpisah jelas dari chevron tautan
+//      kartu, area ketuknya minimal 44×44 px.
+
+async function cekPlaceholderDanKartuHp(p) {
+  const halaman = [
+    ["NPR", "/npr", "Cari NPR, TT, Site, atau Lokasi"],
+    ["TT", "/tt", "Cari TT, NPR, Site, atau Teknisi"],
+    ["TT Gamas", "/gamas", "Cari Gamas, Lokasi, atau Site"],
+    ["Customer", "/customer", "Cari Kode atau Nama Customer"],
+    ["Remote", "/remote", "Cari Site, Lokasi, Kota, PIC, atau IP"],
+    ["Laporan SLA", "/sla", "Cari Site, Lokasi, atau Customer"],
+    ["Pengguna", "/pengguna", "Cari Nama atau Username"],
+  ];
+  // Lebar teks placeholder (huruf isian itu sendiri) dibanding ruang isi
+  // isian (lebar kotak dikurangi border dan padding). scrollWidth tidak
+  // dipakai karena hanya menghitung nilai isian, bukan placeholder.
+  const ukurCari = async (page) => {
+    const kotak = page
+      .locator("input[data-pintasan-cari]")
+      .locator("visible=true")
+      .first();
+    await kotak.waitFor();
+    await page.waitForTimeout(300);
+    return kotak.evaluate(async (el) => {
+      await document.fonts.ready;
+      const cs = getComputedStyle(el);
+      const c = document.createElement("canvas").getContext("2d");
+      c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const px = (n) => parseFloat(cs[n]) || 0;
+      const ruang =
+        el.getBoundingClientRect().width -
+        px("borderLeftWidth") -
+        px("borderRightWidth") -
+        px("paddingLeft") -
+        px("paddingRight");
+      return {
+        placeholder: el.placeholder,
+        aria: el.getAttribute("aria-label"),
+        teks: Math.ceil(c.measureText(el.placeholder).width),
+        ruang: Math.floor(ruang),
+      };
+    });
+  };
+  const info = (u) =>
+    `"${u.placeholder}" ${u.teks}/${u.ruang} px; aria-label "${u.aria}"`;
+
+  // HP: placeholder muat utuh, aria-label teks lengkap. Placeholder tetap
+  // diawali "Cari" (dipakai cekFilterHalamanLain).
+  for (const [nama, alamat, lengkap] of halaman) {
+    await p.goto(BASE + alamat);
+    const u = await ukurCari(p);
+    cek(
+      u.teks <= u.ruang &&
+        u.aria === lengkap &&
+        u.placeholder.startsWith("Cari"),
+      `${nama} (hp): placeholder cari muat utuh, aria-label tetap lengkap`,
+      info(u),
+    );
+    if (nama === "NPR")
+      await p.screenshot({ path: path.join(OUT, "hp-npr-cari.png") });
+  }
+
+  // Laptop (1366 px): placeholder dan aria-label teks lengkap.
+  const laptop = await p
+    .context()
+    .browser()
+    .newContext({
+      viewport: { width: 1366, height: 820 },
+      storageState: await p.context().storageState(),
+    });
+  const l = await laptop.newPage();
+  for (const [nama, alamat, lengkap] of halaman) {
+    await l.goto(BASE + alamat);
+    const u = await ukurCari(l);
+    cek(
+      u.placeholder === lengkap && u.aria === lengkap && u.teks <= u.ruang,
+      `${nama} (laptop): placeholder cari tetap teks lengkap`,
+      info(u),
+    );
+  }
+  // Placeholder ikut berubah saat lebar layar berubah (tanpa muat ulang).
+  await l.goto(BASE + "/npr");
+  const lebar = await ukurCari(l);
+  await l.setViewportSize({ width: 412, height: 820 });
+  const sempit = await ukurCari(l);
+  await l.setViewportSize({ width: 1366, height: 820 });
+  const lebarLagi = await ukurCari(l);
+  cek(
+    lebar.placeholder === halaman[0][2] &&
+      sempit.placeholder !== halaman[0][2] &&
+      sempit.teks <= sempit.ruang &&
+      lebarLagi.placeholder === halaman[0][2],
+    "NPR: placeholder cari berganti pendek/lengkap saat lebar layar berubah",
+    `1366: "${lebar.placeholder}"; 412: "${sempit.placeholder}"; 1366: "${lebarLagi.placeholder}"`,
+  );
+  // HP sempit (360 px, umum di Android): placeholder pendek tetap muat utuh.
+  await l.setViewportSize({ width: 360, height: 780 });
+  const terpotong360 = [];
+  for (const [nama, alamat] of halaman) {
+    await l.goto(BASE + alamat);
+    const u = await ukurCari(l);
+    if (u.teks > u.ruang) terpotong360.push(`${nama} ${info(u)}`);
+  }
+  cek(
+    terpotong360.length === 0,
+    "HP 360 px: placeholder cari di 7 halaman muat utuh",
+    terpotong360.join("; ") || "semua muat",
+  );
+  await laptop.close();
+
+  // F37: kartu Customer di HP.
+  await p.goto(BASE + "/customer");
+  await p.locator("ul.divide-y li a").locator("visible=true").first().waitFor();
+  await p.waitForTimeout(300);
+  const kartu = await p.evaluate(() =>
+    [...document.querySelectorAll("ul.divide-y li")]
+      .filter((li) => li.offsetParent && li.querySelector("a"))
+      .map((li) => {
+        const a = li.querySelector("a");
+        const ikon = a.querySelectorAll("svg");
+        const chevron = ikon[ikon.length - 1].getBoundingClientRect();
+        const tombol = li.querySelector("button[aria-label^='Ubah ']");
+        const rt = tombol.getBoundingClientRect();
+        const pensil = tombol.querySelector("svg").getBoundingClientRect();
+        // Garis pemisah: border kiri pada tombol atau pembungkusnya di kartu.
+        let pemisah = false;
+        for (let el = tombol; el && el !== li; el = el.parentElement)
+          if (parseFloat(getComputedStyle(el).borderLeftWidth) > 0)
+            pemisah = true;
+        return {
+          jarakTombol: Math.round(rt.left - chevron.right),
+          jarakIkon: Math.round(pensil.left - chevron.right),
+          celah: Math.round(rt.left - a.getBoundingClientRect().right),
+          lebar: Math.round(rt.width),
+          tinggi: Math.round(rt.height),
+          pemisah,
+        };
+      }),
+  );
+  const k = kartu[0];
+  cek(
+    kartu.length > 0 &&
+      kartu.every(
+        (x) =>
+          (x.jarakTombol >= 12 || x.pemisah) &&
+          x.celah >= 0 &&
+          x.lebar >= 44 &&
+          x.tinggi >= 44,
+      ),
+    "Kartu Customer (hp): tombol Ubah terpisah dari chevron, area ketuk ≥44 px",
+    k
+      ? `${kartu.length} kartu; chevron→tombol ${k.jarakTombol} px, chevron→pensil ${k.jarakIkon} px, celah tautan ${k.celah} px, tombol ${k.lebar}×${k.tinggi}, pemisah ${k.pemisah}`
+      : "tidak ada kartu",
+  );
+  await p.screenshot({ path: path.join(OUT, "hp-customer-kartu.png") });
+  // Ketuk Ubah membuka dialog tanpa pindah halaman.
+  await p
+    .getByRole("button", { name: /^Ubah / })
+    .locator("visible=true")
+    .first()
+    .click();
+  const dialog = p.getByRole("dialog");
+  await dialog.waitFor();
+  const judul = await dialog.getByRole("heading").first().innerText();
+  const tetap = new URL(p.url()).pathname === "/customer";
+  await p.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  cek(
+    judul === "Ubah Customer" && tetap,
+    "Kartu Customer (hp): ketuk Ubah membuka dialog, tidak membuka remote",
+    `${judul}; ${new URL(p.url()).pathname}`,
+  );
+}
+
+// Critique ulang F17: di detail Gamas yang sudah ditutup, NPR per site diberi
+// keterangan "saat ini" (bukan NPR selama gangguan itu). Gamas aktif tanpa itu.
+async function cekGamasTutupNprSaatIni(page) {
+  const daftar = await (await page.request.get(BASE + "/api/gamas")).json();
+  const tutup = daftar.rows.find((g) => g.status === "CLOSED");
+  const aktif = daftar.rows.find((g) => g.status !== "CLOSED");
+  const baca = async (g) => {
+    await page.goto(BASE + "/gamas/" + g.id);
+    await page.getByTestId("npr-site").first().waitFor();
+    await page.waitForTimeout(300);
+    return {
+      keterangan: await page
+        .getByText("NPR aktif saat ini, bukan saat gangguan")
+        .count(),
+      site: (await page.getByTestId("npr-site").allInnerTexts()).map((t) =>
+        t.replace(/\s+/g, " ").trim(),
+      ),
+    };
+  };
+  if (!tutup || !aktif) {
+    cek(false, "Detail Gamas Closed: NPR per site saat ini", "data kurang");
+    return;
+  }
+  const a = await baca(tutup);
+  await page.screenshot({
+    path: path.join(OUT, "laptop-gamas-closed-npr-saat-ini.png"),
+    fullPage: true,
+  });
+  const b = await baca(aktif);
+  const sesuaiTutup = a.site.every(
+    (t) =>
+      t === "Tanpa NPR aktif saat ini" || t.startsWith("NPR aktif saat ini: "),
+  );
+  const sesuaiAktif = b.site.every(
+    (t) => t === "Tanpa NPR aktif" || /^NPR\/\d{4}\//.test(t),
+  );
+  cek(
+    a.keterangan === 1 &&
+      sesuaiTutup &&
+      b.keterangan === 0 &&
+      sesuaiAktif &&
+      a.site.length > 0,
+    "Detail Gamas Closed: keterangan NPR yang aktif saat ini di panel Site Terdampak; Gamas aktif tanpa keterangan itu",
+    `${tutup.number}: ${a.site.slice(0, 2).join(" | ")}; ${aktif.number}: ${b.site.slice(0, 2).join(" | ")}`,
+  );
+}
+
+// F14 dan F26 critique ulang: SLA bulan berjalan di Customer dan Remote memakai
+// aturan Laporan SLA (di bawah target kuning, bukan merah); "NPR aktif" di
+// Remote memakai Penanda bertaut, bukan pil.
+async function cekWarnaSlaDanTandaRemote(page) {
+  const terlihatDi = (sel) =>
+    page.evaluate((s) => {
+      const t = (e) => e.getClientRects().length > 0;
+      return [...document.querySelectorAll(s)].filter(t).map((e) => ({
+        teks: e.textContent.trim(),
+        kelas: e.className,
+      }));
+    }, sel);
+  await page.setViewportSize({ width: 1366, height: 820 });
+  await page.goto(BASE + "/customer");
+  await page.locator("table tbody tr").first().waitFor();
+  await page.waitForTimeout(500);
+  const penandaCustomer = await terlihatDi("table [data-testid=penanda]");
+  const merahCustomer = (await terlihatDi("table tbody .text-rose-700")).length;
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto(BASE + "/remote");
+  await page.locator("table tbody tr").first().waitFor();
+  await page.waitForTimeout(500);
+  const kolomSla = await page.$$eval("table thead th", (th) =>
+    th.findIndex((t) => t.innerText.trim().startsWith("SLA Bulan Ini")),
+  );
+  const slaRemote = await page.$$eval(
+    `table tbody tr td:nth-child(${kolomSla + 1})`,
+    (td) =>
+      td.map((t) => ({
+        nilai: Number(t.innerText.replace("%", "").replace(",", ".")),
+        kelas: t.className,
+      })),
+  );
+  const dibawah = slaRemote.filter((s) => s.nilai < 99.5);
+  cek(
+    penandaCustomer.length > 0 &&
+      penandaCustomer.every((p) => p.kelas.includes("text-amber-700")) &&
+      merahCustomer === 0 &&
+      dibawah.length > 0 &&
+      dibawah.every(
+        (s) =>
+          s.kelas.includes("text-amber-700") &&
+          !s.kelas.includes("text-rose-700"),
+      ),
+    "SLA bulan berjalan di Customer dan Remote (1920 px): di bawah target kuning, tanpa merah",
+    `Customer ${penandaCustomer.length} penanda; Remote ${dibawah.length} site di bawah target`,
+  );
+  await page.setViewportSize({ width: 1366, height: 820 });
+  await page.waitForTimeout(400);
+  const status = await page.evaluate(() => {
+    const sel = [...document.querySelectorAll("[data-testid=status-site]")];
+    return {
+      tautan: sel.filter((c) =>
+        c.querySelector("a[href^='/npr/'] [data-testid=penanda]"),
+      ).length,
+      isi: sel.filter((c) => c.innerText.trim() !== "").length,
+      pil: document.querySelectorAll("main .bg-rose-100").length,
+    };
+  });
+  cek(
+    status.tautan > 0 && status.tautan === status.isi && status.pil === 0,
+    'Remote 1366 px: "NPR aktif" memakai Penanda bertaut, tanpa pil',
+    JSON.stringify(status),
+  );
+}
+
+// F26 di HP: kartu Remote yang punya NPR aktif menampilkan Penanda bertaut;
+// F14 di HP: kartu Customer di bawah target kuning.
+async function cekTandaRemoteHp(p) {
+  await p.goto(BASE + "/remote");
+  await p.locator("ul li").filter({ visible: true }).first().waitFor();
+  await p.waitForTimeout(500);
+  const harap = await p.evaluate(async () => {
+    const d = await (await fetch("/api/master")).json();
+    return d.remotes.filter((r) => r.npr_aktif > 0 && r.npr_aktif_id).length;
+  });
+  const kartu = await p
+    .locator("ul li a[href^='/npr/'] [data-testid=penanda]")
+    .filter({ visible: true })
+    .count();
+  await p.goto(BASE + "/customer");
+  await p.locator("ul li").filter({ visible: true }).first().waitFor();
+  await p.waitForTimeout(500);
+  const kelasCustomer = await p.evaluate(() =>
+    [...document.querySelectorAll("ul li [data-testid=penanda]")]
+      .filter((e) => e.getClientRects().length > 0)
+      .map((e) => e.className),
+  );
+  cek(
+    harap > 0 &&
+      kartu === harap &&
+      kelasCustomer.length > 0 &&
+      kelasCustomer.every((k) => k.includes("text-amber-700")),
+    "HP: kartu Remote menampilkan NPR aktif (Penanda bertaut), SLA Customer di bawah target kuning",
+    `Remote ${kartu}/${harap}; Customer ${kelasCustomer.length} penanda`,
+  );
+}
+
+// Critique ulang F6 dan F7: waktu diperiksa di browser sebelum dikirim atau
+// sebelum dialog Tutup dibuka; pesan wajib-isi berbahasa Indonesia di bawah
+// isian, bubble bawaan browser dibatalkan. Konteks baru dengan jam normal.
+async function cekWaktuDanWajibIsi(page, urlNpr, urlGamas) {
+  const ctx = await page
+    .context()
+    .browser()
+    .newContext({
+      storageState: await page.context().storageState(),
+      viewport: { width: 1366, height: 820 },
+    });
+  const p2 = await ctx.newPage();
+  let kirim = 0;
+  p2.on("request", (r) => {
+    if (r.method() === "POST" && /\/actions$/.test(r.url())) kirim++;
+  });
+  const buka = async (url) => {
+    await p2.goto(url);
+    await p2.evaluate(() => sessionStorage.clear());
+    await p2.goto(url);
+    await p2.locator("main form").last().waitFor();
+    // Dipasang sesudah penangan aplikasi, jadi membaca defaultPrevented-nya.
+    await p2.evaluate(() => {
+      window.__invalid = [];
+      document.addEventListener(
+        "invalid",
+        (e) => window.__invalid.push(e.defaultPrevented),
+        true,
+      );
+    });
+    return p2.locator("main form").last();
+  };
+  const galat = (form) => form.getByTestId("galat-waktu").allInnerTexts();
+  const fokus = () =>
+    p2.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "");
+
+  // 1. NPR Close: Kembali Online sebelum awal gangguan.
+  let form = await buka(urlNpr);
+  await p2.getByRole("radio", { name: "Close", exact: true }).click();
+  let kolom = form.locator("input[placeholder]");
+  await kolom.nth(3).waitFor();
+  await form.locator("textarea[name=notes]").fill("Uji F6");
+  await kolom.nth(2).fill("01/01/2026");
+  await kolom.nth(3).fill("10:00");
+  await form.getByRole("button", { name: "Tutup NPR" }).click();
+  await p2.waitForTimeout(500);
+  const npr1 = {
+    galat: await galat(form),
+    dialog: await p2.getByRole("dialog").count(),
+    fokus: await fokus(),
+    kirim,
+  };
+  await kolom.nth(2).fill(await kolom.nth(0).inputValue());
+  await kolom.nth(3).fill(await kolom.nth(1).inputValue());
+  const galatHilang = (await galat(form)).length === 0;
+  await form.getByRole("button", { name: "Tutup NPR" }).click();
+  const dialog = p2.getByRole("dialog");
+  await dialog.waitFor({ timeout: 4000 });
+  await dialog.getByRole("button", { name: "Kembali" }).click();
+  cek(
+    npr1.galat.some((t) =>
+      t.startsWith("Kembali Online harus di antara awal gangguan"),
+    ) &&
+      npr1.dialog === 0 &&
+      npr1.fokus === "Jam kembali online" &&
+      npr1.kirim === 0 &&
+      galatHilang,
+    "Tutup NPR: Kembali Online sebelum awal gangguan ditolak di browser, dialog tidak terbuka; setelah diperbaiki dialog terbuka",
+    `${npr1.galat[0] ?? "-"}; fokus=${npr1.fokus}; POST=${npr1.kirim}`,
+  );
+
+  // 2. NPR Problem: waktu tindakan sebelum riwayat.
+  await p2.getByRole("radio", { name: "Problem", exact: true }).click();
+  kolom = form.locator("input[placeholder]");
+  await kolom.nth(0).fill("01/01/2026");
+  await form.locator("textarea[name=notes]").fill("Uji F6 tindakan");
+  await form.getByRole("button", { name: "Simpan Tindakan" }).click();
+  await p2.waitForTimeout(500);
+  const npr2 = { galat: await galat(form), kirim };
+  cek(
+    npr2.galat.some((t) => /^Waktu tindakan tidak boleh sebelum/.test(t)) &&
+      npr2.kirim === 0,
+    "Tindakan NPR: waktu sebelum riwayat ditolak di browser",
+    `${npr2.galat[0] ?? "-"}; POST=${npr2.kirim}`,
+  );
+
+  // 3. Wajib isi: catatan kosong, pesan Indonesia di bawah isian.
+  form = await buka(urlNpr);
+  await form.getByRole("button", { name: "Simpan Tindakan" }).click();
+  await p2.waitForTimeout(400);
+  const wajib = await p2.evaluate(() => {
+    const t = document.querySelector("main form textarea[name=notes]");
+    const w = t.closest("[data-galat]");
+    return {
+      atribut: w?.getAttribute("data-galat") ?? "",
+      tampil: w ? getComputedStyle(w, "::after").content : "",
+      fokus: document.activeElement === t,
+      dibatalkan: window.__invalid,
+    };
+  });
+  await form.locator("textarea[name=notes]").fill("x");
+  await p2.waitForTimeout(300);
+  const sesudahIsi = await p2.evaluate(
+    () =>
+      !document
+        .querySelector("main form textarea[name=notes]")
+        .closest("[data-galat]"),
+  );
+  cek(
+    wajib.atribut === "Wajib diisi." &&
+      wajib.tampil.includes("Wajib diisi.") &&
+      wajib.fokus &&
+      wajib.dibatalkan.length > 0 &&
+      wajib.dibatalkan.every(Boolean) &&
+      sesudahIsi &&
+      kirim === 0,
+    'Wajib isi: "Wajib diisi." di bawah catatan, bubble browser dibatalkan, fokus ke isian, hilang setelah diisi',
+    JSON.stringify({ ...wajib, sesudahIsi, kirim }),
+  );
+
+  // 4. Gamas: waktu perkembangan di masa depan; Kembali Online sebelum awal.
+  form = await buka(urlGamas);
+  kolom = form.locator("input[placeholder]");
+  await kolom.nth(0).fill("01/01/2099");
+  await form.locator("textarea[name=notes]").fill("Uji F6 Gamas");
+  await form.getByRole("button", { name: "Simpan Perkembangan" }).click();
+  await p2.waitForTimeout(500);
+  const gamas1 = await galat(form);
+  form = await buka(urlGamas);
+  await form.getByRole("checkbox").click();
+  kolom = form.locator("input[placeholder]");
+  await kolom.nth(3).waitFor();
+  await kolom.nth(2).fill("01/01/2026");
+  await form.locator("textarea[name=notes]").fill("Uji F6 Gamas");
+  await form.locator("textarea[name=report]").fill("Uji F6 report");
+  await form.getByRole("button", { name: "Tutup TT Gamas" }).click();
+  await p2.waitForTimeout(500);
+  const gamas2 = {
+    galat: await galat(form),
+    dialog: await p2.getByRole("dialog").count(),
+  };
+  cek(
+    gamas1.some((t) => t === "Waktu perkembangan tidak boleh di masa depan.") &&
+      gamas2.galat.some((t) =>
+        t.startsWith("Kembali Online harus di antara awal gangguan"),
+      ) &&
+      gamas2.dialog === 0 &&
+      kirim === 0,
+    "Gamas: waktu perkembangan di masa depan dan Kembali Online sebelum awal ditolak di browser",
+    `${gamas1[0] ?? "-"} | ${gamas2.galat[0] ?? "-"}; POST=${kirim}`,
+  );
+  await ctx.close();
+}
+
+// Critique ulang F3 dan F4 (konteks baru dengan jam Playwright):
+// F3: muat ulang latar yang gagal memberi tanda "Gagal memperbarui sejak …" +
+// Muat ulang, data lama tetap tampil. F4: tindakan baru dari rekan di detail
+// NPR memunculkan pemberitahuan; "Tampilkan" memuatnya tanpa membuang catatan.
+async function cekGagalDanTindakanBaru(page) {
+  const ctx = await page
+    .context()
+    .browser()
+    .newContext({
+      storageState: await page.context().storageState(),
+      viewport: { width: 1366, height: 820 },
+    });
+  const p2 = await ctx.newPage();
+  await p2.clock.install({ time: new Date() });
+  // F3: Dashboard, permintaan berikutnya diputus.
+  await p2.goto(BASE + "/");
+  await p2.getByTestId("diperbarui").waitFor({ timeout: 8000 });
+  await p2.route("**/api/dashboard", (r) => r.abort());
+  await p2.clock.runFor(61000);
+  const gagal = p2.getByTestId("gagal-perbarui");
+  await gagal.waitFor({ timeout: 5000 });
+  const teksGagal = await gagal.innerText();
+  const dataTetap = await p2.getByText("Aktif Lebih dari 48 Jam").count();
+  await p2.unroute("**/api/dashboard");
+  await gagal.getByRole("button", { name: "Muat ulang" }).click();
+  await p2.getByTestId("diperbarui").waitFor({ timeout: 5000 });
+  const pulih = (await gagal.count()) === 0;
+  cek(
+    /^Gagal memperbarui sejak \d{2}\.\d{2}\./.test(teksGagal) &&
+      dataTetap > 0 &&
+      pulih,
+    "Muat ulang latar gagal: tanda Gagal memperbarui + Muat ulang, data lama tetap, pulih setelah Muat ulang",
+    `"${teksGagal.replace(/\s+/g, " ")}"; pulih=${pulih}`,
+  );
+  // F4: NPR Eskalasi (tindakan Problem tidak mengubah statusnya).
+  const npr = await p2.evaluate(async () => {
+    const d = await (
+      await fetch("/api/nprs?halaman=1&per=10&status=ESKALASI")
+    ).json();
+    return d.rows[0];
+  });
+  await p2.goto(BASE + "/npr/" + npr.id);
+  await p2.evaluate(() => sessionStorage.clear());
+  await p2.goto(BASE + "/npr/" + npr.id);
+  const catatan = p2.locator("main form textarea[name=notes]").first();
+  await catatan.waitFor();
+  await catatan.fill("draf F4 tetap");
+  const kirim = await ctx.request.post(`${BASE}/api/nprs/${npr.id}/actions`, {
+    headers: { Origin: BASE },
+    data: {
+      kind: "Problem",
+      notes: "Tindakan rekan F4",
+      remote_status: npr.remote_status,
+      pending_by: "TM",
+      occurred_at: new Date(Date.now() - 5000).toISOString(),
+    },
+  });
+  await p2.clock.runFor(61000);
+  const banner = p2.getByTestId("tindakan-baru");
+  await banner.waitFor({ timeout: 5000 });
+  const teksBanner = await banner.innerText();
+  const sebelumTampil = await p2.getByText("Tindakan rekan F4").count();
+  await banner.getByRole("button", { name: "Tampilkan" }).click();
+  await p2.getByText("Tindakan rekan F4").first().waitFor({ timeout: 5000 });
+  const sesudah = {
+    catatan: await catatan.inputValue(),
+    banner: await banner.count(),
+  };
+  await catatan.fill("");
+  await p2.evaluate(() => sessionStorage.clear());
+  await ctx.close();
+  cek(
+    kirim.ok() &&
+      /^Ada 1 tindakan baru di NPR ini: Problem oleh /.test(teksBanner) &&
+      sebelumTampil === 0 &&
+      sesudah.catatan === "draf F4 tetap" &&
+      sesudah.banner === 0,
+    "Detail NPR: tindakan baru dari rekan diberitahukan; Tampilkan memuatnya tanpa membuang catatan",
+    `${npr.number}; "${teksBanner.split("\n")[0]}"; ${JSON.stringify(sesudah)}`,
+  );
+}
+
+// Critique ulang F5, F10, F11: judul tab dan breadcrumb detail berisi nomor;
+// kolom Tindakan Terakhir menyebut kapan dan oleh siapa, dan bisa diurutkan;
+// daftar NPR Aktif bawaan berurut Mulai terlama dulu, sama dengan Dashboard.
+async function cekJudulTindakanUrut(page) {
+  await page.setViewportSize({ width: 1366, height: 820 });
+  // F11: urutan /npr (Aktif bawaan) sama dengan tabel NPR Aktif Dashboard.
+  await page.goto(BASE + "/");
+  await page.locator("table tbody tr").first().waitFor();
+  const nomorDashboard = await page.$$eval("table tbody tr", (tr) =>
+    tr.map((r) => r.querySelector("a[href^='/npr/']")?.textContent.trim()),
+  );
+  await page.goto(BASE + "/npr");
+  await page.locator("table tbody tr").first().waitFor();
+  await page.waitForTimeout(500);
+  const nomorDaftar = await page.$$eval("table tbody tr", (tr) =>
+    tr.map((r) => r.querySelector("a[href^='/npr/']")?.textContent.trim()),
+  );
+  const arahMulai = await page
+    .locator("th", { hasText: "Mulai" })
+    .first()
+    .getAttribute("aria-sort");
+  cek(
+    arahMulai === "ascending" &&
+      nomorDashboard.length > 0 &&
+      nomorDashboard.every((n, i) => n === nomorDaftar[i]),
+    "Daftar NPR Aktif bawaan berurut Mulai terlama dulu, sama dengan Dashboard",
+    `${nomorDaftar[0]} … (${nomorDaftar.length} baris), Mulai ${arahMulai}`,
+  );
+  // F10: baris "… lalu · nama" dan urutan menurut tindakan terakhir.
+  const meta = await page.getByTestId("tindakan-terakhir").allInnerTexts();
+  await page
+    .locator("th", { hasText: "Tindakan Terakhir" })
+    .locator("button")
+    .click();
+  await page.waitForFunction(() =>
+    location.search.includes("urut=tindakan%3Anaik"),
+  );
+  await page.waitForTimeout(600);
+  const lamaMenit = (
+    await page.getByTestId("tindakan-terakhir").allInnerTexts()
+  ).map((t) => {
+    const hari = Number(t.match(/(\d+)\shari/)?.[1] ?? 0);
+    const jam = Number(t.match(/(\d+)\sjam/)?.[1] ?? 0);
+    const menit = Number(t.match(/(\d+)\smenit/)?.[1] ?? 0);
+    return hari * 1440 + jam * 60 + menit;
+  });
+  cek(
+    meta.length > 0 &&
+      meta.every((t) => /\slalu · \S/.test(t)) &&
+      lamaMenit.every((m, i) => i === 0 || lamaMenit[i - 1] >= m),
+    "Kolom Tindakan Terakhir: kapan dan oleh siapa; urut naik = paling lama tidak disentuh dulu",
+    `"${(meta[0] ?? "").replaceAll("\u00a0", " ")}"; ${lamaMenit.slice(0, 3).join(", ")} menit …`,
+  );
+  // F5: judul tab dan breadcrumb di detail NPR dan Gamas.
+  await page.locator("table tbody a[href^='/npr/']").first().click();
+  await page.waitForURL(/\/npr\/\d+$/);
+  await page.locator("main h1").waitFor();
+  await page.waitForFunction(() => /^NPR\//.test(document.title));
+  const judulNpr = await page.title();
+  const jejakNpr = await page
+    .locator("nav[aria-label=Breadcrumb] [aria-current=page]")
+    .innerText();
+  const nomorH1 = (
+    await page.locator("main h1 .tabular-nums").first().innerText()
+  ).trim();
+  await page.goto(BASE + "/gamas");
+  await page
+    .locator("a[href^='/gamas/']")
+    .filter({ visible: true })
+    .first()
+    .click();
+  await page.waitForURL(/\/gamas\/\d+$/);
+  await page.waitForFunction(() => /^GAMAS\//.test(document.title));
+  const judulGamas = await page.title();
+  const jejakGamas = await page
+    .locator("nav[aria-label=Breadcrumb] [aria-current=page]")
+    .innerText();
+  cek(
+    judulNpr.startsWith(`${nomorH1} · `) &&
+      judulNpr.endsWith(" | PT. Tangara Mitrakom") &&
+      jejakNpr === nomorH1 &&
+      /^GAMAS\/\d{4}\/\d{2}\/\d{4} · .+ \| PT\. Tangara Mitrakom$/.test(
+        judulGamas,
+      ) &&
+      /^GAMAS\//.test(jejakGamas),
+    "Judul tab dan breadcrumb detail NPR dan Gamas memakai nomornya",
+    `"${judulNpr}" / "${jejakNpr}"; "${judulGamas}"`,
+  );
+}
+
+async function cekStatusRemote(page) {
+  // Langkah 4.5: di bawah 1660 px kolom ringkas Status menggantikan kolom angka.
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto(BASE + "/remote");
+  await page.waitForSelector("table tbody tr");
+  await page.waitForTimeout(600);
+  const h = await page.evaluate(() => {
+    const th = [...document.querySelectorAll("table thead th")];
+    const status = th.find((t) => t.innerText.trim() === "Status");
+    const sel = [...document.querySelectorAll("[data-testid=status-site]")];
+    const lebar = th
+      .slice(0, 5)
+      .map((t) => Math.round(t.getBoundingClientRect().width));
+    const wrap = document.querySelector("table").parentElement;
+    return {
+      tampil: !!status && status.getBoundingClientRect().width > 0,
+      baris: sel.length,
+      tautan: sel.filter((c) => c.querySelector("a[href^='/npr/']")).length,
+      kosong: sel.filter((c) => c.innerText.trim() === "").length,
+      lebar,
+      meluber: wrap.scrollWidth > wrap.clientWidth + 1,
+    };
+  });
+  const lebarTetap = [120, 215, 90, 205, 120].every(
+    (w, i) => Math.abs(w - h.lebar[i]) <= 1,
+  );
+  cek(
+    h.tampil && h.baris > 0 && h.tautan > 0 && h.tautan + h.kosong === h.baris,
+    "Remote 1366 px: kolom Status berisi tautan NPR aktif atau kosong",
+    `${h.baris} site, ${h.tautan} tautan, ${h.kosong} kosong`,
+  );
+  cek(
+    lebarTetap && !h.meluber,
+    "Remote 1366 px: lebar kolom lain tetap dan tabel tidak meluber",
+    `lebar ${h.lebar.join("/")}, meluber ${h.meluber}`,
+  );
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.waitForTimeout(300);
+  const tersembunyi = await page.evaluate(() => {
+    const th = [...document.querySelectorAll("table thead th")].find(
+      (t) => t.innerText.trim() === "Status",
+    );
+    return !th || th.getBoundingClientRect().width === 0;
+  });
+  cek(tersembunyi, "Remote 1920 px: kolom Status ringkas tersembunyi");
+}
+
+async function cekTautanBaris(page, label, hp) {
+  const daftar = hp
+    ? [
+        ["NPR", "/npr", "a[href^='/npr/']"],
+        ["Gamas", "/gamas", "a[href^='/gamas/']"],
+        ["TT", "/tt", "a[href^='/npr/']"],
+        ["Customer", "/customer", "a[href^='/remote?customer=']"],
+      ]
+    : [
+        ["NPR", "/npr", "tbody a[href^='/npr/']"],
+        ["Gamas", "/gamas", "tbody a[href^='/gamas/']"],
+        ["TT", "/tt", "tbody a[href^='/npr/']"],
+        ["Customer", "/customer", "tbody a[href^='/remote?customer=']"],
+        ["Dashboard", "/", "tbody a[href^='/npr/']"],
+      ];
+  for (const [nama, alamat, pemilih] of daftar) {
+    await page.goto(BASE + alamat);
+    const tautan = page.locator(pemilih).locator("visible=true").first();
+    await tautan.waitFor();
+    const href = await tautan.getAttribute("href");
+    const awal = page.url();
+    let info = `href=${href}`;
+    let ok =
+      !!href && /^\/(npr\/\d+|gamas\/\d+|remote\?customer=\d+)$/.test(href);
+    if (!hp) {
+      // Ctrl+klik membuka tab baru; halaman asal tidak berpindah.
+      const [baru] = await Promise.all([
+        page.context().waitForEvent("page"),
+        tautan.click({ modifiers: ["Control"] }),
+      ]);
+      await baru.waitForLoadState();
+      const urlBaru = baru.url();
+      await baru.close();
+      ok = ok && urlBaru === BASE + href && page.url() === awal;
+      info += `; tab baru=${urlBaru.replace(BASE, "")}`;
+    }
+    // Tab/fokus lalu Enter (laptop) atau ketuk (HP) membuka detailnya.
+    await tautan.focus();
+    if (hp) await tautan.click();
+    else await page.keyboard.press("Enter");
+    await page.waitForURL(BASE + href, { timeout: 4000 }).catch(() => {});
+    ok = ok && page.url() === BASE + href;
+    info += `; buka=${page.url().replace(BASE, "")}`;
+    cek(
+      ok,
+      `${nama} (${label}): nomor dokumen berupa tautan, ${hp ? "ketuk membuka detail" : "Ctrl+klik membuka tab baru, Enter membuka detail"}`,
+      info,
+    );
+  }
+  if (!hp) {
+    // Klik di bagian lain baris tetap membuka detail.
+    await page.goto(BASE + "/npr");
+    await page.waitForSelector("table tbody tr");
+    await page.locator("table tbody tr").first().locator("td").nth(1).click();
+    await page.waitForURL(/\/npr\/\d+$/, { timeout: 4000 }).catch(() => {});
+    cek(
+      /\/npr\/\d+$/.test(page.url()),
+      `NPR (${label}): klik di bagian lain baris tetap membuka detail`,
+    );
+  }
 }
 const tanpaGeserHorizontal = (page) =>
   page.evaluate(
@@ -499,8 +2915,9 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   page.on("console", (m) => m.type() === "error" && galatKonsol.push(m.text()));
   await masuk(page);
 
-  // 1. Urutan kolom No. NPR (diurutkan di server)
-  await page.goto(BASE + "/npr");
+  // 1. Urutan kolom No. NPR (diurutkan di server). Semua status supaya ada
+  // halaman 2 (sejak 7.3 /npr menyaring Aktif).
+  await page.goto(BASE + "/npr?status=semua");
   await page.waitForSelector("table tbody tr");
   const kepalaNomor = page.locator("th", { hasText: "No. NPR" });
   await kepalaNomor.locator("button").click();
@@ -637,12 +3054,14 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await page.getByRole("button", { name: "Hapus filter Pending TM" }).click();
   await page.waitForTimeout(600);
   nomor = await nomorTabelNpr(page);
+  // Sejak 7.3: menghapus kondisi Dashboard tidak menambah saringan Aktif;
+  // semua status ditulis di alamat.
   cek(
-    page.url() === BASE + "/npr" &&
+    page.url() === BASE + "/npr?status=semua" &&
       (await arahKolom("No. NPR")) === "descending" &&
       (await arahKolom("Mulai")) === "none" &&
       urutTurun(nomor),
-    "Hapus filter Dashboard: kembali ke urutan biasa No. NPR ↓",
+    "Hapus filter Dashboard: semua status (status=semua), urutan biasa No. NPR ↓",
     `${page.url().replace(BASE, "")}, ${nomor[0]} … ${nomor.at(-1)}`,
   );
 
@@ -902,7 +3321,8 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await page.goto(BASE + "/");
   await page.waitForTimeout(1000);
   const teksDashboard = await page.locator("main").innerText();
-  await page.goto(BASE + "/npr");
+  // Semua status: cek ini butuh NPR Closed (sejak 7.3 /npr menyaring Aktif).
+  await page.goto(BASE + "/npr?status=semua");
   await page.waitForSelector("table tbody tr");
   await page.waitForTimeout(400);
   const indeksKolom = (judul) =>
@@ -979,8 +3399,39 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   const urlGamasAktif = page.url();
   await cekTutupGamas(page, urlGamasAktif, "laptop");
   await cekNonaktifkanPengguna(page, "laptop");
+  await cekFilterAlamat(page, "laptop");
+  await cekFilterHalamanLain(page, "laptop");
+  await cekTautanBaris(page, "laptop", false);
+  await cekMuatUlang(page, "laptop");
+  await cekGalatDanDraf(page, urlNprOpen, "laptop");
+  await cekGamasBaruCari(page, "laptop");
+  await cekNprPerSiteGamas(page, "laptop");
+  await cekJamGamasSama(page, urlGamasAktif);
+  await cekLabelReportDanCatatanSla(page, urlGamasAktif);
+  await cekWaktuDanWajibIsi(page, urlNprOpen, urlGamasAktif);
+  await cekGagalDanTindakanBaru(page);
+  await cekJudulTindakanUrut(page);
+  await cekSlaSementara(page, "laptop");
+  await cekSejakTt(page, "laptop");
   await cekCariSite(page, "laptop", true);
   await cekPeringatanSiteAktif(page, "laptop");
+  await cekStatusRemote(page);
+  await cekWarnaSlaDanTandaRemote(page);
+  await cekUbahRemote(page, "laptop", 0, "081234500001");
+  await cekUbahCustomer(page);
+  await cekNprAktifBawaan(page);
+  await cekCariLuarSaringan(page);
+  await cekTtAktifBawaan(page);
+  await cekGamasTutupNprSaatIni(page);
+  await cekDetailTidakDitemukanDanDurasi(page);
+  await cekGamasDashboardDanPanah(page);
+  await cekPintasan(page, urlNprOpen);
+  await cekPenandaSeragam(page);
+  await cekBentukStatus(page);
+  await cekTidakTerpotong(page);
+  await cekLabelJenis(page, urlNprOpen);
+  await cekKondisiNprBaru(page);
+  await cekNamaSiteDanContoh(page);
 
   // Kolom Gangguan Terakhir di Remote baru tampil mulai lebar 1880 px.
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -1012,8 +3463,9 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   );
   await page.screenshot({ path: path.join(OUT, "laptop-remote-1920.png") });
 
-  // 8. Dashboard: grafik "NPR Masuk per Hari" di atas daftar NPR Aktif. Di
-  // 1920 px grafik sejajar dengan panel Pihak yang Ditunggu di kolom kanan.
+  // 8. Dashboard (langkah 6.1): daftar NPR Aktif di atas grafik "NPR Masuk per
+  // Hari". Di 1920 px NPR Aktif sejajar dengan panel Pihak yang Ditunggu, dan
+  // di 1366x820 judul serta baris pertama NPR Aktif terlihat tanpa scroll.
   const atasPanel = async (judul) =>
     (await page.locator("h2", { hasText: judul }).first().boundingBox())?.y ??
     -1;
@@ -1030,19 +3482,34 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   const laptop = {
     grafik: await atasPanel("NPR Masuk per Hari"),
     aktif: await atasPanel("NPR Aktif"),
+    barisPertama: await page.evaluate(() => {
+      const h = [...document.querySelectorAll("h2")].find((e) =>
+        e.textContent.includes("NPR Aktif"),
+      );
+      const baris = h
+        ?.closest("section")
+        ?.querySelector("table tbody tr, ul li");
+      const b = baris?.getBoundingClientRect();
+      return b ? Math.round(b.bottom) : -1;
+    }),
   };
   await page.screenshot({
     path: path.join(OUT, "laptop-dashboard.png"),
     fullPage: true,
   });
   cek(
-    lebar.grafik >= 0 &&
-      lebar.grafik < lebar.aktif &&
-      Math.abs(lebar.grafik - lebar.pihak) <= 2 &&
-      laptop.grafik >= 0 &&
-      laptop.grafik < laptop.aktif,
-    "Dashboard: grafik di atas NPR Aktif (1920 px sejajar Pihak yang Ditunggu)",
-    `1920: grafik ${lebar.grafik}, NPR Aktif ${lebar.aktif}, Pihak ${lebar.pihak}; 1366: grafik ${laptop.grafik}, NPR Aktif ${laptop.aktif}`,
+    lebar.aktif >= 0 &&
+      lebar.aktif < lebar.grafik &&
+      Math.abs(lebar.aktif - lebar.pihak) <= 2 &&
+      laptop.aktif >= 0 &&
+      laptop.aktif < laptop.grafik,
+    "Dashboard: NPR Aktif di atas grafik (1920 px sejajar Pihak yang Ditunggu)",
+    `1920: NPR Aktif ${lebar.aktif}, grafik ${lebar.grafik}, Pihak ${lebar.pihak}; 1366: NPR Aktif ${laptop.aktif}, grafik ${laptop.grafik}`,
+  );
+  cek(
+    laptop.barisPertama > 0 && laptop.barisPertama <= 820,
+    "Dashboard 1366x820: judul dan baris pertama NPR Aktif terlihat tanpa scroll",
+    `bawah baris pertama ${laptop.barisPertama} px dari 820`,
   );
 
   // 9. Berkas halaman versi lama sudah tidak ada (server baru diperbarui).
@@ -1092,8 +3559,9 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
 
   // 10. Rapikan kecil dari review UI/UX (paket C).
   // a. Daftar NPR: durasi berjalan 24 jam atau lebih berwarna (sama dengan
-  //    Dashboard), di bawah 24 jam abu-abu.
-  await page.goto(BASE + "/npr");
+  //    Dashboard), di bawah 24 jam abu-abu. Mulai dari semua status supaya
+  //    langkah b benar-benar memilih saringan Aktif (sejak 7.3 bawaan /npr).
+  await page.goto(BASE + "/npr?status=semua");
   await page.waitForSelector("table tbody tr");
   await page.waitForTimeout(400);
   const durasiBerjalan = await page.$$eval("table tbody td div", (d) =>
@@ -1147,6 +3615,9 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   );
   // d. Batal di NPR Baru: tanpa isian langsung kembali; dengan isian minta
   //    konfirmasi, dan "Lanjut Mengisi" tidak membuang isian.
+  // Draf dari uji sebelumnya dibuang supaya form benar-benar kosong.
+  await page.goto(BASE + "/npr/baru");
+  await page.evaluate(() => sessionStorage.clear());
   await page.goto(BASE + "/npr/baru");
   await page.getByRole("button", { name: "Batal" }).click();
   await page.waitForTimeout(400);
@@ -1187,7 +3658,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
     .first()
     .getAttribute("href");
   const namaDropdown = await Promise.all(
-    ["Status Remote", "Pending oleh"].map((n) =>
+    ["Kondisi Remote", "Pending oleh"].map((n) =>
       page.getByRole("combobox", { name: n }).count(),
     ),
   );
@@ -1197,7 +3668,8 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
     tel ?? "tanpa link",
   );
   // f. Detail NPR Closed: kotak Pending kosong, tidak lagi "Menunggu …".
-  await page.goto(BASE + "/npr");
+  // Semua status: sejak 7.3 /npr menyaring Aktif.
+  await page.goto(BASE + "/npr?status=semua");
   await page.waitForSelector("table tbody tr");
   await page
     .locator("table tbody tr")
@@ -1232,7 +3704,23 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await masuk(p);
   await p.goto(BASE + "/npr");
   await p.waitForTimeout(1000);
-  const kartu = p.locator("ul.divide-y li button");
+  // Langkah 7.3: chip Aktif bawaan dan tombol hapusnya terlihat utuh di HP
+  // (strip chip bisa digeser, tetapi chip ini tidak boleh terpotong).
+  const chipHp = await p.evaluate(() => {
+    const b = document.querySelector(
+      "button[aria-label='Hapus filter Status: Aktif']",
+    );
+    if (!b) return null;
+    const strip = b.closest(".overflow-x-auto").getBoundingClientRect();
+    const r = b.getBoundingClientRect();
+    return { kanan: Math.round(r.right), batas: Math.round(strip.right) };
+  });
+  cek(
+    !!chipHp && chipHp.kanan <= chipHp.batas,
+    "HP: chip Aktif bawaan dan tombol hapusnya terlihat utuh",
+    JSON.stringify(chipHp),
+  );
+  const kartu = p.locator("ul.divide-y li a");
   const jumlahKartu = await kartu.count();
   const tabelTerlihat = await p
     .locator("table")
@@ -1328,7 +3816,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await p.getByRole("option", { name: "No. NPR, Terbaru" }).click();
   await p.waitForTimeout(800);
   await p.keyboard.press("Escape");
-  const nomorKartu = await p.$$eval("ul.divide-y li button", (b) =>
+  const nomorKartu = await p.$$eval("ul.divide-y li a", (b) =>
     b.map((x) => x.innerText.split("\n")[0].trim()),
   );
   cek(
@@ -1389,6 +3877,15 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekTutupGamas(p, urlGamasAktif, "hp", true);
   await cekNonaktifkanPengguna(p, "hp");
   await cekCariSite(p, "hp", false);
+  await cekFilterHalamanLain(p, "hp");
+  await cekPlaceholderDanKartuHp(p);
+  await cekTautanBaris(p, "hp", true);
+  await cekUbahRemote(p, "hp", 1, "081234500002");
+  await cekTandaRemoteHp(p);
+  await cekGamasBaruCari(p, "hp");
+  await cekNprPerSiteGamas(p, "hp");
+  await cekSlaSementara(p, "hp");
+  await cekSejakTt(p, "hp");
   await cekPeringatanSiteAktif(p, "hp");
 
   await browser.close();

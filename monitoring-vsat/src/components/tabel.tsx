@@ -1,4 +1,10 @@
-import { useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  type ComponentProps,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -14,6 +20,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { keAlamat, useNilaiAlamat } from "@/lib/alamat";
+import { useApp, type Page } from "@/lib/app";
 import { cn } from "@/lib/utils";
 
 /*
@@ -33,8 +41,15 @@ export type Chip = { label: string; hapus: () => void };
  * berubah antar-render (mis. daftar NPR dari Dashboard: terlama dulu), dan
  * panah di kepala kolom selalu mengikuti urutan yang benar-benar dipakai.
  */
-export function useUrut<K extends string>(awal: Urut<K>, mulaiTurun: K[] = []) {
-  const [pilihan, setPilihan] = useState<Urut<K> | null>(null);
+export function useUrut<K extends string>(
+  awal: Urut<K>,
+  mulaiTurun: K[] = [],
+  /** Simpan pilihan di tempat lain (mis. alamat) bukan di state lokal. */
+  simpan?: { nilai: Urut<K> | null; ubah: (u: Urut<K>) => void },
+) {
+  const [lokal, setLokal] = useState<Urut<K> | null>(null);
+  const pilihan = simpan ? simpan.nilai : lokal;
+  const setPilihan = simpan ? simpan.ubah : setLokal;
   const urut = pilihan ?? awal;
   const ganti = (kolom: K) =>
     setPilihan(
@@ -44,6 +59,32 @@ export function useUrut<K extends string>(awal: Urut<K>, mulaiTurun: K[] = []) {
     );
   const setUrut = (u: Urut<K>) => setPilihan(u);
   return [urut, ganti, setUrut] as const;
+}
+
+/**
+ * Seperti useUrut, tetapi pilihan urutan tersimpan di alamat (?urut=kolom:arah).
+ * `kolom` daftar kolom yang sah; nilai lain di alamat diabaikan.
+ */
+export function useUrutAlamat<K extends string>(
+  awal: Urut<K>,
+  mulaiTurun: K[],
+  kolom: readonly K[],
+  /** Dipanggil saat urutan berubah, mis. untuk kembali ke halaman 1. */
+  saatUbah?: () => void,
+) {
+  const [mentah, ubah] = useNilaiAlamat("urut");
+  const [k, a] = mentah.split(":");
+  const nilai: Urut<K> | null =
+    kolom.includes(k as K) && (a === "naik" || a === "turun")
+      ? { kolom: k as K, arah: a }
+      : null;
+  return useUrut<K>(awal, mulaiTurun, {
+    nilai,
+    ubah: (u) => {
+      ubah(`${u.kolom}:${u.arah}`);
+      saatUbah?.();
+    },
+  });
 }
 
 /** Urutkan salinan daftar. Nilai sama: urutan cadangan supaya hasil selalu tetap. */
@@ -108,33 +149,82 @@ export function KepalaUrut<K extends string>({
 }
 
 /** Toolbar: kotak cari mengisi ruang di kiri, satu tombol Filter di kanan. */
+/** Tombol keyboard yang ditampilkan sebagai petunjuk, mis. "/" atau "N". */
+export function Kbd({ className, ...props }: ComponentProps<"kbd">) {
+  return (
+    <kbd
+      {...props}
+      className={cn(
+        "inline-grid min-w-5 place-items-center rounded border bg-muted px-1.5 font-sans text-[12px] font-medium leading-5 text-muted-foreground",
+        className,
+      )}
+    />
+  );
+}
+
+/** true di layar < 640 px (di bawah breakpoint `sm`); ikut berubah saat
+    ukuran layar berubah. */
+function useLayarSempit() {
+  const q = "(max-width: 639px)";
+  const [sempit, setSempit] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia(q);
+    const ubah = () => setSempit(m.matches);
+    m.addEventListener("change", ubah);
+    return () => m.removeEventListener("change", ubah);
+  }, []);
+  return sempit;
+}
+
 export function Toolbar({
   cari,
   onCari,
   placeholder,
+  placeholderPendek,
   jumlahFilter,
   onHapusFilter,
   children,
 }: {
   cari: string;
   onCari: (v: string) => void;
+  /** Teks lengkap: placeholder di layar lebar dan `aria-label` di semua ukuran. */
   placeholder: string;
+  /** Placeholder di layar < 640 px, bila teks lengkap tidak muat di HP. */
+  placeholderPendek?: string;
   jumlahFilter: number;
   onHapusFilter: () => void;
   /** Isi panel Filter. Tanpa isi, tombol Filter tidak ditampilkan. */
   children?: ReactNode;
 }) {
+  const sempit = useLayarSempit();
   return (
     <div className="flex items-center gap-2 border-b p-3">
       <div className="relative min-w-0 flex-1">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        {/* data-pintasan-cari: tombol "/" memfokuskan isian ini (App.tsx).
+            Ruang kanan hanya disisakan bila ada isinya: tombol × (saat ada
+            kata kunci) atau petunjuk "/" (layar ≥768 px). Di HP yang kosong,
+            ruang itu dipakai placeholder. */}
         <Input
           value={cari}
           onChange={(e) => onCari(e.target.value)}
-          placeholder={placeholder}
-          className="h-9 pl-9 pr-9"
+          placeholder={
+            sempit && placeholderPendek ? placeholderPendek : placeholder
+          }
+          className={cn("h-9 pl-9", cari ? "pr-9" : "pr-3 md:pr-9")}
           aria-label={placeholder}
+          aria-keyshortcuts="/"
+          data-pintasan-cari=""
         />
+        {/* Petunjuk pintasan, hanya di layar dengan keyboard (bukan HP). */}
+        {!cari && (
+          <Kbd
+            className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 md:inline-grid"
+            aria-hidden
+          >
+            /
+          </Kbd>
+        )}
         {cari && (
           <button
             type="button"
@@ -154,7 +244,7 @@ export function Toolbar({
               <SlidersHorizontal className="size-4" />
               Filter
               {jumlahFilter > 0 && (
-                <span className="grid size-5 place-items-center rounded bg-navy text-[11px] font-semibold text-white tabular-nums">
+                <span className="grid size-5 place-items-center rounded bg-navy text-[12px] font-semibold text-white tabular-nums">
                   {jumlahFilter}
                 </span>
               )}
@@ -254,4 +344,49 @@ export function labelRentang(nama: string, dari: string, sampai: string) {
     return `${nama}: ${tanggalPendek(dari)} – ${tanggalPendek(sampai)}`;
   if (dari) return `${nama} sejak ${tanggalPendek(dari)}`;
   return `${nama} sampai ${tanggalPendek(sampai)}`;
+}
+
+/**
+ * Klik biasa pindah halaman tanpa memuat ulang. Ctrl, Cmd, Shift, Alt, dan
+ * klik tengah dibiarkan ke browser (buka di tab atau jendela baru).
+ */
+export function ikutiTautan(
+  e: MouseEvent<HTMLAnchorElement>,
+  pindah: () => void,
+) {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+    return;
+  e.preventDefault();
+  pindah();
+}
+
+/**
+ * Tautan ke halaman detail (<a href>) untuk nomor dokumen di tabel dan kartu.
+ * Bisa dibuka di tab baru, dijangkau Tab, dan dibuka dengan Enter. Klik tidak
+ * diteruskan ke baris yang juga membuka detail, supaya tidak berpindah dua kali.
+ */
+export function TautanDetail({
+  page,
+  id,
+  className,
+  children,
+}: {
+  page: Page;
+  id: string | number;
+  className?: string;
+  children: ReactNode;
+}) {
+  const { go } = useApp();
+  return (
+    <a
+      href={keAlamat(page, id)}
+      onClick={(e) => {
+        e.stopPropagation();
+        ikutiTautan(e, () => go(page, id));
+      }}
+      className={className}
+    >
+      {children}
+    </a>
+  );
 }

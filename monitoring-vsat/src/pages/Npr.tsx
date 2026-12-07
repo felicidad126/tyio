@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useRef,
   useState,
   type FormEvent,
@@ -33,10 +34,14 @@ import {
   FieldLabel,
   InfoList,
   PageHeader,
+  GalatForm,
   Panel,
   StatusBadge,
   Telepon,
   KonfirmasiTutup,
+  Penanda,
+  IsiKondisiRemote,
+  cekWaktuForm,
   labelStatus,
   lama,
   waktu,
@@ -58,12 +63,13 @@ import {
   useUrut,
   type Chip,
   type Urut,
+  TautanDetail,
 } from "@/components/tabel";
 import { TanggalInput, WaktuInput } from "@/components/tanggal";
 import { useApp } from "@/lib/app";
-import { keAlamat } from "@/lib/alamat";
+import { keAlamat, useFilterAlamat } from "@/lib/alamat";
 import {
-  JENIS_GANGGUAN,
+  labelJenis,
   keIso,
   sekarangWib,
   unduhCsv,
@@ -77,6 +83,7 @@ import { cn } from "@/lib/utils";
 import { BATAS, JENIS_LAMPIRAN } from "../../shared/batas";
 import { pdfTicket } from "@/pdf";
 import { useMuat, useTunda } from "@/useMuat";
+import { bacaDraf, simpanDraf } from "@/lib/draf";
 
 /** Filter yang dibuka dari kartu dan tautan Dashboard (nama sama dengan server). */
 const KONDISI: Record<string, string> = {
@@ -94,7 +101,18 @@ type KolomUrut =
   | "gangguan"
   | "mulai"
   | "status"
-  | "pending";
+  | "pending"
+  | "tindakan";
+
+const KOLOM_URUT_SAH: KolomUrut[] = [
+  "nomor",
+  "customer",
+  "gangguan",
+  "mulai",
+  "status",
+  "pending",
+  "tindakan",
+];
 
 const URUTAN_STATUS = ["OPEN", "PENDING", "ESKALASI", "CLOSED"] as const;
 const LABEL_STATUS: Record<string, string> = {
@@ -104,6 +122,15 @@ const LABEL_STATUS: Record<string, string> = {
   CLOSED: "Closed",
   AKTIF: "Aktif (belum Closed)",
 };
+
+/** "3 jam lalu", "2 hari lalu": satu satuan saja, supaya nama pelaku di kolom
+ *  Tindakan Terakhir tetap muat (critique ulang F10). */
+function laluSingkat(iso: string) {
+  const menit = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
+  if (menit >= 1440) return `${Math.floor(menit / 1440)}\u00a0hari lalu`;
+  if (menit >= 60) return `${Math.floor(menit / 60)}\u00a0jam lalu`;
+  return `${menit}\u00a0menit lalu`;
+}
 
 /** Durasi di daftar NPR: berwarna bila masih berjalan 24 jam atau lebih. */
 function teksDurasi(n: NprRow) {
@@ -151,6 +178,11 @@ const PILIHAN_URUT: { value: string; label: string; urut: Urut<KolomUrut> }[] =
       label: "Status, Open dulu",
       urut: { kolom: "status", arah: "naik" },
     },
+    {
+      value: "tindakan-naik",
+      label: "Tindakan Terakhir, Terlama",
+      urut: { kolom: "tindakan", arah: "naik" },
+    },
   ];
 
 type Master = { customers: Customer[]; remotes: Remote[] };
@@ -160,30 +192,76 @@ type Master = { customers: Customer[]; remotes: Remote[] };
 /* ------------------------------------------------------------------ */
 
 export function NprList() {
-  const { go, param, gantiParam, api, versi, galat } = useApp();
-  const [cari, setCari] = useState("");
-  const [customer, setCustomer] = useState("semua");
-  const [status, setStatus] = useState("semua");
-  const [dari, setDari] = useState("");
-  const [sampai, setSampai] = useState("");
-  // Kondisi dari Dashboard (mis. "Kritis") tersimpan di alamat: /npr?kondisi=kritis.
-  const kondisi = typeof param === "string" && KONDISI[param] ? param : "";
-  const setKondisi = (v: string) => gantiParam(v || undefined);
-  // Dari Dashboard (ada kondisi) tanpa urutan yang dipilih: yang paling lama
-  // terganggu dulu, dan panahnya tampil di kolom Mulai (↑).
+  const { go, api, versi, galat } = useApp();
+  // Semua filter, urutan, dan halaman tersimpan di alamat: /npr?status=…&hal=2.
+  // Status kosong di alamat berarti bawaan (lihat statusBawaan di bawah).
+  const [f, ubahAlamat] = useFilterAlamat({
+    kondisi: "",
+    q: "",
+    customer: "semua",
+    status: "",
+    dari: "",
+    sampai: "",
+    urut: "",
+    per: "25",
+    hal: "",
+  });
+  const cari = f.q;
+  const customer = f.customer;
+  // Kondisi dari Dashboard (mis. "Kritis"): /npr?kondisi=kritis.
+  const kondisi = KONDISI[f.kondisi] ? f.kondisi : "";
+  // Langkah 7.3: /npr tanpa parameter menyaring NPR Aktif (belum Closed), yang
+  // paling sering dicari helpdesk. "Semua status" ditulis di alamat
+  // (?status=semua) supaya Back dan F5 tidak mengembalikannya ke Aktif. Dari
+  // kartu Dashboard (?kondisi=…) bawaannya tetap semua status, seperti dulu.
+  const statusBawaan = kondisi ? "semua" : "AKTIF";
+  const status =
+    f.status === "semua" || f.status in LABEL_STATUS ? f.status : statusBawaan;
+  const dari = f.dari;
+  const sampai = f.sampai;
+  const per = ["10", "25", "50", "100"].includes(f.per) ? f.per : "25";
+  const halaman = Math.max(1, Math.floor(Number(f.hal)) || 1);
+  const setHalaman = (h: number | ((h: number) => number)) =>
+    ubahAlamat({
+      hal: String(typeof h === "function" ? h(halaman) : h).replace(/^1$/, ""),
+    });
+  const setCari = (v: string) => ubahAlamat({ q: v });
+  const setCustomer = (v: string) => ubahAlamat({ customer: v });
+  const setStatus = (v: string) =>
+    ubahAlamat({ status: v === statusBawaan ? "" : v });
+  const setDari = (v: string) => ubahAlamat({ dari: v });
+  const setSampai = (v: string) => ubahAlamat({ sampai: v });
+  const setPer = (v: string) => ubahAlamat({ per: v });
+  // Menghapus kondisi Dashboard tidak boleh menambah saringan Aktif: status
+  // yang sedang berlaku ikut ditulis di alamat.
+  const setKondisi = (v: string) =>
+    ubahAlamat(v || f.status ? { kondisi: v } : { kondisi: v, status: status });
+  // Dari Dashboard (ada kondisi) atau dengan saringan Aktif bawaan, tanpa urutan
+  // yang dipilih: yang paling lama terganggu dulu, sama dengan tabel NPR Aktif di
+  // Dashboard (critique ulang F11), dan panahnya tampil di kolom Mulai (↑).
+  // Semua status: nomor terbaru dulu.
+  const [kolomUrut, arahUrut] = f.urut.split(":");
+  const urutAlamat: Urut<KolomUrut> | null =
+    KOLOM_URUT_SAH.includes(kolomUrut as KolomUrut) &&
+    (arahUrut === "naik" || arahUrut === "turun")
+      ? { kolom: kolomUrut as KolomUrut, arah: arahUrut }
+      : null;
   const [urut, gantiUrut, setUrut] = useUrut<KolomUrut>(
-    kondisi
+    kondisi || status === "AKTIF"
       ? { kolom: "mulai", arah: "naik" }
       : { kolom: "nomor", arah: "turun" },
     ["nomor", "mulai"],
+    {
+      nilai: urutAlamat,
+      ubah: (u) => ubahAlamat({ urut: `${u.kolom}:${u.arah}`, hal: "" }),
+    },
   );
-  const [per, setPer] = useState("25");
-  const [halaman, setHalaman] = useState(1);
   const cariTunda = useTunda(cari);
 
-  // Setiap perubahan filter atau urutan kembali ke halaman 1.
+  // Setiap perubahan filter atau urutan kembali ke halaman 1. Perubahan dan
+  // reset halaman ditulis sekaligus ke alamat.
   const ubah =
-    <T,>(set: (v: T) => void) =>
+    <T extends string>(set: (v: T) => void) =>
     (v: T) => {
       set(v);
       setHalaman(1);
@@ -208,15 +286,35 @@ export function NprList() {
     `/api/nprs?${query}`,
     api,
     versi,
+    60_000,
   );
   const hasil = daftar.data?.rows ?? [];
   const total = daftar.data?.total ?? 0;
   const jumlahHalaman = Math.max(1, Math.ceil(total / Number(per)));
+  // Critique ulang F1: pencarian yang kosong karena saringan status (mis. Aktif
+  // bawaan sejak 7.3) memberi tahu berapa NPR berstatus lain yang cocok, supaya
+  // NPR yang sudah Closed tetap mudah ditemukan. Hanya dimuat saat dibutuhkan.
+  const alamatLuar =
+    daftar.data && !hasil.length && cariTunda && status !== "semua"
+      ? `/api/nprs?${new URLSearchParams({
+          halaman: "1",
+          per: "10",
+          cari: cariTunda,
+          ...(customer !== "semua" && { customer }),
+          ...(kondisi && { kondisi }),
+          ...(dari && { dari }),
+          ...(sampai && { sampai }),
+        })}`
+      : null;
+  const luar = useMuat<{ total: number }>(alamatLuar, api, versi);
+  const jumlahLuar = alamatLuar ? (luar.data?.total ?? 0) : 0;
 
   const chip = [
     kondisi && { label: KONDISI[kondisi], hapus: () => ubah(setKondisi)("") },
     status !== "semua" && {
-      label: `Status: ${LABEL_STATUS[status]}`,
+      // Chip Aktif dipendekkan: tampil setiap kali /npr dibuka dan harus muat
+      // utuh (beserta tombol hapusnya) di HP. Dropdown tetap menjelaskannya.
+      label: `Status: ${status === "AKTIF" ? "Aktif" : LABEL_STATUS[status]}`,
       hapus: () => ubah(setStatus)("semua"),
     },
     customer !== "semua" && {
@@ -233,12 +331,14 @@ export function NprList() {
     },
   ].filter(Boolean) as Chip[];
   const hapusFilter = () => {
-    setStatus("semua");
-    setCustomer("semua");
-    setDari("");
-    setSampai("");
-    setKondisi("");
-    setHalaman(1);
+    ubahAlamat({
+      status: "semua",
+      customer: "semua",
+      dari: "",
+      sampai: "",
+      kondisi: "",
+      hal: "",
+    });
   };
   const adaFilter = !!cari || chip.length > 0;
 
@@ -261,6 +361,8 @@ export function NprList() {
           "Mulai WIB",
           "Online WIB",
           "Catatan Terakhir",
+          "Tindakan Terakhir WIB",
+          "Tindakan Terakhir oleh",
         ],
         ...rows.map((n) => [
           n.number,
@@ -269,12 +371,14 @@ export function NprList() {
           n.site_id,
           n.location,
           n.jarkom,
-          n.remote_status,
+          labelJenis(n.remote_status),
           n.status,
           n.pending_by || "",
           waktu(n.started_at),
           n.online_at ? waktu(n.online_at) : "",
           n.last_action || "",
+          n.tindakan_terakhir_at ? waktu(n.tindakan_terakhir_at) : "",
+          n.tindakan_terakhir_oleh || "",
         ]),
       ]);
     } catch (e) {
@@ -287,6 +391,9 @@ export function NprList() {
       <PageHeader
         title="NPR"
         desc="Semua laporan gangguan jaringan."
+        diperbarui={daftar.diperbarui}
+        gagal={daftar.gagal}
+        onMuatUlang={daftar.muatUlang}
         actions={
           <>
             <Button
@@ -309,6 +416,7 @@ export function NprList() {
           cari={cari}
           onCari={ubah(setCari)}
           placeholder="Cari NPR, TT, Site, atau Lokasi"
+          placeholderPendek="Cari NPR, Site"
           jumlahFilter={chip.length}
           onHapusFilter={hapusFilter}
         >
@@ -415,7 +523,7 @@ export function NprList() {
             {/* Tabel: layar lebar. Lebar kolom tetap supaya posisi kolom tidak
                 bergeser saat isi tabel berubah karena filter. */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[1000px] table-fixed text-[13px]">
+              <table className="w-full min-w-[1000px] table-fixed text-[14px]">
                 {/* Kolom berisi data pendek diberi lebar tetap; Customer/Site dan
                     Tindakan Terakhir berbagi sisa ruang. */}
                 <colgroup>
@@ -489,7 +597,9 @@ export function NprList() {
                     >
                       Pending
                     </KepalaUrut>
-                    <th className="px-4 py-2 font-medium">Tindakan Terakhir</th>
+                    <KepalaUrut kolom="tindakan" urut={urut} onUrut={gantiUrut}>
+                      Tindakan Terakhir
+                    </KepalaUrut>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -501,7 +611,13 @@ export function NprList() {
                     >
                       <td className="px-4 py-3">
                         <div className="font-semibold tabular-nums">
-                          {n.number}
+                          <TautanDetail
+                            page="npr-detail"
+                            id={n.id}
+                            className="hover:underline focus-visible:underline"
+                          >
+                            {n.number}
+                          </TautanDetail>
                         </div>
                         <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                           {n.ticket_number ?? "Tanpa TT"}
@@ -514,7 +630,7 @@ export function NprList() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <div>{n.remote_status}</div>
+                        <div>{labelJenis(n.remote_status)}</div>
                         <div className="text-xs text-muted-foreground">
                           {n.jarkom}
                         </div>
@@ -533,10 +649,22 @@ export function NprList() {
                       <td className="px-4 py-3 text-muted-foreground">
                         {(n.status !== "CLOSED" && n.pending_by) || "—"}
                       </td>
-                      <td className="px-4 py-3">
-                        <p className="line-clamp-2 text-muted-foreground">
+                      <td className="px-4 py-3" title={n.last_action}>
+                        <p className="line-clamp-1 text-muted-foreground">
                           {n.last_action}
                         </p>
+                        {/* Critique ulang F10: kapan terakhir disentuh dan oleh
+                            siapa (pertanyaan utama saat serah terima shift). */}
+                        {n.tindakan_terakhir_at && (
+                          <p
+                            data-testid="tindakan-terakhir"
+                            className="truncate text-xs text-muted-foreground"
+                          >
+                            {laluSingkat(n.tindakan_terakhir_at)}
+                            {n.tindakan_terakhir_oleh &&
+                              ` · ${n.tindakan_terakhir_oleh}`}
+                          </p>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -548,9 +676,10 @@ export function NprList() {
             <ul className="divide-y md:hidden">
               {hasil.map((n) => (
                 <li key={n.id}>
-                  <button
-                    onClick={() => go("npr-detail", n.id)}
-                    className="w-full px-4 py-3.5 text-left active:bg-muted/60"
+                  <TautanDetail
+                    page="npr-detail"
+                    id={n.id}
+                    className="block w-full px-4 py-3.5 text-left active:bg-muted/60"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-semibold tabular-nums">
@@ -569,7 +698,7 @@ export function NprList() {
                       )}
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      {n.site_id} · {n.remote_status} · {n.jarkom}
+                      {n.site_id} · {labelJenis(n.remote_status)} · {n.jarkom}
                     </div>
                     <div className="mt-2 flex items-baseline justify-between gap-2 text-xs">
                       <span className="text-muted-foreground">
@@ -579,7 +708,7 @@ export function NprList() {
                         {teksDurasi(n).teks}
                       </span>
                     </div>
-                  </button>
+                  </TautanDetail>
                 </li>
               ))}
             </ul>
@@ -631,17 +760,26 @@ export function NprList() {
           <EmptyState
             icon={Search}
             title="Tidak ada NPR yang cocok"
-            desc="Ubah kata kunci atau hapus filter."
+            desc={
+              jumlahLuar > 0
+                ? `Tidak ada NPR ${status === "AKTIF" ? "aktif" : `berstatus ${LABEL_STATUS[status]}`} yang cocok dengan "${cariTunda}". Ada ${jumlahLuar} NPR berstatus lain yang cocok.`
+                : "Ubah kata kunci atau hapus filter."
+            }
             action={
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setCari("");
-                  hapusFilter();
-                }}
-              >
-                Hapus Semua Filter
-              </Button>
+              jumlahLuar > 0 ? (
+                <Button onClick={() => ubah(setStatus)("semua")}>
+                  Cari di semua status
+                </Button>
+              ) : chip.length > 0 ? (
+                // Kata kunci tetap: yang dihapus hanya saringan (chip).
+                <Button variant="outline" onClick={hapusFilter}>
+                  Hapus Semua Filter
+                </Button>
+              ) : (
+                <Button variant="outline" onClick={() => setCari("")}>
+                  Hapus pencarian
+                </Button>
+              )
             }
           />
         ) : (
@@ -695,12 +833,30 @@ const Kosong = () => (
 export function NprBaru() {
   const { go, api, kirim, sibuk } = useApp();
   const formRef = useRef<HTMLFormElement>(null);
+  // Draf tersimpan (mis. sesi habis saat mengetik); lampiran tidak ada di form ini.
+  const [draf] = useState(() =>
+    bacaDraf<{ remote: string; jenis: string; mulai: string; notes: string }>(
+      "npr-baru",
+    ),
+  );
+  const drafSelesai = useRef(false);
   const [konfirmasiBatal, setKonfirmasiBatal] = useState(false);
   const master = useMuat<Master>("/api/master", api, 0);
   const remotes = master.data?.remotes ?? [];
-  const [remote, setRemote] = useState("");
-  const [jenis, setJenis] = useState("Remote Down");
+  const [remote, setRemote] = useState(draf?.remote ?? "");
+  const [jenis, setJenis] = useState(draf?.jenis ?? "Remote Down");
+  const remoteRef = useRef(remote);
+  const jenisRef = useRef(jenis);
+  useEffect(() => {
+    remoteRef.current = remote;
+    jenisRef.current = jenis;
+  }, [remote, jenis]);
   const site = remotes.find((r) => String(r.id) === remote);
+  // NPR aktif terbaru di site terpilih (F16), untuk tombol "Buka NPR/…".
+  const nprAktifSite =
+    site && (site.npr_aktif ?? 0) > 0 && site.npr_aktif_id
+      ? { id: site.npr_aktif_id, nomor: site.npr_aktif_number ?? "NPR" }
+      : null;
   const dataMaster = master.data;
   const namaCustomer = useCallback(
     (id: number) => dataMaster?.customers.find((c) => c.id === id)?.name ?? "",
@@ -736,6 +892,33 @@ export function NprBaru() {
     />
   );
 
+  // Simpan draf tiap detik selama form terbuka; kosong berarti draf dihapus.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (drafSelesai.current || !formRef.current) return;
+      const el = formRef.current.elements;
+      const baca = (n: string) => {
+        const x = el.namedItem(n);
+        return x instanceof HTMLInputElement || x instanceof HTMLTextAreaElement
+          ? x.value
+          : "";
+      };
+      const notes = baca("notes");
+      simpanDraf(
+        "npr-baru",
+        remoteRef.current || notes.trim()
+          ? {
+              remote: remoteRef.current,
+              jenis: jenisRef.current,
+              mulai: baca("started_at"),
+              notes,
+            }
+          : null,
+      );
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
   // Batal hanya minta konfirmasi bila sudah ada isian yang akan hilang.
   function batal() {
     const catatan = formRef.current?.elements.namedItem("notes");
@@ -761,7 +944,11 @@ export function NprBaru() {
       },
       "NPR berhasil dibuat.",
     );
-    if (hasil) go(hasil.id ? "npr-detail" : "npr", hasil.id);
+    if (hasil) {
+      drafSelesai.current = true;
+      simpanDraf("npr-baru", null);
+      go(hasil.id ? "npr-detail" : "npr", hasil.id);
+    }
   }
 
   return (
@@ -796,7 +983,10 @@ export function NprBaru() {
               </div>
               <div>
                 <dt className="text-xs font-medium text-muted-foreground">
-                  Jarkom
+                  Jarkom{" "}
+                  <span className="font-normal">
+                    (Jenis jaringan: VSAT atau M2M)
+                  </span>
                 </dt>
                 <dd className="mt-0.5 font-semibold" aria-label="Jarkom">
                   {site?.jarkom ?? <Kosong />}
@@ -857,17 +1047,13 @@ export function NprBaru() {
           >
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
               <div>
-                <FieldLabel>Jenis Gangguan</FieldLabel>
+                <FieldLabel>Kondisi Remote</FieldLabel>
                 <Select value={jenis} onValueChange={setJenis}>
-                  <SelectTrigger aria-label="Jenis Gangguan">
+                  <SelectTrigger aria-label="Kondisi Remote">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {JENIS_GANGGUAN.map((j) => (
-                      <SelectItem key={j} value={j}>
-                        {j}
-                      </SelectItem>
-                    ))}
+                    <IsiKondisiRemote />
                   </SelectContent>
                 </Select>
               </div>
@@ -876,7 +1062,7 @@ export function NprBaru() {
                 <WaktuInput
                   label="Mulai Gangguan"
                   name="started_at"
-                  defaultValue={sekarangWib()}
+                  defaultValue={draf?.mulai || sekarangWib()}
                   required
                 />
               </div>
@@ -885,6 +1071,7 @@ export function NprBaru() {
               <FieldLabel>Catatan Awal</FieldLabel>
               <Textarea
                 name="notes"
+                defaultValue={draf?.notes ?? ""}
                 rows={4}
                 required
                 maxLength={BATAS.catatan}
@@ -893,28 +1080,56 @@ export function NprBaru() {
             </label>
           </BagianForm>
 
-          <div className="flex flex-col-reverse gap-3 bg-muted/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <p className="text-xs text-muted-foreground">
-              {site
-                ? "Nomor NPR dibuat otomatis saat disimpan."
-                : "Pilih site terlebih dahulu untuk menyimpan."}
-            </p>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                className="flex-1 bg-white sm:flex-none"
-                onClick={batal}
-              >
-                Batal
-              </Button>
-              <Button
-                type="submit"
-                className="flex-1 sm:flex-none"
-                disabled={!site || sibuk}
-              >
-                {sibuk ? "Menyimpan…" : "Simpan NPR"}
-              </Button>
+          <div className="space-y-3 bg-muted/30 px-4 py-3 sm:px-5">
+            <GalatForm />
+            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="min-w-0 text-xs text-muted-foreground">
+                {!site
+                  ? "Pilih site terlebih dahulu untuk menyimpan."
+                  : nprAktifSite
+                    ? "Biasanya cukup menambah tindakan di NPR yang masih aktif."
+                    : "Nomor NPR dibuat otomatis saat disimpan."}
+              </p>
+              {/* Tombol tidak turun baris di layar ≥640 px; keterangan di kiri
+                  yang menyempit. */}
+              <div className="flex flex-wrap gap-2 sm:shrink-0 sm:flex-nowrap">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="flex-1 bg-white sm:flex-none"
+                  onClick={batal}
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="submit"
+                  variant={nprAktifSite ? "outline" : "default"}
+                  className={cn(
+                    "flex-1 sm:flex-none",
+                    nprAktifSite && "bg-white",
+                  )}
+                  disabled={!site || sibuk}
+                >
+                  {sibuk
+                    ? "Menyimpan…"
+                    : nprAktifSite
+                      ? "Tetap buat NPR baru"
+                      : "Simpan NPR"}
+                </Button>
+                {/* Critique ulang F16: site dengan NPR aktif biasanya cukup
+                    ditindaklanjuti di NPR itu, jadi membukanya menjadi tombol
+                    utama (paling kanan); membuat NPR baru tetap boleh sebagai
+                    pilihan kedua. */}
+                {nprAktifSite && (
+                  <Button
+                    type="button"
+                    className="flex-1 sm:flex-none"
+                    onClick={() => go("npr-detail", nprAktifSite.id)}
+                  >
+                    Buka {nprAktifSite.nomor}
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -951,7 +1166,14 @@ export function NprBaru() {
             <Button variant="outline" onClick={() => setKonfirmasiBatal(false)}>
               Lanjut Mengisi
             </Button>
-            <Button variant="destructive" onClick={() => go("npr")}>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                drafSelesai.current = true;
+                simpanDraf("npr-baru", null);
+                go("npr");
+              }}
+            >
               Buang Isian
             </Button>
           </DialogFooter>
@@ -1069,29 +1291,99 @@ function PilihPending({ awal, jenis }: { awal: string; jenis: Jenis }) {
 }
 
 export function NprDetail() {
-  const { param, api, versi, kirim, sibuk, user, galat } = useApp();
-  const { data, error } = useMuat<DataNprDetail>(
+  const { go, param, api, versi, kirim, sibuk, user, galat, setNamaDetail } =
+    useApp();
+  // `segar` dinaikkan saat pengguna memilih menampilkan tindakan baru (F4).
+  const [segar, setSegar] = useState(0);
+  const { data, error, muatUlang } = useMuat<DataNprDetail>(
     `/api/nprs/${param}`,
     api,
-    versi,
+    versi + segar,
   );
-  const [jenis, setJenis] = useState<Jenis>("Problem");
+  // Critique ulang F4: detail NPR tidak dimuat ulang otomatis (isian form bisa
+  // terhapus), tetapi riwayatnya diperiksa di latar tiap 60 detik dan saat tab
+  // aktif lagi. Bila ada tindakan baru (mis. dari rekan), muncul pemberitahuan;
+  // data baru baru dipakai setelah pengguna memilih "Tampilkan".
+  // Critique ulang F5: judul tab dan breadcrumb memakai nomor NPR dan site.
+  const nomorNpr = data?.npr.number;
+  const siteNpr = data?.npr.site_id;
+  useEffect(() => {
+    if (param !== undefined && nomorNpr)
+      setNamaDetail({
+        param,
+        tab: `${nomorNpr} · ${siteNpr}`,
+        jejak: nomorNpr,
+      });
+  }, [param, nomorNpr, siteNpr, setNamaDetail]);
+  const [diServer, setDiServer] = useState<{
+    jumlah: number;
+    oleh: string;
+    jenis: string;
+    waktu: string;
+  } | null>(null);
+  useEffect(() => {
+    let aktif = true;
+    const periksa = () => {
+      if (document.visibilityState !== "visible") return;
+      api<DataNprDetail>(`/api/nprs/${param}`)
+        .then((d) => {
+          const akhir = d.actions[d.actions.length - 1];
+          if (aktif && akhir)
+            setDiServer({
+              jumlah: d.actions.length,
+              oleh: akhir.created_by,
+              jenis: akhir.kind,
+              waktu: akhir.occurred_at,
+            });
+        })
+        .catch(() => {});
+    };
+    const timer = setInterval(periksa, 60_000);
+    document.addEventListener("visibilitychange", periksa);
+    return () => {
+      aktif = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", periksa);
+    };
+  }, [param, api]);
+  // Draf form tindakan per NPR: jenis tindakan dan catatan (lampiran tidak ikut).
+  const kunciDraf = `tindakan:${param}`;
+  const [draf] = useState(() =>
+    bacaDraf<{ jenis: Jenis; notes: string }>(kunciDraf),
+  );
+  const [jenis, setJenis] = useState<Jenis>(draf?.jenis ?? "Problem");
+  const [catatanAwal, setCatatanAwal] = useState(draf?.notes ?? "");
   const [konfirmasiTutup, setKonfirmasiTutup] = useState<{
     form: HTMLFormElement;
     online: string;
   } | null>(null);
+  // Galat waktu dari pemeriksaan sebelum kirim (critique ulang F6).
+  const [galatWaktu, setGalatWaktu] = useState<{
+    tindakan?: string;
+    online?: string;
+  }>({});
 
   if (!data || data.npr.id !== param) {
-    return (
-      <p
-        className={cn(
-          "text-sm",
-          error ? "text-rose-700" : "text-muted-foreground",
-        )}
-      >
-        {error || "Memuat NPR…"}
-      </p>
-    );
+    // F21: NPR gagal dimuat atau tidak ditemukan. Tampilkan pesan dari server
+    // beserta jalan keluar, bukan hanya teks merah.
+    if (error)
+      return (
+        <div className="rounded-md border bg-card">
+          <EmptyState
+            icon={FileWarning}
+            title={error}
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button variant="outline" onClick={muatUlang}>
+                  Coba lagi
+                </Button>
+                <Button onClick={() => go("npr")}>Kembali ke daftar NPR</Button>
+              </div>
+            }
+          />
+        </div>
+      );
+    return <p className="text-sm text-muted-foreground">Memuat NPR…</p>;
   }
   const { npr: n, remote: r, ticket: t, actions } = data;
   const tersedia: Jenis[] = [
@@ -1143,9 +1435,31 @@ export function NprDetail() {
   function ajukan(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
-    if (jenisAktif !== "Close") return void simpan(form);
     const f = new FormData(form);
     const online = String(f.get("online_at") ?? "");
+    // Critique ulang F6: waktu diperiksa sebelum dikirim, dan untuk Close
+    // sebelum dialog konfirmasi dibuka (dulu server baru menolak sesudahnya).
+    const terakhir = actions.reduce<string | undefined>(
+      (m, a) => (!m || a.occurred_at > m ? a.occurred_at : m),
+      undefined,
+    );
+    const salah = cekWaktuForm({
+      mulai: n.started_at,
+      terakhir,
+      tindakan: String(f.get("occurred_at") ?? ""),
+      online: jenisAktif === "Close" ? online : undefined,
+      namaTindakan: "Waktu tindakan",
+    });
+    setGalatWaktu(salah);
+    if (salah.tindakan || salah.online) {
+      form
+        .querySelector<HTMLElement>(
+          `[aria-label="Jam ${salah.tindakan ? "waktu tindakan" : "kembali online"}"]`,
+        )
+        ?.focus();
+      return;
+    }
+    if (jenisAktif !== "Close") return void simpan(form);
     if (!online) return;
     setKonfirmasiTutup({ form, online: keIso(online) });
   }
@@ -1181,7 +1495,11 @@ export function NprDetail() {
         ? "TT berhasil dibuat. PDF dapat diunduh di atas."
         : "Tindakan berhasil disimpan.",
     );
-    if (hasil) setJenis("Problem");
+    if (hasil) {
+      setJenis("Problem");
+      setCatatanAwal("");
+      simpanDraf(kunciDraf, null);
+    }
   }
 
   const pembuatan = actions[0];
@@ -1203,12 +1521,41 @@ export function NprDetail() {
         }
       />
 
+      {diServer && diServer.jumlah > actions.length && (
+        <div
+          role="status"
+          data-testid="tindakan-baru"
+          className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900"
+        >
+          <span>
+            Ada {diServer.jumlah - actions.length} tindakan baru di NPR ini:{" "}
+            <span className="font-semibold">{labelJenis(diServer.jenis)}</span>{" "}
+            oleh {diServer.oleh}, {waktu(diServer.waktu)}.
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            className="bg-white"
+            onClick={() => {
+              // Catatan yang sedang diketik tetap ada setelah form dimuat ulang.
+              const isian = document.querySelector<HTMLTextAreaElement>(
+                "main form textarea[name=notes]",
+              );
+              if (isian) setCatatanAwal(isian.value);
+              setSegar((s) => s + 1);
+            }}
+          >
+            Tampilkan
+          </Button>
+        </div>
+      )}
+
       {/* Ringkasan: fakta utama NPR dalam sel berlabel (pola sama dengan
           strip Ringkasan di Dashboard dan kolom tabel NPR). */}
       <dl className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-border sm:grid-cols-3 xl:grid-cols-6">
         {[
           ["Customer", n.customer_name, `Site ${n.site_id}`],
-          ["Gangguan", n.remote_status, n.jarkom],
+          ["Gangguan", labelJenis(n.remote_status), n.jarkom],
           ["Mulai", waktu(n.started_at), "WIB"],
           n.online_at
             ? [
@@ -1216,7 +1563,14 @@ export function NprDetail() {
                 waktu(n.online_at),
                 `Selesai dalam ${lama(n.started_at, n.online_at)}`,
               ]
-            : ["Durasi", lama(n.started_at), "Masih berjalan"],
+            : [
+                "Durasi",
+                lama(n.started_at),
+                "Masih berjalan",
+                // F29: warna sama dengan daftar NPR dan Dashboard (≥24 jam),
+                // hanya untuk NPR yang belum Closed.
+                n.status === "CLOSED" ? "" : warnaDurasi(n.started_at),
+              ],
           // NPR Closed tidak lagi menunggu siapa pun (sama dengan daftar NPR).
           n.status === "CLOSED"
             ? ["Pending", "—", "NPR sudah ditutup"]
@@ -1232,12 +1586,17 @@ export function NprDetail() {
             n.created_by || "—",
             waktu(pembuatan?.occurred_at ?? n.started_at),
           ],
-        ].map(([label, nilai, ket]) => (
+        ].map(([label, nilai, ket, warna]) => (
           <div key={label} className="min-w-0 bg-card px-4 py-3">
             <dt className="text-xs font-medium text-muted-foreground">
               {label}
             </dt>
-            <dd className="mt-1 break-words text-sm font-semibold leading-snug tabular-nums">
+            <dd
+              className={cn(
+                "mt-1 break-words text-sm font-semibold leading-snug tabular-nums",
+                warna,
+              )}
+            >
               {nilai}
             </dd>
             <dd className="mt-0.5 break-words text-xs text-muted-foreground">
@@ -1269,7 +1628,9 @@ export function NprDetail() {
                     )}
                   />
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                    <span className="text-sm font-semibold">{a.kind}</span>
+                    <span className="text-sm font-semibold">
+                      {labelJenis(a.kind)}
+                    </span>
                     <span className="text-xs text-muted-foreground">
                       {waktu(a.occurred_at)} oleh {a.created_by}
                     </span>
@@ -1281,7 +1642,7 @@ export function NprDetail() {
                     {/* Satu teks, supaya jarak di kiri dan kanan titik sama
                         (jarak flex hanya untuk tombol lampiran). */}
                     <span>
-                      {a.remote_status}
+                      {labelJenis(a.remote_status)}
                       {a.pending_by && ` · Pending ${a.pending_by}`}
                     </span>
                     {a.attachment_name && (
@@ -1303,6 +1664,16 @@ export function NprDetail() {
               <form
                 className="space-y-4"
                 onSubmit={ajukan}
+                onInput={(e) => {
+                  const t = e.target;
+                  if (t instanceof HTMLTextAreaElement && t.name === "notes")
+                    simpanDraf(
+                      kunciDraf,
+                      t.value.trim()
+                        ? { jenis: jenisAktif, notes: t.value }
+                        : null,
+                    );
+                }}
                 key={`${n.id}-${actions.length}`}
               >
                 <div>
@@ -1311,7 +1682,14 @@ export function NprDetail() {
                     aria-label="Tindakan"
                     type="single"
                     value={jenisAktif}
-                    onValueChange={(v) => v && setJenis(v as Jenis)}
+                    onValueChange={(v) => {
+                      if (!v) return;
+                      setJenis(v as Jenis);
+                      setGalatWaktu({});
+                      const lama = bacaDraf<{ notes: string }>(kunciDraf);
+                      if (lama?.notes)
+                        simpanDraf(kunciDraf, { jenis: v, notes: lama.notes });
+                    }}
                     className="flex flex-wrap justify-start gap-1 rounded-md border p-0.5"
                   >
                     {tersedia.map((j) => (
@@ -1335,20 +1713,16 @@ export function NprDetail() {
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
                   {jenisAktif !== "Close" && (
                     <div>
-                      <FieldLabel>Status Remote</FieldLabel>
+                      <FieldLabel>Kondisi Remote</FieldLabel>
                       <Select
                         name="remote_status"
                         defaultValue={n.remote_status}
                       >
-                        <SelectTrigger aria-label="Status Remote">
+                        <SelectTrigger aria-label="Kondisi Remote">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {JENIS_GANGGUAN.map((j) => (
-                            <SelectItem key={j} value={j}>
-                              {j}
-                            </SelectItem>
-                          ))}
+                          <IsiKondisiRemote />
                         </SelectContent>
                       </Select>
                     </div>
@@ -1366,6 +1740,10 @@ export function NprDetail() {
                       name="occurred_at"
                       defaultValue={sekarangWib()}
                       required
+                      galat={galatWaktu.tindakan}
+                      onUbah={() =>
+                        setGalatWaktu((g) => ({ ...g, tindakan: undefined }))
+                      }
                     />
                   </div>
                   {jenisAktif === "Eskalasi Service" && (
@@ -1403,6 +1781,10 @@ export function NprDetail() {
                         label="Kembali Online"
                         name="online_at"
                         required
+                        galat={galatWaktu.online}
+                        onUbah={() =>
+                          setGalatWaktu((g) => ({ ...g, online: undefined }))
+                        }
                       />
                     </div>
                   )}
@@ -1418,6 +1800,7 @@ export function NprDetail() {
                   <Textarea
                     name="notes"
                     rows={3}
+                    defaultValue={catatanAwal}
                     required
                     maxLength={BATAS.catatan}
                   />
@@ -1445,6 +1828,7 @@ export function NprDetail() {
                       : "NPR tanpa TT dapat ditutup setelah kondisi lokasi dipastikan normal."}
                   </p>
                 )}
+                <GalatForm />
                 <div className="flex justify-end border-t pt-4">
                   <Button type="submit" disabled={closeTerkunci || sibuk}>
                     {sibuk
@@ -1491,9 +1875,7 @@ export function NprDetail() {
                   [
                     "Report",
                     t.report || (
-                      <span className="text-amber-700">
-                        Menunggu Report Teknisi
-                      </span>
+                      <Penanda nada="amber">Menunggu Report Teknisi</Penanda>
                     ),
                   ],
                 ]}

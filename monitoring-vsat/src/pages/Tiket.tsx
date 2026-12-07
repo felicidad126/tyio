@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -18,8 +18,11 @@ import {
   EmptyState,
   FieldLabel,
   PageHeader,
+  Penanda,
   StatusBadge,
+  lama,
   waktu,
+  warnaDurasi,
 } from "@/components/npr";
 import {
   BarisRingkasan,
@@ -28,11 +31,13 @@ import {
   labelRentang,
   tanggalWib,
   urutkan,
-  useUrut,
+  useUrutAlamat,
   type Chip,
   type Urut,
+  TautanDetail,
 } from "@/components/tabel";
 import { TanggalInput } from "@/components/tanggal";
+import { useHalamanAlamat, useNilaiAlamat } from "@/lib/alamat";
 import { useApp } from "@/lib/app";
 import type { TicketRow } from "@/lib/tipe";
 import { pdfTicket } from "@/pdf";
@@ -122,47 +127,69 @@ function nilaiUrut(n: Baris, kolom: Kolom): string | number {
 
 export function TroubleTicket() {
   const { go, api, versi, user, galat } = useApp();
-  const [cari, setCari] = useState("");
-  const [instruksi, setInstruksi] = useState("semua");
-  const [report, setReport] = useState("semua");
-  const [status, setStatus] = useState("semua");
-  const [dari, setDari] = useState("");
-  const [sampai, setSampai] = useState("");
-  const [urut, gantiUrut, setUrut] = useUrut<Kolom>(
+  // Cari, filter, urutan, dan halaman tersimpan di alamat (/tt?status=…).
+  const [cari, setCari] = useNilaiAlamat("q");
+  const [instruksi, setInstruksi] = useNilaiAlamat("instruksi", "semua");
+  const [report, setReport] = useNilaiAlamat("report", "semua", [
+    "semua",
+    ...Object.keys(LABEL_REPORT),
+  ]);
+  // Critique ulang F41: daftar TT dibuka dengan saringan Aktif (NPR belum
+  // Closed), sama dengan daftar NPR (7.3). "Semua status" ditulis di alamat
+  // (?status=semua) supaya Back dan F5 tidak mengembalikannya ke Aktif.
+  const [status, setStatus] = useNilaiAlamat("status", "AKTIF", [
+    "semua",
+    ...Object.keys(LABEL_STATUS),
+  ]);
+  const [dari, setDari] = useNilaiAlamat("dari");
+  const [sampai, setSampai] = useNilaiAlamat("sampai");
+  const [urut, gantiUrut, setUrut] = useUrutAlamat<Kolom>(
     { kolom: "nomor", arah: "turun" },
     ["nomor", "dibuat"],
+    ["nomor", "site", "instruksi", "dibuat", "report", "status"],
   );
-  const [per, setPer] = useState("25");
-  const [halaman, setHalaman] = useState(1);
+  const [per, setPer] = useNilaiAlamat("per", "25", ["10", "25", "50"]);
+  const [halaman, setHalaman] = useHalamanAlamat();
   // Semua TT (maks. 500 terbaru) diambil sekali; cari, filter, dan urut di browser.
-  const data = useMuat<{ rows: TicketRow[] }>("/api/tickets", api, versi);
+  const data = useMuat<{ rows: TicketRow[] }>(
+    "/api/tickets",
+    api,
+    versi,
+    60_000,
+  );
 
-  const hasil = useMemo(() => {
+  const { hasil, jumlahLuar } = useMemo(() => {
     const semua = (data.data?.rows ?? []).map(keBaris);
     const q = cari.toLowerCase();
-    return urutkan(
-      semua.filter((n) => {
-        const r = n;
-        const t = n.ticket;
-        const tgl = tanggalWib(t.created_at);
-        return (
-          `${t.number} ${n.number} ${r.site_id} ${r.location} ${r.customer_name} ${t.technician}`
-            .toLowerCase()
-            .includes(q) &&
-          (instruksi === "semua" || t.instruction === instruksi) &&
-          (report === "semua" || (report === "sudah") === !!t.report) &&
-          (status === "semua" ||
-            (status === "AKTIF"
-              ? n.status !== "CLOSED"
-              : n.status === status)) &&
-          (!dari || tgl >= dari) &&
-          (!sampai || tgl <= sampai)
-        );
-      }),
+    const lolos = (n: Baris, pakaiStatus: boolean) => {
+      const r = n;
+      const t = n.ticket;
+      const tgl = tanggalWib(t.created_at);
+      return (
+        `${t.number} ${n.number} ${r.site_id} ${r.location} ${r.customer_name} ${t.technician}`
+          .toLowerCase()
+          .includes(q) &&
+        (instruksi === "semua" || t.instruction === instruksi) &&
+        (report === "semua" || (report === "sudah") === !!t.report) &&
+        (!pakaiStatus ||
+          status === "semua" ||
+          (status === "AKTIF" ? n.status !== "CLOSED" : n.status === status)) &&
+        (!dari || tgl >= dari) &&
+        (!sampai || tgl <= sampai)
+      );
+    };
+    const hasil = urutkan(
+      semua.filter((n) => lolos(n, true)),
       (n) => nilaiUrut(n, urut.kolom),
       urut.arah,
       (a, b) => b.ticket.number.localeCompare(a.ticket.number),
     );
+    // TT yang cocok dengan kata kunci tetapi tersaring status (pelajaran F1).
+    const jumlahLuar =
+      q && status !== "semua"
+        ? semua.filter((n) => lolos(n, false)).length - hasil.length
+        : 0;
+    return { hasil, jumlahLuar };
   }, [data.data, cari, instruksi, report, status, dari, sampai, urut]);
 
   const chip = [
@@ -175,7 +202,8 @@ export function TroubleTicket() {
       hapus: () => setReport("semua"),
     },
     status !== "semua" && {
-      label: `Status NPR: ${LABEL_STATUS[status]}`,
+      // Chip Aktif dipendekkan supaya muat utuh di HP (sama dengan daftar NPR).
+      label: `Status NPR: ${status === "AKTIF" ? "Aktif" : LABEL_STATUS[status]}`,
       hapus: () => setStatus("semua"),
     },
     (dari || sampai) && {
@@ -209,6 +237,9 @@ export function TroubleTicket() {
       <PageHeader
         title="Trouble Ticket"
         desc="TT dibuat dari tindakan Eskalasi Service pada NPR."
+        diperbarui={data.diperbarui}
+        gagal={data.gagal}
+        onMuatUlang={data.muatUlang}
       />
 
       <div className="rounded-md border bg-card">
@@ -216,6 +247,7 @@ export function TroubleTicket() {
           cari={cari}
           onCari={setCari}
           placeholder="Cari TT, NPR, Site, atau Teknisi"
+          placeholderPendek="Cari TT, Site"
           jumlahFilter={chip.length}
           onHapusFilter={hapusFilter}
         >
@@ -336,13 +368,13 @@ export function TroubleTicket() {
             {/* Tabel: layar lebar. Lebar kolom tetap supaya posisi kolom tidak
                 bergeser saat filter berubah. Klik baris membuka NPR-nya. */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[920px] table-fixed text-[13px]">
+              <table className="w-full min-w-[920px] table-fixed text-[14px]">
                 <colgroup>
                   <col className="w-[160px]" />
                   <col />
                   <col className="w-[150px]" />
                   <col className="w-[160px]" />
-                  <col className="w-[160px]" />
+                  <col className="w-[180px]" />
                   <col className="w-[125px]" />
                   <col className="w-[56px]" />
                 </colgroup>
@@ -387,7 +419,13 @@ export function TroubleTicket() {
                       >
                         <td className="px-4 py-3">
                           <div className="font-semibold tabular-nums">
-                            {t.number}
+                            <TautanDetail
+                              page="npr-detail"
+                              id={n.id}
+                              className="hover:underline focus-visible:underline"
+                            >
+                              {t.number}
+                            </TautanDetail>
                           </div>
                           <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                             {n.number}
@@ -412,9 +450,22 @@ export function TroubleTicket() {
                               </div>
                             </>
                           ) : (
-                            <span className="text-amber-700">
-                              Menunggu Report
-                            </span>
+                            <>
+                              <div>
+                                <Penanda nada="amber">Menunggu Report</Penanda>
+                              </div>
+                              {/* Lama menunggu sejak TT dibuat; warna umur sama seperti durasi NPR. */}
+                              <div
+                                data-testid="sejak"
+                                className={cn(
+                                  "pl-4 text-xs tabular-nums",
+                                  warnaDurasi(t.created_at) ||
+                                    "text-muted-foreground",
+                                )}
+                              >
+                                sejak {lama(t.created_at)}
+                              </div>
+                            </>
                           )}
                         </td>
                         <td className="px-4 py-3">
@@ -449,8 +500,9 @@ export function TroubleTicket() {
                 const t = n.ticket;
                 return (
                   <li key={n.id} className="flex items-start">
-                    <button
-                      onClick={() => go("npr-detail", n.id)}
+                    <TautanDetail
+                      page="npr-detail"
+                      id={n.id}
                       className="min-w-0 flex-1 py-3.5 pl-4 pr-2 text-left active:bg-muted/60"
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -473,11 +525,24 @@ export function TroubleTicket() {
                             : "font-medium text-amber-700",
                         )}
                       >
-                        {t.report
-                          ? `Report diterima · ${t.technician}`
-                          : "Menunggu Report"}
+                        {t.report ? (
+                          `Report diterima · ${t.technician}`
+                        ) : (
+                          <>
+                            <Penanda nada="amber">Menunggu Report</Penanda> ·{" "}
+                            <span
+                              data-testid="sejak"
+                              className={cn(
+                                "tabular-nums",
+                                warnaDurasi(t.created_at),
+                              )}
+                            >
+                              sejak {lama(t.created_at)}
+                            </span>
+                          </>
+                        )}
                       </div>
-                    </button>
+                    </TautanDetail>
                     <Button
                       variant="ghost"
                       size="icon"
@@ -539,17 +604,26 @@ export function TroubleTicket() {
           <EmptyState
             icon={Search}
             title="Tidak ada TT yang cocok"
-            desc="Ubah kata kunci atau hapus filter."
+            desc={
+              jumlahLuar > 0
+                ? `Tidak ada TT dengan NPR ${status === "AKTIF" ? "aktif" : `berstatus ${LABEL_STATUS[status]}`} yang cocok dengan "${cari}". Ada ${jumlahLuar} TT lain yang cocok.`
+                : "Ubah kata kunci atau hapus filter."
+            }
             action={
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setCari("");
-                  hapusFilter();
-                }}
-              >
-                Hapus Semua Filter
-              </Button>
+              jumlahLuar > 0 ? (
+                <Button onClick={() => setStatus("semua")}>
+                  Cari di semua status
+                </Button>
+              ) : chip.length > 0 ? (
+                // Kata kunci tetap: yang dihapus hanya saringan (chip).
+                <Button variant="outline" onClick={hapusFilter}>
+                  Hapus Semua Filter
+                </Button>
+              ) : (
+                <Button variant="outline" onClick={() => setCari("")}>
+                  Hapus pencarian
+                </Button>
+              )
             }
           />
         ) : (

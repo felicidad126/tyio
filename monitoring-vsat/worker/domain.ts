@@ -100,6 +100,29 @@ async function row<T>(db: DB, sql: string, ...args: (string | number)[]) {
     .bind(...args)
     .first<T>();
 }
+// Isian remote yang boleh diisi saat dibuat dan diubah. Site ID dan customer
+// pemilik hanya diisi saat dibuat (K-6): riwayat NPR dan SLA melekat padanya.
+function isianRemote(b: Record<string, unknown>) {
+  const jarkom = text(b, "jarkom", 8);
+  if (!["VSAT", "M2M"].includes(jarkom))
+    return fail("Jarkom harus VSAT atau M2M.");
+  const ip = text(b, "ip_lan", BATAS.ipLan);
+  if (
+    !/^(\d{1,3}\.){3}\d{1,3}$/.test(ip) ||
+    ip.split(".").some((v) => Number(v) > 255)
+  )
+    return fail("IP LAN tidak valid.");
+  return {
+    location: text(b, "location", BATAS.lokasiAtm),
+    address: text(b, "address", BATAS.alamat),
+    city: text(b, "city", BATAS.kota),
+    province: text(b, "province", BATAS.provinsi),
+    jarkom,
+    ip,
+    pic_name: text(b, "pic_name", BATAS.namaPic),
+    pic_phone: text(b, "pic_phone", BATAS.teleponPic),
+  };
+}
 type Npr = {
   id: number;
   remote_id: number;
@@ -143,30 +166,62 @@ export async function domain(request: Request, env: Env, user: Pengguna) {
       .run();
     return { ok: true, id: r.meta.last_row_id };
   }
+  // Ubah customer: hanya nama. Kode customer dikunci karena menjadi awalan
+  // Site ID yang sudah ada; bila dikirim, diabaikan.
+  const ubahCustomer = path.match(/^\/api\/customers\/(\d+)$/);
+  if (ubahCustomer) {
+    const id = num(ubahCustomer[1]);
+    if (!(await row(db, "SELECT id FROM customers WHERE id=?", id)))
+      throw new ApiError("Customer tidak ditemukan.", 404);
+    await db
+      .prepare("UPDATE customers SET name=? WHERE id=?")
+      .bind(text(b, "name", BATAS.namaCustomer), id)
+      .run();
+    return { ok: true };
+  }
+  // Ubah remote: lokasi, alamat, Jarkom, IP LAN, dan PIC. Site ID dan
+  // customer pemilik dikunci; bila dikirim, diabaikan.
+  const ubahRemote = path.match(/^\/api\/remotes\/(\d+)$/);
+  if (ubahRemote) {
+    const id = num(ubahRemote[1]);
+    if (!(await row(db, "SELECT id FROM remotes WHERE id=?", id)))
+      throw new ApiError("Remote tidak ditemukan.", 404);
+    const r = isianRemote(b);
+    await db
+      .prepare(
+        "UPDATE remotes SET location=?,address=?,city=?,province=?,jarkom=?,ip_lan=?,pic_name=?,pic_phone=? WHERE id=?",
+      )
+      .bind(
+        r.location,
+        r.address,
+        r.city,
+        r.province,
+        r.jarkom,
+        r.ip,
+        r.pic_name,
+        r.pic_phone,
+        id,
+      )
+      .run();
+    return { ok: true };
+  }
   if (path === "/api/remotes") {
     const customer = num(b.customer_id);
     if (!(await row(db, "SELECT id FROM customers WHERE id=?", customer)))
       return fail("Customer tidak ditemukan.");
-    const jarkom = text(b, "jarkom", 8);
-    if (!["VSAT", "M2M"].includes(jarkom))
-      return fail("Jarkom harus VSAT atau M2M.");
-    const ip = text(b, "ip_lan", BATAS.ipLan);
-    if (
-      !/^(\d{1,3}\.){3}\d{1,3}$/.test(ip) ||
-      ip.split(".").some((v) => Number(v) > 255)
-    )
-      return fail("IP LAN tidak valid.");
+    const r0 = isianRemote(b);
+    const site = text(b, "site_id", BATAS.siteId);
     const vals = [
       customer,
-      text(b, "site_id", BATAS.siteId),
-      text(b, "location", BATAS.lokasiAtm),
-      text(b, "address", BATAS.alamat),
-      text(b, "city", BATAS.kota),
-      text(b, "province", BATAS.provinsi),
-      jarkom,
-      ip,
-      text(b, "pic_name", BATAS.namaPic),
-      text(b, "pic_phone", BATAS.teleponPic),
+      site,
+      r0.location,
+      r0.address,
+      r0.city,
+      r0.province,
+      r0.jarkom,
+      r0.ip,
+      r0.pic_name,
+      r0.pic_phone,
     ];
     const r = await db
       .prepare(

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   Popover,
   PopoverAnchor,
@@ -316,46 +316,73 @@ export function WaktuInput({
   name,
   defaultValue = "",
   required,
+  galat,
+  onUbah,
 }: {
   label: string;
   /** Nama isian form. Nilai terkirim: "YYYY-MM-DDTHH:MM" (WIB), kosong jika belum lengkap. */
   name?: string;
   defaultValue?: string;
   required?: boolean;
+  /** Pesan galat dari pemeriksaan form (mis. rentang waktu), tampil di bawah isian. */
+  galat?: string;
+  /** Dipanggil saat tanggal atau jam diubah, mis. untuk menghapus `galat`. */
+  onUbah?: () => void;
 }) {
+  const idGalat = useId();
   const [tanggal, setTanggal] = useState(defaultValue.slice(0, 10));
   const [jam, setJam] = useState(defaultValue.slice(11, 16));
   const salahJam = jam.length === 5 && !/^([01]\d|2[0-3]):[0-5]\d$/.test(jam);
   const lengkap =
     tanggal && /^([01]\d|2[0-3]):[0-5]\d$/.test(jam) ? `${tanggal}T${jam}` : "";
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_72px] items-start gap-2">
-      {name && <input type="hidden" name={name} value={lengkap} />}
-      <TanggalInput
-        label={`Tanggal ${label.toLowerCase()}`}
-        value={tanggal}
-        onChange={setTanggal}
-        required={required}
-      />
-      <div>
-        <input
-          value={jam}
-          onChange={(e) => setJam(rapikanJam(e.target.value))}
-          inputMode="numeric"
-          placeholder="hh:mm"
+    // data-isian: pesan validasi (lib/validasi.ts) tampil di bawah tanggal dan jam.
+    <div data-isian="">
+      <div className="grid grid-cols-[minmax(0,1fr)_72px] items-start gap-2">
+        {name && <input type="hidden" name={name} value={lengkap} />}
+        <TanggalInput
+          label={`Tanggal ${label.toLowerCase()}`}
+          value={tanggal}
+          onChange={(v) => {
+            setTanggal(v);
+            onUbah?.();
+          }}
           required={required}
-          pattern="([01]\d|2[0-3]):[0-5]\d"
-          aria-label={`Jam ${label.toLowerCase()}`}
-          aria-invalid={salahJam}
-          className={cn(
-            "h-9 w-full rounded-md border border-input bg-white px-2 text-center text-sm tabular-nums shadow-sm outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-ring",
-            salahJam && "border-rose-500 focus:ring-rose-500",
-          )}
         />
-        {salahJam && (
-          <p className="mt-1 text-xs text-rose-700">Jam 00:00–23:59</p>
-        )}
+        <div>
+          <input
+            value={jam}
+            onChange={(e) => {
+              setJam(rapikanJam(e.target.value));
+              onUbah?.();
+            }}
+            inputMode="numeric"
+            placeholder="hh:mm"
+            required={required}
+            pattern="([01]\d|2[0-3]):[0-5]\d"
+            title="Jam 00:00–23:59"
+            aria-label={`Jam ${label.toLowerCase()}`}
+            aria-invalid={salahJam || !!galat}
+            aria-describedby={galat ? idGalat : undefined}
+            className={cn(
+              "h-9 w-full rounded-md border border-input bg-white px-2 text-center text-sm tabular-nums shadow-sm outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-ring",
+              (salahJam || galat) && "border-rose-500 focus:ring-rose-500",
+            )}
+          />
+          {salahJam && (
+            <p className="mt-1 text-xs text-rose-700">Jam 00:00–23:59</p>
+          )}
+        </div>
       </div>
+      {galat && (
+        <p
+          id={idGalat}
+          data-testid="galat-waktu"
+          className="mt-1 text-xs text-rose-700"
+        >
+          {galat}
+        </p>
+      )}
     </div>
   );
 }

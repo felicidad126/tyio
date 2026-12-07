@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
   FileDown,
+  FileWarning,
   Plus,
   RadioTower,
   Search,
@@ -25,7 +26,10 @@ import {
   PageHeader,
   KonfirmasiTutup,
   Panel,
+  Penanda,
   StatusBadge,
+  labelStatus,
+  cekWaktuForm,
   lama,
   waktu,
   warnaDurasi,
@@ -37,9 +41,10 @@ import {
   labelRentang,
   tanggalWib,
   urutkan,
-  useUrut,
+  useUrutAlamat,
   type Chip,
   type Urut,
+  TautanDetail,
 } from "@/components/tabel";
 import { TanggalInput, WaktuInput } from "@/components/tanggal";
 import {
@@ -50,12 +55,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { useHalamanAlamat, useNilaiAlamat } from "@/lib/alamat";
 import { useApp } from "@/lib/app";
 import {
   keIso,
+  labelJenis,
   sekarangWib,
   type Gamas,
   type GamasDetail as DataGamasDetail,
+  type Customer,
   type Remote,
 } from "@/lib/tipe";
 import { pdfGamas } from "@/pdf";
@@ -71,19 +79,45 @@ function FormGamas({
 }) {
   const { go, api, kirim, sibuk } = useApp();
   // Daftar remote baru diambil saat form dibuka.
-  const master = useMuat<{ remotes: Remote[] }>(
+  const master = useMuat<{ remotes: Remote[]; customers: Customer[] }>(
     open ? "/api/master" : null,
     api,
     0,
   );
-  const remotes = master.data?.remotes ?? [];
+  const remotes = useMemo(() => master.data?.remotes ?? [], [master.data]);
+  const customers = master.data?.customers ?? [];
   const [dipilih, setDipilih] = useState<number[]>([]);
+  // Saringan hanya mengubah daftar yang tampil; site terpilih tetap terpilih.
+  const [cari, setCari] = useState("");
+  const [customer, setCustomer] = useState("semua");
+  const [jarkom, setJarkom] = useState("semua");
+  const daftarJarkom = useMemo(
+    () => [...new Set(remotes.map((r) => r.jarkom))].sort(),
+    [remotes],
+  );
+  const tampil = useMemo(() => {
+    const kata = cari.toLowerCase().split(/\s+/).filter(Boolean);
+    return remotes.filter((r) => {
+      if (customer !== "semua" && String(r.customer_id) !== customer)
+        return false;
+      if (jarkom !== "semua" && r.jarkom !== jarkom) return false;
+      const teks = `${r.site_id} ${r.location} ${r.city}`.toLowerCase();
+      return kata.every((k) => teks.includes(k));
+    });
+  }, [remotes, cari, customer, jarkom]);
+  const semuaTampilTerpilih =
+    tampil.length > 0 && tampil.every((r) => dipilih.includes(r.id));
   const siteValid = dipilih.length > 0 && dipilih.length <= BATAS.siteGamas;
   return (
     <Dialog
       open={open}
       onOpenChange={(v) => {
-        if (!v) setDipilih([]);
+        if (!v) {
+          setDipilih([]);
+          setCari("");
+          setCustomer("semua");
+          setJarkom("semua");
+        }
         onOpenChange(v);
       }}
     >
@@ -151,15 +185,88 @@ function FormGamas({
             <FieldLabel
               hint={`${dipilih.length} dipilih, minimal 1, maks. ${BATAS.siteGamas}`}
             >
-              Remote Terdampak
+              Site Terdampak
             </FieldLabel>
+            <div className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] [&>*]:min-w-0">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+                <Input
+                  value={cari}
+                  onChange={(e) => setCari(e.target.value)}
+                  onKeyDown={(e) => {
+                    // Enter di kotak cari tidak boleh mengirim form.
+                    if (e.key === "Enter") e.preventDefault();
+                  }}
+                  aria-label="Cari remote"
+                  placeholder="Cari Site ID, lokasi, kota"
+                  className="pl-8"
+                />
+              </div>
+              <Select value={customer} onValueChange={setCustomer}>
+                <SelectTrigger aria-label="Customer" className="sm:w-40">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="semua">Semua customer</SelectItem>
+                  {customers.map((c) => (
+                    <SelectItem key={c.id} value={String(c.id)}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={jarkom} onValueChange={setJarkom}>
+                <SelectTrigger aria-label="Jarkom" className="sm:w-36">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="semua">Semua jarkom</SelectItem>
+                  {daftarJarkom.map((j) => (
+                    <SelectItem key={j} value={j}>
+                      {j}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <span data-testid="gamas-hasil">
+                {tampil.length} dari {remotes.length} remote tampil
+              </span>
+              <button
+                type="button"
+                className="font-medium text-navy underline underline-offset-2 disabled:no-underline disabled:opacity-50"
+                disabled={tampil.length === 0 || semuaTampilTerpilih}
+                onClick={() =>
+                  setDipilih((d) => [
+                    ...d,
+                    ...tampil.map((r) => r.id).filter((id) => !d.includes(id)),
+                  ])
+                }
+              >
+                Pilih semua hasil
+              </button>
+              <button
+                type="button"
+                className="font-medium text-navy underline underline-offset-2 disabled:no-underline disabled:opacity-50"
+                disabled={dipilih.length === 0}
+                onClick={() => setDipilih([])}
+              >
+                Kosongkan
+              </button>
+            </div>
             <div className="max-h-52 divide-y overflow-y-auto rounded-md border">
               {!master.data && (
                 <p className="px-3 py-2 text-sm text-muted-foreground">
                   Memuat daftar remote…
                 </p>
               )}
-              {remotes.map((r) => (
+              {master.data && tampil.length === 0 && (
+                <p className="px-3 py-2 text-sm text-muted-foreground">
+                  Tidak ada remote yang cocok dengan saringan.
+                </p>
+              )}
+              {tampil.map((r) => (
                 <label
                   key={r.id}
                   className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-muted/50"
@@ -274,19 +381,27 @@ export function GamasList() {
   const { go, api, versi } = useApp();
   const unduhPdf = usePdfGamas();
   // Semua TT Gamas (maks. 500 terbaru) diambil sekali; cari, filter, dan urut di browser.
-  const data = useMuat<{ rows: Gamas[] }>("/api/gamas", api, versi);
+  const data = useMuat<{ rows: Gamas[] }>("/api/gamas", api, versi, 60_000);
   const [form, setForm] = useState(false);
-  const [cari, setCari] = useState("");
-  const [status, setStatus] = useState("semua");
-  const [report, setReport] = useState("semua");
-  const [dari, setDari] = useState("");
-  const [sampai, setSampai] = useState("");
-  const [urut, gantiUrut, setUrut] = useUrut<Kolom>(
+  // Cari, filter, urutan, dan halaman tersimpan di alamat (/gamas?status=…).
+  const [cari, setCari] = useNilaiAlamat("q");
+  const [status, setStatus] = useNilaiAlamat("status", "semua", [
+    "semua",
+    ...Object.keys(LABEL_STATUS),
+  ]);
+  const [report, setReport] = useNilaiAlamat("report", "semua", [
+    "semua",
+    ...Object.keys(LABEL_REPORT),
+  ]);
+  const [dari, setDari] = useNilaiAlamat("dari");
+  const [sampai, setSampai] = useNilaiAlamat("sampai");
+  const [urut, gantiUrut, setUrut] = useUrutAlamat<Kolom>(
     { kolom: "nomor", arah: "turun" },
     ["nomor", "mulai", "site"],
+    ["nomor", "lokasi", "site", "mulai", "report", "status"],
   );
-  const [per, setPer] = useState("25");
-  const [halaman, setHalaman] = useState(1);
+  const [per, setPer] = useNilaiAlamat("per", "25", ["10", "25", "50"]);
+  const [halaman, setHalaman] = useHalamanAlamat();
 
   const hasil = useMemo(() => {
     const q = cari.toLowerCase();
@@ -352,6 +467,9 @@ export function GamasList() {
       <PageHeader
         title="TT Gamas"
         desc="Gangguan massal yang mengenai banyak site sekaligus."
+        diperbarui={data.diperbarui}
+        gagal={data.gagal}
+        onMuatUlang={data.muatUlang}
         actions={tombolBaru}
       />
 
@@ -360,6 +478,7 @@ export function GamasList() {
           cari={cari}
           onCari={setCari}
           placeholder="Cari Gamas, Lokasi, atau Site"
+          placeholderPendek="Cari Gamas, Site"
           jumlahFilter={chip.length}
           onHapusFilter={hapusFilter}
         >
@@ -463,13 +582,13 @@ export function GamasList() {
           <>
             {/* Tabel: layar lebar. Klik baris membuka detail. */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[940px] table-fixed text-[13px]">
+              <table className="w-full min-w-[940px] table-fixed text-[14px]">
                 <colgroup>
                   <col className="w-[185px]" />
                   <col />
-                  <col className="w-[135px]" />
+                  <col className="w-[145px]" />
                   <col className="w-[160px]" />
-                  <col className="w-[150px]" />
+                  <col className="w-[170px]" />
                   <col className="w-[115px]" />
                   <col className="w-[52px]" />
                 </colgroup>
@@ -506,7 +625,13 @@ export function GamasList() {
                       className="cursor-pointer align-top hover:bg-muted/40"
                     >
                       <td className="px-4 py-3 font-semibold tabular-nums">
-                        {g.number}
+                        <TautanDetail
+                          page="gamas-detail"
+                          id={g.id}
+                          className="hover:underline focus-visible:underline"
+                        >
+                          {g.number}
+                        </TautanDetail>
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-medium">{g.location}</div>
@@ -547,9 +672,7 @@ export function GamasList() {
                         {g.report ? (
                           "Sudah Diterima"
                         ) : (
-                          <span className="text-amber-700">
-                            Menunggu Report
-                          </span>
+                          <Penanda nada="amber">Menunggu Report</Penanda>
                         )}
                       </td>
                       <td className="px-4 py-3">
@@ -580,8 +703,9 @@ export function GamasList() {
             <ul className="divide-y md:hidden">
               {tampil.map((g) => (
                 <li key={g.id} className="flex items-start">
-                  <button
-                    onClick={() => go("gamas-detail", g.id)}
+                  <TautanDetail
+                    page="gamas-detail"
+                    id={g.id}
                     className="min-w-0 flex-1 py-3.5 pl-4 pr-2 text-left active:bg-muted/60"
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -604,11 +728,13 @@ export function GamasList() {
                           : "font-medium text-amber-700",
                       )}
                     >
-                      {g.report
-                        ? `Selesai dalam ${lama(g.started_at, g.online_at)}`
-                        : "Menunggu Report"}
+                      {g.report ? (
+                        `Selesai dalam ${lama(g.started_at, g.online_at)}`
+                      ) : (
+                        <Penanda nada="amber">Menunggu Report</Penanda>
+                      )}
                     </div>
-                  </button>
+                  </TautanDetail>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -701,18 +827,38 @@ export function GamasList() {
 }
 
 export function GamasDetail() {
-  const { param, api, versi, kirim, sibuk } = useApp();
+  const { go, param, api, versi, kirim, sibuk, setNamaDetail } = useApp();
   const unduhPdf = usePdfGamas();
-  const { data, error } = useMuat<DataGamasDetail>(
+  const { data, error, muatUlang } = useMuat<DataGamasDetail>(
     `/api/gamas/${param}`,
     api,
     versi,
   );
+  // Critique ulang F5: judul tab dan breadcrumb memakai nomor Gamas.
+  const nomorGamas = data?.gamas.number;
+  const lokasiGamas = data?.gamas.location;
+  useEffect(() => {
+    if (param !== undefined && nomorGamas)
+      setNamaDetail({
+        param,
+        tab: `${nomorGamas} · ${lokasiGamas}`,
+        jejak: nomorGamas,
+      });
+  }, [param, nomorGamas, lokasiGamas, setNamaDetail]);
   const [tutup, setTutup] = useState(false);
+  // Satu jam untuk Waktu Perkembangan dan Kembali Online. Bila dihitung terpisah,
+  // menit yang berganti di antaranya membuat Kembali Online lebih akhir dari
+  // waktu Close dan server menolaknya.
+  const [jamForm] = useState(() => sekarangWib());
   const [konfirmasiTutup, setKonfirmasiTutup] = useState<{
     form: HTMLFormElement;
     online: string;
   } | null>(null);
+  // Galat waktu dari pemeriksaan sebelum kirim (critique ulang F6).
+  const [galatWaktu, setGalatWaktu] = useState<{
+    tindakan?: string;
+    online?: string;
+  }>({});
 
   async function simpan(form: HTMLFormElement, g: { id: number }) {
     setKonfirmasiTutup(null);
@@ -737,16 +883,28 @@ export function GamasDetail() {
   }
 
   if (!data || data.gamas.id !== param) {
-    return (
-      <p
-        className={cn(
-          "text-sm",
-          error ? "text-rose-700" : "text-muted-foreground",
-        )}
-      >
-        {error || "Memuat TT Gamas…"}
-      </p>
-    );
+    // F21: TT Gamas gagal dimuat atau tidak ditemukan. Tampilkan pesan dari
+    // server beserta jalan keluar, bukan hanya teks merah.
+    if (error)
+      return (
+        <div className="rounded-md border bg-card">
+          <EmptyState
+            icon={FileWarning}
+            title={error}
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button variant="outline" onClick={muatUlang}>
+                  Coba lagi
+                </Button>
+                <Button onClick={() => go("gamas")}>
+                  Kembali ke daftar TT Gamas
+                </Button>
+              </div>
+            }
+          />
+        </div>
+      );
+    return <p className="text-sm text-muted-foreground">Memuat TT Gamas…</p>;
   }
   const { gamas: g, sites } = data;
   // Server mengirim riwayat terbaru dulu; garis waktu ditampilkan dari yang pertama.
@@ -809,10 +967,13 @@ export function GamasDetail() {
             <dd
               className={cn(
                 "mt-1 break-words text-sm font-semibold leading-snug tabular-nums",
-                nilai === "Menunggu Report" && "text-amber-700",
               )}
             >
-              {nilai}
+              {nilai === "Menunggu Report" ? (
+                <Penanda nada="amber">{nilai}</Penanda>
+              ) : (
+                nilai
+              )}
             </dd>
             <dd className="mt-0.5 break-words text-xs text-muted-foreground">
               {ket}
@@ -842,7 +1003,7 @@ export function GamasDetail() {
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                     <span className="text-sm font-semibold">
                       {i === 0
-                        ? "Create Gamas"
+                        ? labelJenis("Create Gamas")
                         : a.report
                           ? "Report Teknisi"
                           : "Perkembangan"}
@@ -876,10 +1037,31 @@ export function GamasDetail() {
                 onSubmit={(e) => {
                   e.preventDefault();
                   const form = e.currentTarget;
+                  const f = new FormData(form);
+                  const online = String(f.get("online_at") ?? "");
+                  // Critique ulang F6: waktu diperiksa sebelum dikirim atau
+                  // sebelum dialog Tutup dibuka. Riwayat Gamas: created_at =
+                  // waktu perkembangan (occurred_at di server).
+                  const salah = cekWaktuForm({
+                    mulai: g.started_at,
+                    terakhir: data.actions.reduce<string | undefined>(
+                      (m, a) => (!m || a.created_at > m ? a.created_at : m),
+                      undefined,
+                    ),
+                    tindakan: String(f.get("occurred_at") ?? ""),
+                    online: tutup ? online : undefined,
+                    namaTindakan: "Waktu perkembangan",
+                  });
+                  setGalatWaktu(salah);
+                  if (salah.tindakan || salah.online) {
+                    form
+                      .querySelector<HTMLElement>(
+                        `[aria-label="Jam ${salah.tindakan ? "waktu perkembangan" : "kembali online"}"]`,
+                      )
+                      ?.focus();
+                    return;
+                  }
                   if (!tutup) return void simpan(form, g);
-                  const online = String(
-                    new FormData(form).get("online_at") ?? "",
-                  );
                   if (online)
                     setKonfirmasiTutup({ form, online: keIso(online) });
                 }}
@@ -890,8 +1072,12 @@ export function GamasDetail() {
                     <WaktuInput
                       label="Waktu Perkembangan"
                       name="occurred_at"
-                      defaultValue={sekarangWib()}
+                      defaultValue={jamForm}
                       required
+                      galat={galatWaktu.tindakan}
+                      onUbah={() =>
+                        setGalatWaktu((w) => ({ ...w, tindakan: undefined }))
+                      }
                     />
                   </div>
                   {tutup && (
@@ -900,8 +1086,12 @@ export function GamasDetail() {
                       <WaktuInput
                         label="Kembali Online"
                         name="online_at"
-                        defaultValue={sekarangWib()}
+                        defaultValue={jamForm}
                         required
+                        galat={galatWaktu.online}
+                        onUbah={() =>
+                          setGalatWaktu((w) => ({ ...w, online: undefined }))
+                        }
                       />
                     </div>
                   )}
@@ -921,7 +1111,7 @@ export function GamasDetail() {
                       Report Teknisi (wajib untuk menutup)
                     </FieldLabel>
                   ) : (
-                    <FieldLabel hint="Wajib sebelum menutup" opsional>
+                    <FieldLabel hint="Diisi saat menutup">
                       Report Teknisi
                     </FieldLabel>
                   )}
@@ -936,7 +1126,10 @@ export function GamasDetail() {
                   <label className="flex items-center gap-2.5 text-sm">
                     <Checkbox
                       checked={tutup}
-                      onCheckedChange={(v) => setTutup(v === true)}
+                      onCheckedChange={(v) => {
+                        setTutup(v === true);
+                        setGalatWaktu((w) => ({ ...w, online: undefined }));
+                      }}
                     />
                     Tutup TT Gamas
                     <span className="text-xs text-muted-foreground">
@@ -962,6 +1155,13 @@ export function GamasDetail() {
         <aside>
           <Panel
             title="Site Terdampak"
+            // Critique ulang F17: pada Gamas yang sudah ditutup, NPR yang tampil
+            // adalah NPR yang aktif sekarang, bukan NPR selama gangguan ini.
+            desc={
+              g.status === "CLOSED"
+                ? "NPR aktif saat ini, bukan saat gangguan"
+                : undefined
+            }
             actions={
               <span className="text-xs font-semibold tabular-nums text-muted-foreground">
                 {sites.length} site
@@ -971,19 +1171,46 @@ export function GamasDetail() {
           >
             <ul className="divide-y">
               {sites.map((r) => (
-                <li
-                  key={r.id}
-                  className="flex items-start justify-between gap-3 px-4 py-2.5 text-sm sm:px-5"
-                >
-                  <div className="min-w-0">
-                    <div className="font-medium tabular-nums">{r.site_id}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {r.customer_name} · {r.location}
+                <li key={r.id} className="px-4 py-2.5 text-sm sm:px-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="font-medium tabular-nums">
+                        {r.site_id}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {r.customer_name} · {r.location}
+                      </div>
                     </div>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {r.jarkom}
+                    </span>
                   </div>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {r.jarkom}
-                  </span>
+                  {/* Status NPR site ini: tautan ke NPR aktif, atau keterangan kosong. */}
+                  <div className="mt-1 text-xs" data-testid="npr-site">
+                    {g.status === "CLOSED" && r.npr_aktif_id && (
+                      <span className="text-muted-foreground">
+                        NPR aktif saat ini:{" "}
+                      </span>
+                    )}
+                    {r.npr_aktif_id ? (
+                      <TautanDetail
+                        page="npr-detail"
+                        id={r.npr_aktif_id}
+                        className="inline-flex items-center gap-1.5 font-semibold tabular-nums hover:underline focus-visible:underline"
+                      >
+                        {r.npr_aktif_number}
+                        <span className="font-normal text-muted-foreground">
+                          ({labelStatus(r.npr_aktif_status ?? "")})
+                        </span>
+                      </TautanDetail>
+                    ) : (
+                      <span className="text-muted-foreground">
+                        {g.status === "CLOSED"
+                          ? "Tanpa NPR aktif saat ini"
+                          : "Tanpa NPR aktif"}
+                      </span>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
