@@ -467,6 +467,8 @@ export function GamasList() {
         title="TT Gamas"
         desc="Gangguan massal yang mengenai banyak site sekaligus."
         diperbarui={data.diperbarui}
+        gagal={data.gagal}
+        onMuatUlang={data.muatUlang}
         actions={tombolBaru}
       />
 

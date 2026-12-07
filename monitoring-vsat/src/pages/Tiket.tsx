@@ -228,6 +228,8 @@ export function TroubleTicket() {
         title="Trouble Ticket"
         desc="TT dibuat dari tindakan Eskalasi Service pada NPR."
         diperbarui={data.diperbarui}
+        gagal={data.gagal}
+        onMuatUlang={data.muatUlang}
       />
 
       <div className="rounded-md border bg-card">

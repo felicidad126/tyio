@@ -8,6 +8,9 @@ export type Api = <T>(path: string, body?: unknown) => Promise<T>;
 // `segarkan` (ms): muat ulang diam-diam tiap selang itu, dan saat tab kembali
 // aktif. Data lama tetap tampil, tanda memuat tidak muncul, dan selama tab
 // tersembunyi tidak ada permintaan. Jangan dipakai di halaman dengan isian form.
+// Bila muat ulang diam-diam gagal, `gagal` bernilai true (data lama tetap tampil,
+// `diperbarui` tetap waktu data terakhir) sampai muat berikutnya berhasil;
+// `muatUlang()` mencoba lagi sekarang (critique ulang F3).
 export function useMuat<T>(
   path: string | null,
   api: Api,
@@ -20,6 +23,7 @@ export function useMuat<T>(
     data?: T;
     error?: string;
     waktu: number;
+    gagal?: boolean;
   } | null>(null);
   const [tik, setTik] = useState(0);
 
@@ -45,10 +49,10 @@ export function useMuat<T>(
       })
       .catch((e: Error) => {
         if (!aktif) return;
-        // Gagal saat muat ulang diam-diam: data lama tetap dipakai.
+        // Gagal saat muat ulang diam-diam: data lama tetap dipakai, ditandai gagal.
         setHasil((lama) =>
           lama?.path === path && lama.data && tik > 0
-            ? lama
+            ? { ...lama, gagal: true }
             : { path, versi, error: e.message, waktu: Date.now() },
         );
       });
@@ -64,6 +68,9 @@ export function useMuat<T>(
     loading: !samaAlamat || hasil?.versi !== versi,
     // Waktu data terakhir diterima (ms), untuk "Diperbarui 14.12".
     diperbarui: samaAlamat && hasil?.data ? hasil.waktu : 0,
+    // Muat ulang diam-diam terakhir gagal; data yang tampil dari `diperbarui`.
+    gagal: samaAlamat && !!hasil?.gagal,
+    muatUlang: () => setTik((n) => n + 1),
   };
 }
 

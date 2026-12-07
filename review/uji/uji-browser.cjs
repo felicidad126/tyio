@@ -438,6 +438,8 @@ async function cekMuatUlang(page, label) {
     );
   }
   // Detail NPR: tidak ada muat ulang otomatis (isian form bisa terhapus).
+  // Sejak F4 critique ulang riwayat diperiksa di latar, tetapi tampilan dan
+  // isian form tidak boleh berubah selama tidak ada tindakan baru.
   await page.goto(BASE + "/npr");
   const baris = page
     .locator("a[href^='/npr/']")
@@ -447,13 +449,22 @@ async function cekMuatUlang(page, label) {
   await baris.click();
   await page.waitForURL(/\/npr\/\d+$/);
   await page.waitForTimeout(500);
+  const catatan = page.locator("main form textarea[name=notes]").first();
+  await catatan.fill("isian tetap");
   const awalDetail = pathDetail;
   await page.clock.runFor(130000);
   await page.waitForTimeout(500);
+  const tetap = {
+    isian: await catatan.inputValue(),
+    memuat: await page.getByText("Memuat NPR").count(),
+    banner: await page.getByTestId("tindakan-baru").count(),
+  };
+  await catatan.fill("");
+  await page.evaluate(() => sessionStorage.clear());
   cek(
-    pathDetail === awalDetail,
-    `Detail NPR tidak dimuat ulang otomatis (${label})`,
-    `permintaan detail +${pathDetail - awalDetail}`,
+    tetap.isian === "isian tetap" && tetap.memuat === 0 && tetap.banner === 0,
+    `Detail NPR tidak dimuat ulang otomatis, isian form tetap (${label})`,
+    `pemeriksaan latar +${pathDetail - awalDetail}; ${JSON.stringify(tetap)}`,
   );
   page.off("request", hitung);
 }
@@ -1857,6 +1868,88 @@ async function cekWaktuDanWajibIsi(page, urlNpr, urlGamas) {
   await ctx.close();
 }
 
+// Critique ulang F3 dan F4 (konteks baru dengan jam Playwright):
+// F3: muat ulang latar yang gagal memberi tanda "Gagal memperbarui sejak …" +
+// Muat ulang, data lama tetap tampil. F4: tindakan baru dari rekan di detail
+// NPR memunculkan pemberitahuan; "Tampilkan" memuatnya tanpa membuang catatan.
+async function cekGagalDanTindakanBaru(page) {
+  const ctx = await page
+    .context()
+    .browser()
+    .newContext({
+      storageState: await page.context().storageState(),
+      viewport: { width: 1366, height: 820 },
+    });
+  const p2 = await ctx.newPage();
+  await p2.clock.install({ time: new Date() });
+  // F3: Dashboard, permintaan berikutnya diputus.
+  await p2.goto(BASE + "/");
+  await p2.getByTestId("diperbarui").waitFor({ timeout: 8000 });
+  await p2.route("**/api/dashboard", (r) => r.abort());
+  await p2.clock.runFor(61000);
+  const gagal = p2.getByTestId("gagal-perbarui");
+  await gagal.waitFor({ timeout: 5000 });
+  const teksGagal = await gagal.innerText();
+  const dataTetap = await p2.getByText("Aktif Lebih dari 48 Jam").count();
+  await p2.unroute("**/api/dashboard");
+  await gagal.getByRole("button", { name: "Muat ulang" }).click();
+  await p2.getByTestId("diperbarui").waitFor({ timeout: 5000 });
+  const pulih = (await gagal.count()) === 0;
+  cek(
+    /^Gagal memperbarui sejak \d{2}\.\d{2}\./.test(teksGagal) &&
+      dataTetap > 0 &&
+      pulih,
+    "Muat ulang latar gagal: tanda Gagal memperbarui + Muat ulang, data lama tetap, pulih setelah Muat ulang",
+    `"${teksGagal.replace(/\s+/g, " ")}"; pulih=${pulih}`,
+  );
+  // F4: NPR Eskalasi (tindakan Problem tidak mengubah statusnya).
+  const npr = await p2.evaluate(async () => {
+    const d = await (
+      await fetch("/api/nprs?halaman=1&per=10&status=ESKALASI")
+    ).json();
+    return d.rows[0];
+  });
+  await p2.goto(BASE + "/npr/" + npr.id);
+  await p2.evaluate(() => sessionStorage.clear());
+  await p2.goto(BASE + "/npr/" + npr.id);
+  const catatan = p2.locator("main form textarea[name=notes]").first();
+  await catatan.waitFor();
+  await catatan.fill("draf F4 tetap");
+  const kirim = await ctx.request.post(`${BASE}/api/nprs/${npr.id}/actions`, {
+    headers: { Origin: BASE },
+    data: {
+      kind: "Problem",
+      notes: "Tindakan rekan F4",
+      remote_status: npr.remote_status,
+      pending_by: "TM",
+      occurred_at: new Date(Date.now() - 5000).toISOString(),
+    },
+  });
+  await p2.clock.runFor(61000);
+  const banner = p2.getByTestId("tindakan-baru");
+  await banner.waitFor({ timeout: 5000 });
+  const teksBanner = await banner.innerText();
+  const sebelumTampil = await p2.getByText("Tindakan rekan F4").count();
+  await banner.getByRole("button", { name: "Tampilkan" }).click();
+  await p2.getByText("Tindakan rekan F4").first().waitFor({ timeout: 5000 });
+  const sesudah = {
+    catatan: await catatan.inputValue(),
+    banner: await banner.count(),
+  };
+  await catatan.fill("");
+  await p2.evaluate(() => sessionStorage.clear());
+  await ctx.close();
+  cek(
+    kirim.ok() &&
+      /^Ada 1 tindakan baru di NPR ini: Problem oleh /.test(teksBanner) &&
+      sebelumTampil === 0 &&
+      sesudah.catatan === "draf F4 tetap" &&
+      sesudah.banner === 0,
+    "Detail NPR: tindakan baru dari rekan diberitahukan; Tampilkan memuatnya tanpa membuang catatan",
+    `${npr.number}; "${teksBanner.split("\n")[0]}"; ${JSON.stringify(sesudah)}`,
+  );
+}
+
 async function cekStatusRemote(page) {
   // Langkah 4.5: di bawah 1660 px kolom ringkas Status menggantikan kolom angka.
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -2536,6 +2629,7 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekNprPerSiteGamas(page, "laptop");
   await cekJamGamasSama(page, urlGamasAktif);
   await cekWaktuDanWajibIsi(page, urlNprOpen, urlGamasAktif);
+  await cekGagalDanTindakanBaru(page);
   await cekSlaSementara(page, "laptop");
   await cekSejakTt(page, "laptop");
   await cekCariSite(page, "laptop", true);

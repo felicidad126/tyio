@@ -9,8 +9,8 @@ NPR dan Tutup TT Gamas, kotak cari site di NPR Baru, daftar NPR yang dibuka deng
 keyboard.
 
 Versi 27 November sudah dicoba utuh di server lokal berisi data demo. Harapan yang berubah sejak itu
-diambil dari kode sesudah `795c605` (F6 dan F7), dan hampir semuanya juga diperiksa
-`uji-browser.cjs` (168 cek). Alur
+diambil dari kode sesudah `f05db06` (F3 dan F4), dan hampir semuanya juga diperiksa
+`uji-browser.cjs` (170 cek). Alur
 lengkap prompt versi ini belum dijalankan ulang oleh agent.
 
 Uji otomatis `review/uji/uji-browser.cjs` sudah dijalankan CI di setiap push. Prompt ini melengkapinya
@@ -341,6 +341,10 @@ BUKAN KESALAHAN (jangan dilaporkan)
 - Daftar NPR selalu dibuka dengan saringan "Status: Aktif" (disengaja); NPR
   Closed tampil setelah penanda itu dihapus.
 - Kembali Online kosong saat menutup NPR (disengaja, supaya diisi sadar).
+- Tulisan "Gagal memperbarui sejak HH.MM. Muat ulang" di bawah judul Dashboard atau daftar saat
+  koneksi putus sebentar (disengaja; klik "Muat ulang" atau tunggu muat ulang otomatis berikutnya).
+- Pemberitahuan "Ada 1 tindakan baru di NPR ini" di detail NPR bila tindakan ditambahkan dari tab
+  atau akun lain (disengaja; klik "Tampilkan").
 - Kolom "Status" di Remote hanya tampil di layar di bawah 1660 piksel; di
   layar lebar diganti kolom angka yang lengkap.
 - Label "Sementara: di bawah target" di Laporan SLA bisa terbungkus dua

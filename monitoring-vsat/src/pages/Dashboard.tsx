@@ -171,7 +171,7 @@ function Distribusi({
 
 export function Dashboard() {
   const { go, api, versi } = useApp();
-  const { data, error, diperbarui } = useMuat<DataDashboard>(
+  const { data, error, diperbarui, gagal, muatUlang } = useMuat<DataDashboard>(
     "/api/dashboard",
     api,
     versi,
@@ -244,6 +244,8 @@ export function Dashboard() {
         title="Dashboard"
         desc="Ringkasan gangguan yang sedang ditangani."
         diperbarui={diperbarui}
+        gagal={gagal}
+        onMuatUlang={muatUlang}
         actions={
           <Button onClick={() => go("npr-baru")}>
             <Plus className="size-4" /> NPR Baru

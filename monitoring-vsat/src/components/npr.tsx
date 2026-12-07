@@ -322,6 +322,8 @@ export function PageHeader({
   actions,
   back,
   diperbarui,
+  gagal,
+  onMuatUlang,
 }: {
   title: ReactNode;
   desc?: ReactNode;
@@ -329,7 +331,16 @@ export function PageHeader({
   back?: ReactNode;
   // Waktu data terakhir diterima (ms); 0 atau kosong = tidak ditampilkan.
   diperbarui?: number;
+  // Muat ulang otomatis terakhir gagal (useMuat): data yang tampil sudah lama.
+  gagal?: boolean;
+  onMuatUlang?: () => void;
 }) {
+  const jam = (ms: number) =>
+    new Date(ms).toLocaleTimeString("id-ID", {
+      timeZone: "Asia/Jakarta",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
@@ -338,18 +349,33 @@ export function PageHeader({
           {title}
         </h1>
         {desc && <p className="mt-1 text-sm text-muted-foreground">{desc}</p>}
-        {!!diperbarui && (
+        {!!diperbarui && gagal ? (
+          // Critique ulang F3: data tidak diam-diam basi saat koneksi putus.
           <p
-            className="mt-0.5 text-xs text-muted-foreground"
-            data-testid="diperbarui"
+            role="status"
+            className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-xs font-medium text-amber-700"
+            data-testid="gagal-perbarui"
           >
-            Diperbarui{" "}
-            {new Date(diperbarui).toLocaleTimeString("id-ID", {
-              timeZone: "Asia/Jakarta",
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
+            Gagal memperbarui sejak {jam(diperbarui)}.
+            {onMuatUlang && (
+              <button
+                type="button"
+                onClick={onMuatUlang}
+                className="font-semibold underline underline-offset-2 hover:no-underline"
+              >
+                Muat ulang
+              </button>
+            )}
           </p>
+        ) : (
+          !!diperbarui && (
+            <p
+              className="mt-0.5 text-xs text-muted-foreground"
+              data-testid="diperbarui"
+            >
+              Diperbarui {jam(diperbarui)}
+            </p>
+          )
         )}
       </div>
       {actions && (

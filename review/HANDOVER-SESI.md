@@ -2,7 +2,7 @@
 
 Dokumen ini untuk sesi Claude Code berikutnya, supaya bisa melanjutkan tanpa membaca ulang
 percakapan lama. Keadaan per 7 Desember 2026 di branch `Rev-NPR-Tyio`. Server menjalankan
-commit kode sesudah `795c605` (perbaikan UI/UX fase 1–8 dan F1, F14, F26, F6, F7 critique ulang), dipasang
+commit kode sesudah `f05db06` (perbaikan UI/UX fase 1–8 dan F1, F14, F26, F6, F7, F3, F4 critique ulang), dipasang
 otomatis (build ulang) oleh cron pembaruan; lihat bagian 6.
 
 ## 0. Mulai di sini (serah terima terakhir: 7 Desember 2026)
@@ -21,7 +21,7 @@ keputusan pengguna) ada di bagian 8 dokumen itu dan di bagian 7 di bawah.
    dengan `origin` (sesi bisa dimulai di branch bawaan `claude/...`; lihat
    `HANDOVER-PERBAIKAN-UI.md` bagian 3 untuk cara pindah dan push).
 2. `curl -s https://kp.helonoia.com/api/health`. Saat serah terima: versi = commit kode sesudah
-   `795c605` (perbaikan F6 dan F7; lihat `git log`). Commit
+   `f05db06` (perbaikan F3 dan F4; lihat `git log`). Commit
    dokumen sesudahnya dipasang tanpa build, jadi versinya tetap.
 3. Cek CI terakhir lewat REST (alat MCP github sering gagal tersambung):
    `gh api "repos/felicidad126/tyio/actions/runs?branch=Rev-NPR-Tyio&per_page=1"`. Semua commit
@@ -29,14 +29,16 @@ keputusan pengguna) ada di bagian 8 dokumen itu dan di bagian 7 di bawah.
 4. Tanyakan pengguna apa yang ingin dikerjakan.
 
 **Selesai di sesi 5–7 Desember 2026:** perbaikan UI/UX langkah 3.4 sampai 7.4 dan fase 8 (commit
-`b20d5b5` sampai perbaikan F6/F7 sesudah `795c605`, ditambah commit dokumen). Antara lain: muat ulang otomatis 60 detik, galat di form
+`b20d5b5` sampai perbaikan F3/F4 sesudah `f05db06`, ditambah commit dokumen). Antara lain: muat ulang otomatis 60 detik, galat di form
 dan draf, Gamas Baru dengan saringan, NPR aktif per site di Gamas, SLA "Sementara", "sejak …" di TT,
 kolom Status di Remote, istilah ("NPR Dibuat", "Kondisi Remote", "Site Terdampak"), NPR Aktif di atas
 grafik, `Penanda` dan `Ringkasan` seragam, Open berongga, huruf 14/13/12 px, Ubah Remote dan Customer
 (server dan tampilan), `/npr` dengan saringan Aktif, pintasan "/" dan "N", critique ulang (28/40)
 dan perbaikan F1 (cari NPR Closed dari daftar yang tersaring Aktif), lalu F14 dan F26 (satu aturan
 warna SLA bulan berjalan, penanda "NPR aktif" di Remote), lalu F6 dan F7 (waktu diperiksa di browser
-sebelum dikirim, pesan wajib-isi berbahasa Indonesia di bawah isian). Uji browser 168/168,
+sebelum dikirim, pesan wajib-isi berbahasa Indonesia di bawah isian), lalu F3 dan F4 (tanda "Gagal
+memperbarui" bila muat ulang otomatis gagal, pemberitahuan tindakan baru di detail NPR). Uji browser
+170/170,
 `test:api` 60/60, CI hijau di setiap commit, setiap versi kode terpasang di server.
 
 **Sesi Claude lain juga push ke branch ini** (diagram laporan KP: `review/DIAGRAM-NPR.md`,
@@ -253,8 +255,8 @@ yang job ini lulus, jadi **jangan mengganti nama job** tanpa mengganti `NAMA_CEK
 49/49, image Docker sehat dengan versi commit. Sejak `6f8da70`: uji browser 53/53, `test:api` 51/51.
 Sejak `a617a82` (7 Desember 2026, akhir perbaikan UI/UX fase 1–7): uji browser 159/159,
 `test:api` 60/60. Sejak `f82c88d` (7 Desember, perbaikan F1 critique ulang): uji browser
-161/161, `test:api` 60/60. Sejak `795c605` (F14, F26): 164/164. Sejak perbaikan F6 dan F7 (sesudah
-`795c605`): uji browser **168/168**, `test:api` **60/60**.
+161/161, `test:api` 60/60. Sejak `795c605` (F14, F26): 164/164. Sejak `f05db06` (F6, F7): 168/168.
+Sejak perbaikan F3 dan F4 (sesudah `f05db06`): uji browser **170/170**, `test:api` **60/60**.
 
 Pemeriksaan yang sama bisa dijalankan lokal dari folder `monitoring-vsat/`:
 
@@ -280,7 +282,7 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
   ```bash
   DB_PATH=<folder-uji>/npr.sqlite node dist/server/demo.js   # data demo, sebelum test:api
   TEST_BASE_URL=http://127.0.0.1:3100 TEST_USERNAME=<admin> TEST_PASSWORD=<sandi> \
-    UJI_OUT=<folder-hasil> node ../review/uji/uji-browser.cjs   # harus 168/168
+    UJI_OUT=<folder-hasil> node ../review/uji/uji-browser.cjs   # harus 170/170
   ```
 
   `uji-browser.cjs` memeriksa urut No. NPR dan Status, filter `kondisi` (termasuk urutan dan
@@ -298,8 +300,8 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
   fungsinya di `HANDOVER-PERBAIKAN-UI.md` bagian 5. **Selalu pakai database baru dengan data demo
   untuk setiap putaran**, jalankan `uji-browser.cjs` dulu baru `test:api`, dan buka daftar NPR yang
   butuh NPR Closed atau halaman 2 dengan `/npr?status=semua` (sejak 7.3 `/npr` menyaring Aktif).
-- **Hasil terakhir (7 Desember 2026, perbaikan F6 dan F7 critique ulang, sesudah `795c605`):**
-  - `uji-browser.cjs` 168/168 di atas data demo, tanpa galat konsol, lalu `test:api` 60/60.
+- **Hasil terakhir (7 Desember 2026, perbaikan F3 dan F4 critique ulang, sesudah `f05db06`):**
+  - `uji-browser.cjs` 170/170 di atas data demo, tanpa galat konsol, lalu `test:api` 60/60.
     CI "Periksa NPR" hijau untuk setiap commit fase 1–7.
   - Uji lengkap dan uji alamat sesi lalu (31/32 dan 21/21) skripnya hilang bersama container.
     Sebagian besar isinya sekarang tercakup di `uji-browser.cjs`.
@@ -318,8 +320,8 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
 - **Container:** `npr-kp-app-1`.
 - **Folder:** `/opt/monitoring-vsat`, dengan `docker-compose.yml` di `monitoring-vsat/`.
 - **Volume data:** `npr-kp_npr-data`, dipasang di `/data`. Cadangan disimpan di `/data/cadangan/`.
-- **Commit yang berjalan:** perbaikan F6 dan F7 (commit kode sesudah `795c605`), terpasang
-  otomatis 7 Desember 2026; sebelumnya `795c605` (F14, F26) dan `f82c88d` (F1). Semua commit perbaikan UI/UX
+- **Commit yang berjalan:** perbaikan F3 dan F4 (commit kode sesudah `f05db06`), terpasang
+  otomatis 7 Desember 2026; sebelumnya `f05db06` (F6, F7), `795c605` (F14, F26), `f82c88d` (F1). Semua commit perbaikan UI/UX
   5–7 Desember dipasang otomatis oleh cron, sekitar 3–6 menit setelah CI hijau, tanpa migrasi.
   Sebelumnya `6f8da70` dipasang otomatis 27 November 2026 pukul 03.55 WIB. Pemasangan otomatis
   dengan build pertama: `e60a767` pukul 03.00 WIB. Sebelumnya `dc554a4`

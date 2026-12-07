@@ -370,6 +370,8 @@ export function NprList() {
         title="NPR"
         desc="Semua laporan gangguan jaringan."
         diperbarui={daftar.diperbarui}
+        gagal={daftar.gagal}
+        onMuatUlang={daftar.muatUlang}
         actions={
           <>
             <Button
@@ -1223,11 +1225,48 @@ function PilihPending({ awal, jenis }: { awal: string; jenis: Jenis }) {
 
 export function NprDetail() {
   const { param, api, versi, kirim, sibuk, user, galat } = useApp();
+  // `segar` dinaikkan saat pengguna memilih menampilkan tindakan baru (F4).
+  const [segar, setSegar] = useState(0);
   const { data, error } = useMuat<DataNprDetail>(
     `/api/nprs/${param}`,
     api,
-    versi,
+    versi + segar,
   );
+  // Critique ulang F4: detail NPR tidak dimuat ulang otomatis (isian form bisa
+  // terhapus), tetapi riwayatnya diperiksa di latar tiap 60 detik dan saat tab
+  // aktif lagi. Bila ada tindakan baru (mis. dari rekan), muncul pemberitahuan;
+  // data baru baru dipakai setelah pengguna memilih "Tampilkan".
+  const [diServer, setDiServer] = useState<{
+    jumlah: number;
+    oleh: string;
+    jenis: string;
+    waktu: string;
+  } | null>(null);
+  useEffect(() => {
+    let aktif = true;
+    const periksa = () => {
+      if (document.visibilityState !== "visible") return;
+      api<DataNprDetail>(`/api/nprs/${param}`)
+        .then((d) => {
+          const akhir = d.actions[d.actions.length - 1];
+          if (aktif && akhir)
+            setDiServer({
+              jumlah: d.actions.length,
+              oleh: akhir.created_by,
+              jenis: akhir.kind,
+              waktu: akhir.occurred_at,
+            });
+        })
+        .catch(() => {});
+    };
+    const timer = setInterval(periksa, 60_000);
+    document.addEventListener("visibilitychange", periksa);
+    return () => {
+      aktif = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", periksa);
+    };
+  }, [param, api]);
   // Draf form tindakan per NPR: jenis tindakan dan catatan (lampiran tidak ikut).
   const kunciDraf = `tindakan:${param}`;
   const [draf] = useState(() =>
@@ -1392,6 +1431,35 @@ export function NprDetail() {
           )
         }
       />
+
+      {diServer && diServer.jumlah > actions.length && (
+        <div
+          role="status"
+          data-testid="tindakan-baru"
+          className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900"
+        >
+          <span>
+            Ada {diServer.jumlah - actions.length} tindakan baru di NPR ini:{" "}
+            <span className="font-semibold">{labelJenis(diServer.jenis)}</span>{" "}
+            oleh {diServer.oleh}, {waktu(diServer.waktu)}.
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            className="bg-white"
+            onClick={() => {
+              // Catatan yang sedang diketik tetap ada setelah form dimuat ulang.
+              const isian = document.querySelector<HTMLTextAreaElement>(
+                "main form textarea[name=notes]",
+              );
+              if (isian) setCatatanAwal(isian.value);
+              setSegar((s) => s + 1);
+            }}
+          >
+            Tampilkan
+          </Button>
+        </div>
+      )}
 
       {/* Ringkasan: fakta utama NPR dalam sel berlabel (pola sama dengan
           strip Ringkasan di Dashboard dan kolom tabel NPR). */}
