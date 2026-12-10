@@ -1,6 +1,6 @@
 # Hasil pemeriksaan
 
-Pemeriksaan terakhir: 7 Desember 2026, pada kode commit `03c7f88` (dokumen yang diperbarui
+Pemeriksaan terakhir: 10 Desember 2026, pada kode commit `05e5c15` (dokumen yang diperbarui
 sesudahnya tidak mengubah kode). Setiap putaran memakai database baru berisi data dummy
 (`npm run demo`); source code tidak membawa database.
 
@@ -11,7 +11,7 @@ sesudahnya tidak mengubah kode). Setiap putaran memakai database baru berisi dat
 | Format | `npm run format:check` | lulus |
 | Build tampilan dan server | `npm run build`, `npm run build:server` | lulus |
 | Uji API | `npm run test:api` | 61/61 lulus |
-| Uji browser (Playwright, Chromium) | lihat di bawah | 205/205 lulus, tanpa galat konsol |
+| Uji browser (Playwright, Chromium) | lihat di bawah | 216/216 lulus, tanpa galat konsol |
 | CI GitHub Actions | semua di atas, lalu build image Docker dan cek `/api/health` | lulus |
 | Server percobaan (Docker) | pembaruan otomatis setelah CI lulus | terpasang, `/api/health` sehat |
 
@@ -26,8 +26,10 @@ master, dan daftar NPR.
 login, Dashboard, NPR dari dibuat sampai Close (termasuk dialog konfirmasi dan pesan validasi
 berbahasa Indonesia), Trouble Ticket dan unduh PDF TT, TT Gamas dari dibuat sampai ditutup dan unduh
 PDF, Laporan SLA, Customer dan Remote (tambah dan ubah), Pengguna, filter dan pencarian yang
-tersimpan di alamat (Back dan F5), tautan ke detail, muat ulang otomatis, teks yang tidak terpotong,
-dan tampilan tanpa geser samping di HP. Skrip uji ini (`uji-browser.cjs`) ada di repository
+tersimpan di alamat (Back dan F5), tautan ke detail (termasuk menu yang tetap Trouble Ticket saat NPR
+dibuka dari daftar TT), kartu Dashboard yang membuka daftar yang sesuai, tombol Simpan/Kirim di
+dialog panjang yang terlihat tanpa menggulir, muat ulang otomatis, teks yang tidak terpotong, dan
+tampilan tanpa geser samping di HP. Skrip uji ini (`uji-browser.cjs`) ada di repository
 pengembangan dan dijalankan oleh CI; tidak ikut di folder aplikasi.
 
 ## Belum diuji

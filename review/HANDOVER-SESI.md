@@ -1,15 +1,30 @@
 # Serah terima sesi Claude Code: NPR (Network Problem Report)
 
 Dokumen ini untuk sesi Claude Code berikutnya, supaya bisa melanjutkan tanpa membaca ulang
-percakapan lama. Keadaan per 7 Desember 2026 di branch `Rev-NPR-Tyio`. Server menjalankan
-commit `071b34a` (perbaikan UI/UX fase 1–8, 21 temuan critique ulang, dan dokumen aplikasi untuk
-pengiriman), dipasang otomatis (build ulang) oleh cron pembaruan; lihat bagian 6.
+percakapan lama. Keadaan per 10 Desember 2026 di branch `Rev-NPR-Tyio`. Server menjalankan
+commit dokumen 10 Desember yang memuat catatan ini (perbaikan UI/UX fase 1–8, 24 temuan critique
+ulang, S1, dan dokumen aplikasi), dipasang otomatis (build ulang) oleh cron pembaruan; lihat bagian 6.
 
-## 0. Mulai di sini (serah terima terakhir: 7 Desember 2026)
+## 0. Mulai di sini (serah terima terakhir: 10 Desember 2026)
 
 Tidak ada pekerjaan yang setengah jalan. Semua sudah di-commit, di-push, dan terpasang di server.
-**Perbaikan (P-3) dan pengiriman source code (P-4) selesai.** Belum ada permintaan berikutnya;
-tanyakan pengguna (mis. tanggapan penerima ZIP, panduan PDF, atau critique ulang).
+Belum ada permintaan berikutnya; tanyakan pengguna.
+
+**10 Desember 2026: F28, F34, F35 (critique ulang) dan S1 (review 27 November) diperbaiki**
+atas permintaan pengguna, commit kode `05e5c15`:
+- F28: kartu Dashboard "TT Menunggu Report" membuka daftar TT (`/tt?report=menunggu`), bukan daftar
+  NPR.
+- F34, F35: dialog Tambah/Ubah Remote dan TT Gamas Baru hanya menggulir isiannya; tombol
+  Simpan/Kirim selalu terlihat. Di HP daftar site Gamas tidak punya gulir sendiri.
+- S1: NPR yang dibuka dari daftar TT memakai `/npr/<id>?asal=tt`, jadi menu sidebar dan breadcrumb
+  tetap Trouble Ticket (juga setelah F5 dan di tab baru).
+- Uji browser 216/216 (11 cek baru: gagal pada kode lama, lulus pada kode baru), `test:api` 61/61.
+  Rincian di `HANDOVER-PERBAIKAN-UI.md` bagian 1, 5, dan 7.
+- ZIP pengiriman dibuat ulang dari commit dokumen yang memuat catatan ini (nama berkas memakai hash
+  `git log -1 --format=%h -- monitoring-vsat`) dan dikirim lewat percakapan. ZIP `9522adc` yang
+  dikirim 8 Desember sudah usang.
+
+Sebelumnya (7 Desember): **perbaikan (P-3) dan pengiriman source code (P-4) selesai.**
 
 **Perbaikan UI/UX hasil critique (4 Desember 2026) selesai: fase 1–8, 31 langkah.** Critique ulang
 pada 7 Desember memberi **28/40** (dari 25/40). Rincian langkah, commit, uji, penyimpangan, temuan
@@ -31,13 +46,14 @@ baru dari commit terbaru dan perbarui `monitoring-vsat/HASIL-PEMERIKSAAN.md`.
 1. `git fetch origin Rev-NPR-Tyio && git status -sb`. Harus di branch `Rev-NPR-Tyio` dan sama
    dengan `origin` (sesi bisa dimulai di branch bawaan `claude/...`; lihat
    `HANDOVER-PERBAIKAN-UI.md` bagian 3 untuk cara pindah dan push).
-2. `curl -s https://kp.helonoia.com/api/health`. Saat serah terima: versi = `071b34a` (commit
-   dokumen sesudah kode terakhir `03c7f88` dan dokumen aplikasi `9522adc`; versi adalah HEAD saat
-   build). Commit yang hanya mengubah berkas di luar `monitoring-vsat/` dipasang tanpa build, jadi
-   versinya tetap.
+2. `curl -s https://kp.helonoia.com/api/health`. Saat serah terima: versi = commit terakhir
+   yang mengubah `monitoring-vsat/` (`git log -1 --format=%h -- monitoring-vsat`), yaitu commit
+   dokumen sesudah kode `05e5c15`, karena `HASIL-PEMERIKSAAN.md` ada di `monitoring-vsat/`;
+   versi adalah HEAD saat build. Commit yang hanya mengubah berkas di luar
+   `monitoring-vsat/` dipasang tanpa build, jadi versinya tetap.
 3. Cek CI terakhir lewat REST (alat MCP github sering gagal tersambung):
    `gh api "repos/felicidad126/tyio/actions/runs?branch=Rev-NPR-Tyio&per_page=1"`. Semua commit
-   fase 1–8 hijau.
+   fase 1–8 dan 10 Desember hijau.
 4. Tanyakan pengguna apa yang ingin dikerjakan.
 
 **Selesai di sesi 5–7 Desember 2026:** perbaikan UI/UX langkah 3.4 sampai 7.4 dan fase 8 (commit
@@ -280,7 +296,8 @@ Sejak `a617a82` (7 Desember 2026, akhir perbaikan UI/UX fase 1–7): uji browser
 `test:api` 60/60. Sejak `f82c88d` (7 Desember, perbaikan F1 critique ulang): uji browser
 161/161, `test:api` 60/60. Sejak `795c605` (F14, F26): 164/164. Sejak `f05db06` (F6, F7): 168/168.
 Sejak `bebda6a` (F3, F4): 170/170. Sejak `a5c338e` (F5, F10, F11): 173/173. Sejak `03c7f88`
-(kelompok perbaikan P-3: F12–F44): uji browser **205/205**, `test:api` **61/61**.
+(kelompok perbaikan P-3: F12–F44): uji browser 205/205, `test:api` 61/61. Sejak `05e5c15`
+(10 Desember, F28, F34, F35, S1): uji browser **216/216**, `test:api` **61/61**.
 
 Pemeriksaan yang sama bisa dijalankan lokal dari folder `monitoring-vsat/`:
 
@@ -306,7 +323,7 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
   ```bash
   DB_PATH=<folder-uji>/npr.sqlite node dist/server/demo.js   # data demo, sebelum test:api
   TEST_BASE_URL=http://127.0.0.1:3100 TEST_USERNAME=<admin> TEST_PASSWORD=<sandi> \
-    UJI_OUT=<folder-hasil> node ../review/uji/uji-browser.cjs   # harus 205/205
+    UJI_OUT=<folder-hasil> node ../review/uji/uji-browser.cjs   # harus 216/216
   ```
 
   `uji-browser.cjs` memeriksa urut No. NPR dan Status, filter `kondisi` (termasuk urutan dan
@@ -324,8 +341,8 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
   fungsinya di `HANDOVER-PERBAIKAN-UI.md` bagian 5. **Selalu pakai database baru dengan data demo
   untuk setiap putaran**, jalankan `uji-browser.cjs` dulu baru `test:api`, dan buka daftar NPR yang
   butuh NPR Closed atau halaman 2 dengan `/npr?status=semua` (sejak 7.3 `/npr` menyaring Aktif).
-- **Hasil terakhir (7 Desember 2026, `03c7f88`, kelompok perbaikan P-3 critique ulang):**
-  - `uji-browser.cjs` 205/205 di atas data demo, tanpa galat konsol, lalu `test:api` 61/61.
+- **Hasil terakhir (10 Desember 2026, `05e5c15`, F28, F34, F35, S1):**
+  - `uji-browser.cjs` 216/216 di atas data demo, tanpa galat konsol, lalu `test:api` 61/61.
     CI "Periksa NPR" hijau untuk setiap commit fase 1–7.
   - Uji lengkap dan uji alamat sesi lalu (31/32 dan 21/21) skripnya hilang bersama container.
     Sebagian besar isinya sekarang tercakup di `uji-browser.cjs`.
@@ -399,10 +416,12 @@ DB_PATH=<folder-uji>/npr.sqlite PORT=3100 HOST=127.0.0.1 node dist/server/main.j
 
 **Dari perbaikan UI/UX (5–7 Desember 2026).** Daftar lengkap di `HANDOVER-PERBAIKAN-UI.md` bagian 7
 (belum diuji) dan bagian 8 (temuan critique ulang). Yang terpenting:
-- Critique ulang (28/40) menemukan 44 temuan; 21 sudah diperbaiki (F1, F3, F4, F5, F6, F7, F10,
-  F11, F12, F14, F16, F17, F21, F22, F26, F27, F29, F36, F37, F41, F44). Sisanya fitur baru (tidak
-  dikerjakan, P-3), termasuk P1 F2 (site dalam Gamas aktif tidak diberi tanda di NPR), atau perlu
-  keputusan pengguna (F8, F39). Rinciannya di `HANDOVER-PERBAIKAN-UI.md` bagian 8.
+- Critique ulang (28/40) menemukan 44 temuan; 24 sudah diperbaiki (F1, F3, F4, F5, F6, F7, F10,
+  F11, F12, F14, F16, F17, F21, F22, F26, F27, F28, F29, F34, F35, F36, F37, F41, F44). Sisanya
+  fitur baru (tidak dikerjakan, P-3), termasuk P1 F2 (site dalam Gamas aktif tidak diberi tanda di
+  NPR), perlu keputusan pengguna (F8, F39), bertentangan dengan keputusan (F19, F24, F25, F33), atau
+  perbaikan kecil P3 yang belum diminta (F20, F23, F30, F31, F32, F40, F42, F43). Rinciannya di
+  `HANDOVER-PERBAIKAN-UI.md` bagian 8 dan 11.
 - Panduan PDF (`PANDUAN-PENGGUNAAN-NPR.pdf`) masih versi 28 November dan tidak ikut dikirim (P-4).
 - `MULAI-WINDOWS.cmd` belum pernah dijalankan di Windows sungguhan.
 - `PROMPT-UJI-BROWSER.md` sudah disesuaikan dengan `03c7f88`, tetapi alur lengkapnya belum dijalankan
@@ -501,8 +520,11 @@ Catatan lain yang terbuka (dikerjakan hanya bila diminta):
   langkah untuk perubahan paket C (filter Aktif, tombol ×, konfirmasi Batal, `tel:`).
 
 **Review UI/UX 27 November 2026** (dari pengguna, akun Admin, desktop ±1500 px dan HP 375 px).
-Semua temuan Tinggi sudah dicocokkan dengan kode dan memang ada. Pengguna memilih paket C saja;
-paket lain menunggu keputusan:
+Semua temuan Tinggi sudah dicocokkan dengan kode dan memang ada. Pengguna memilih paket C saja.
+Paket A dan B kemudian tercakup oleh perbaikan UI/UX 4–7 Desember (T4 langkah 1.1, T1 langkah
+2.2, T2 langkah 3.1–3.2, T3 langkah 3.3), dan S1 diperbaiki 10 Desember (`05e5c15`). Dari
+paket D, R2 tercakup langkah 2.1, R7 langkah 6.4, S6 langkah 1.3. Kolom Status di bawah adalah
+keadaan 27 November:
 
 | Paket | Temuan | Status |
 |---|---|---|

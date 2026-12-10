@@ -16,7 +16,7 @@ Aturan singkat (rincian di dokumen itu):
 - **Kode aplikasi** ada di `monitoring-vsat/`. Folder `apps/`, `packages/`, `deploy/` milik
   proyek lama.
 - **Pemeriksaan setelah perubahan:**
-  - `tsc -b`, lint, Prettier, build, build:server, `test:api` (61/61), uji browser (205/205).
+  - `tsc -b`, lint, Prettier, build, build:server, `test:api` (61/61), uji browser (216/216).
   - Uji browser di lebar laptop dan HP.
   - Setelah push, pastikan job "Periksa NPR" (workflow NPR di GitHub Actions) lulus. Server
     hanya memasang commit yang lulus.
