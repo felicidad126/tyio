@@ -141,10 +141,13 @@ function Brand() {
 
 function Navigasi({
   page,
+  asal,
   go,
   admin,
 }: {
   page: Page;
+  /** Daftar asal halaman detail: menu itu yang ditandai aktif (review S1). */
+  asal?: Page;
   go: (p: Page) => void;
   admin: boolean;
 }) {
@@ -163,7 +166,9 @@ function Navigasi({
             </div>
             <ul className="space-y-0.5">
               {item.map((m) => {
-                const aktif = page === m.page || m.aktif?.includes(page);
+                const aktif = asal
+                  ? m.page === asal
+                  : page === m.page || m.aktif?.includes(page);
                 const Icon = m.icon;
                 return (
                   <li key={m.page}>
@@ -212,15 +217,18 @@ function KakiSidebar() {
 
 function Breadcrumb({
   page,
+  asal,
   go,
   nama,
 }: {
   page: Page;
+  /** Daftar asal halaman detail menggantikan induk bawaannya (review S1). */
+  asal?: Page;
   go: (p: Page) => void;
   /** Nama halaman detail (mis. nomor NPR) menggantikan "Detail". */
   nama?: string;
 }) {
-  const induk = indukHalaman[page];
+  const induk = asal ?? indukHalaman[page];
   const garis = (
     <span className="mx-1.5 text-border" aria-hidden>
       /
@@ -275,7 +283,7 @@ const inisial = (nama: string) =>
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [memeriksa, setMemeriksa] = useState(true);
-  const [{ page, param }, setLokasi] = useState<Lokasi>(lokasiAwal);
+  const [{ page, param, asal }, setLokasi] = useState<Lokasi>(lokasiAwal);
   const [menuHp, setMenuHp] = useState(false);
   const [gantiPassword, setGantiPassword] = useState(false);
   const [versi, setVersi] = useState(0);
@@ -335,11 +343,11 @@ export default function App() {
 
   // Pindah halaman: alamat browser ikut berganti dan tercatat di riwayat,
   // supaya tombol Back kembali ke halaman sebelumnya.
-  const go = useCallback((p: Page, prm?: string | number) => {
-    const alamat = keAlamat(p, prm);
+  const go = useCallback((p: Page, prm?: string | number, asl?: Page) => {
+    const alamat = keAlamat(p, prm, asl);
     if (alamat !== window.location.pathname + window.location.search)
       window.history.pushState(null, "", alamat);
-    setLokasi({ page: p, param: prm });
+    setLokasi({ page: p, param: prm, asal: asl });
     setMenuHp(false);
     window.scrollTo({ top: 0 });
   }, []);
@@ -514,7 +522,7 @@ export default function App() {
           <div className="flex h-14 items-center border-b border-white/10 px-3">
             <Brand />
           </div>
-          <Navigasi page={page} go={go} admin={admin} />
+          <Navigasi page={page} asal={asal} go={go} admin={admin} />
           <KakiSidebar />
         </aside>
 
@@ -528,7 +536,7 @@ export default function App() {
             <div className="flex h-14 items-center border-b border-white/10 px-3">
               <Brand />
             </div>
-            <Navigasi page={page} go={go} admin={admin} />
+            <Navigasi page={page} asal={asal} go={go} admin={admin} />
             <KakiSidebar />
           </SheetContent>
         </Sheet>
@@ -542,7 +550,12 @@ export default function App() {
             >
               <Menu className="size-5" />
             </button>
-            <Breadcrumb page={page} go={go} nama={namaKini?.jejak} />
+            <Breadcrumb
+              page={page}
+              asal={asal}
+              go={go}
+              nama={namaKini?.jejak}
+            />
 
             <DropdownMenu>
               <DropdownMenuTrigger

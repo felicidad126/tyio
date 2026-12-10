@@ -79,6 +79,30 @@ const DialogFooter = ({
 );
 DialogFooter.displayName = "DialogFooter";
 
+/**
+ * Dialog untuk form panjang (Tambah/Ubah Remote, TT Gamas Baru): hanya isinya
+ * yang digulir, judul dan tombol simpan tetap terlihat (critique ulang F34,
+ * F35). Susunan:
+ *
+ *   <DialogContent className={DIALOG_PANJANG.isi}>
+ *     <DialogHeader className={DIALOG_PANJANG.kepala}>…</DialogHeader>
+ *     <form className={DIALOG_PANJANG.form}>
+ *       <div className={DIALOG_PANJANG.gulir}>isian…</div>
+ *       <DialogFooter className={DIALOG_PANJANG.kaki}>tombol…</DialogFooter>
+ *     </form>
+ *   </DialogContent>
+ *
+ * `dvh` mengikuti tinggi layar HP yang terlihat (bilah alamat, keyboard),
+ * jadi tombol tidak tertutup.
+ */
+const DIALOG_PANJANG = {
+  isi: "flex max-h-[92dvh] flex-col gap-0 p-0",
+  kepala: "shrink-0 px-6 pb-4 pr-12 pt-6",
+  form: "flex min-h-0 flex-1 flex-col",
+  gulir: "min-h-0 flex-1 overflow-y-auto px-6 pb-5 pt-1",
+  kaki: "shrink-0 gap-2 border-t px-6 py-4",
+} as const;
+
 const DialogTitle = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Title>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
@@ -117,4 +141,5 @@ export {
   DialogFooter,
   DialogTitle,
   DialogDescription,
+  DIALOG_PANJANG,
 };

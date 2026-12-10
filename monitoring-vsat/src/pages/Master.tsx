@@ -25,6 +25,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DIALOG_PANJANG,
 } from "@/components/ui/dialog";
 import {
   EmptyState,
@@ -54,9 +55,17 @@ import { useMuat } from "@/useMuat";
 import { cn } from "@/lib/utils";
 import { BATAS, POLA_KODE_CUSTOMER } from "../../shared/batas";
 
-function Footer({ onBatal, sibuk }: { onBatal: () => void; sibuk: boolean }) {
+function Footer({
+  onBatal,
+  sibuk,
+  className = "gap-2 border-t pt-4",
+}: {
+  onBatal: () => void;
+  sibuk: boolean;
+  className?: string;
+}) {
   return (
-    <DialogFooter className="gap-2 border-t pt-4">
+    <DialogFooter className={className}>
       <Button type="button" variant="outline" onClick={onBatal}>
         Batal
       </Button>
@@ -1143,8 +1152,9 @@ export function RemotePage() {
           if (!buka) tutupForm();
         }}
       >
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
+        {/* Critique ulang F34: hanya isian yang digulir; Simpan tetap terlihat. */}
+        <DialogContent className={cn(DIALOG_PANJANG.isi, "sm:max-w-2xl")}>
+          <DialogHeader className={DIALOG_PANJANG.kepala}>
             <DialogTitle>
               {ubah ? `Ubah Remote ${ubah.site_id}` : "Tambah Remote"}
             </DialogTitle>
@@ -1156,7 +1166,7 @@ export function RemotePage() {
           </DialogHeader>
           <form
             key={ubah?.id ?? "baru"}
-            className="space-y-5"
+            className={DIALOG_PANJANG.form}
             onSubmit={async (e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
@@ -1180,147 +1190,153 @@ export function RemotePage() {
               if (hasil) tutupForm();
             }}
           >
-            <Kelompok judul="Site">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
-                {ubah ? (
-                  <NilaiTerkunci
-                    label="Customer"
-                    nilai={customerById(ubah.customer_id).name}
-                  />
-                ) : (
-                  <div>
-                    <FieldLabel>Customer</FieldLabel>
-                    <Select
-                      name="customer_id"
-                      required
-                      value={customerBaru}
-                      onValueChange={setCustomerBaru}
-                    >
-                      <SelectTrigger aria-label="Customer">
-                        <SelectValue placeholder="Pilih Customer" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {customers.map((c) => (
-                          <SelectItem key={c.id} value={String(c.id)}>
-                            {c.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                )}
-                <div>
-                  <FieldLabel>Jarkom</FieldLabel>
-                  <ToggleGroup
-                    aria-label="Jarkom"
-                    type="single"
-                    value={jarkomBaru}
-                    onValueChange={(v) => v && setJarkomBaru(v)}
-                    className="inline-flex justify-start rounded-md border p-0.5"
-                  >
-                    {["VSAT", "M2M"].map((j) => (
-                      <ToggleGroupItem
-                        key={j}
-                        value={j}
-                        className="h-8 px-5 data-[state=on]:bg-navy data-[state=on]:text-white"
+            <div className={cn(DIALOG_PANJANG.gulir, "space-y-5")}>
+              <Kelompok judul="Site">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
+                  {ubah ? (
+                    <NilaiTerkunci
+                      label="Customer"
+                      nilai={customerById(ubah.customer_id).name}
+                    />
+                  ) : (
+                    <div>
+                      <FieldLabel>Customer</FieldLabel>
+                      <Select
+                        name="customer_id"
+                        required
+                        value={customerBaru}
+                        onValueChange={setCustomerBaru}
                       >
-                        {j}
-                      </ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
-                </div>
-                {ubah ? (
-                  <NilaiTerkunci label="Site ID" nilai={ubah.site_id} />
-                ) : (
+                        <SelectTrigger aria-label="Customer">
+                          <SelectValue placeholder="Pilih Customer" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {customers.map((c) => (
+                            <SelectItem key={c.id} value={String(c.id)}>
+                              {c.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                  <div>
+                    <FieldLabel>Jarkom</FieldLabel>
+                    <ToggleGroup
+                      aria-label="Jarkom"
+                      type="single"
+                      value={jarkomBaru}
+                      onValueChange={(v) => v && setJarkomBaru(v)}
+                      className="inline-flex justify-start rounded-md border p-0.5"
+                    >
+                      {["VSAT", "M2M"].map((j) => (
+                        <ToggleGroupItem
+                          key={j}
+                          value={j}
+                          className="h-8 px-5 data-[state=on]:bg-navy data-[state=on]:text-white"
+                        >
+                          {j}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  </div>
+                  {ubah ? (
+                    <NilaiTerkunci label="Site ID" nilai={ubah.site_id} />
+                  ) : (
+                    <label>
+                      <FieldLabel>Site ID</FieldLabel>
+                      <Input
+                        name="site_id"
+                        required
+                        maxLength={BATAS.siteId}
+                        placeholder={`Mis. ${kodeContoh}-0404`}
+                      />
+                    </label>
+                  )}
                   <label>
-                    <FieldLabel>Site ID</FieldLabel>
+                    <FieldLabel>Nama Lokasi ATM</FieldLabel>
                     <Input
-                      name="site_id"
+                      name="location"
                       required
-                      maxLength={BATAS.siteId}
-                      placeholder={`Mis. ${kodeContoh}-0404`}
+                      maxLength={BATAS.lokasiAtm}
+                      placeholder="Mis. ATM Pasar Atom"
+                      defaultValue={ubah?.location}
                     />
                   </label>
-                )}
-                <label>
-                  <FieldLabel>Nama Lokasi ATM</FieldLabel>
-                  <Input
-                    name="location"
+                </div>
+              </Kelompok>
+              <Kelompok judul="Lokasi">
+                <label className="block">
+                  <FieldLabel>Alamat</FieldLabel>
+                  <Textarea
+                    name="address"
+                    rows={2}
                     required
-                    maxLength={BATAS.lokasiAtm}
-                    placeholder="Mis. ATM Pasar Atom"
-                    defaultValue={ubah?.location}
+                    maxLength={BATAS.alamat}
+                    defaultValue={ubah?.address}
                   />
                 </label>
-              </div>
-            </Kelompok>
-            <Kelompok judul="Lokasi">
-              <label className="block">
-                <FieldLabel>Alamat</FieldLabel>
-                <Textarea
-                  name="address"
-                  rows={2}
-                  required
-                  maxLength={BATAS.alamat}
-                  defaultValue={ubah?.address}
-                />
-              </label>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <label>
-                  <FieldLabel>Kota</FieldLabel>
-                  <Input
-                    name="city"
-                    required
-                    maxLength={BATAS.kota}
-                    defaultValue={ubah?.city}
-                  />
-                </label>
-                <label>
-                  <FieldLabel>Provinsi</FieldLabel>
-                  <Input
-                    name="province"
-                    required
-                    maxLength={BATAS.provinsi}
-                    defaultValue={ubah?.province}
-                  />
-                </label>
-              </div>
-            </Kelompok>
-            <Kelompok judul="Jaringan dan PIC">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <label>
-                  <FieldLabel>IP LAN</FieldLabel>
-                  <Input
-                    name="ip_lan"
-                    required
-                    maxLength={BATAS.ipLan}
-                    placeholder="192.0.2.10"
-                    className="font-mono placeholder:text-muted-foreground"
-                    defaultValue={ubah?.ip_lan}
-                  />
-                </label>
-                <label>
-                  <FieldLabel>Nama PIC</FieldLabel>
-                  <Input
-                    name="pic_name"
-                    required
-                    maxLength={BATAS.namaPic}
-                    defaultValue={ubah?.pic_name}
-                  />
-                </label>
-                <label>
-                  <FieldLabel>Telepon PIC</FieldLabel>
-                  <Input
-                    name="pic_phone"
-                    required
-                    inputMode="tel"
-                    maxLength={BATAS.teleponPic}
-                    defaultValue={ubah?.pic_phone}
-                  />
-                </label>
-              </div>
-            </Kelompok>
-            <Footer onBatal={tutupForm} sibuk={sibuk} />
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <label>
+                    <FieldLabel>Kota</FieldLabel>
+                    <Input
+                      name="city"
+                      required
+                      maxLength={BATAS.kota}
+                      defaultValue={ubah?.city}
+                    />
+                  </label>
+                  <label>
+                    <FieldLabel>Provinsi</FieldLabel>
+                    <Input
+                      name="province"
+                      required
+                      maxLength={BATAS.provinsi}
+                      defaultValue={ubah?.province}
+                    />
+                  </label>
+                </div>
+              </Kelompok>
+              <Kelompok judul="Jaringan dan PIC">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <label>
+                    <FieldLabel>IP LAN</FieldLabel>
+                    <Input
+                      name="ip_lan"
+                      required
+                      maxLength={BATAS.ipLan}
+                      placeholder="192.0.2.10"
+                      className="font-mono placeholder:text-muted-foreground"
+                      defaultValue={ubah?.ip_lan}
+                    />
+                  </label>
+                  <label>
+                    <FieldLabel>Nama PIC</FieldLabel>
+                    <Input
+                      name="pic_name"
+                      required
+                      maxLength={BATAS.namaPic}
+                      defaultValue={ubah?.pic_name}
+                    />
+                  </label>
+                  <label>
+                    <FieldLabel>Telepon PIC</FieldLabel>
+                    <Input
+                      name="pic_phone"
+                      required
+                      inputMode="tel"
+                      maxLength={BATAS.teleponPic}
+                      defaultValue={ubah?.pic_phone}
+                    />
+                  </label>
+                </div>
+              </Kelompok>
+            </div>
+            <Footer
+              onBatal={tutupForm}
+              sibuk={sibuk}
+              className={DIALOG_PANJANG.kaki}
+            />
           </form>
         </DialogContent>
       </Dialog>

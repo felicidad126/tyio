@@ -4,7 +4,21 @@
 import { useCallback, useState } from "react";
 import type { Page } from "@/lib/app";
 
-export type Lokasi = { page: Page; param?: string | number };
+export type Lokasi = {
+  page: Page;
+  param?: string | number;
+  /**
+   * Daftar asal halaman detail (review S1): NPR yang dibuka dari daftar TT
+   * memakai alamat /npr/12?asal=tt, supaya menu sidebar dan breadcrumb tetap
+   * di Trouble Ticket, juga setelah F5 atau dibuka di tab baru.
+   */
+  asal?: Page;
+};
+
+/** Asal yang diterima per halaman detail; nilai lain diabaikan. */
+const ASAL_SAH: Partial<Record<Page, readonly Page[]>> = {
+  "npr-detail": ["tt"],
+};
 
 /** Halaman biasa dan alamatnya (tanpa parameter). */
 const ALAMAT: Record<Page, string> = {
@@ -24,6 +38,8 @@ const ALAMAT: Record<Page, string> = {
 /** Nama parameter di belakang tanda tanya, untuk halaman daftar. */
 const NAMA_PARAM: Partial<Record<Page, string>> = {
   npr: "kondisi",
+  // Kartu "TT Menunggu Report" di Dashboard membuka /tt?report=menunggu (F28).
+  tt: "report",
   sla: "bulan",
   remote: "customer",
 };
@@ -31,11 +47,20 @@ const NAMA_PARAM: Partial<Record<Page, string>> = {
 const idValid = (s: string | null) =>
   s !== null && /^[1-9]\d{0,9}$/.test(s) ? Number(s) : undefined;
 
-/** Halaman + parameter → alamat, mis. ("npr-detail", 12) → "/npr/12". */
-export function keAlamat(page: Page, param?: string | number): string {
+/**
+ * Halaman + parameter → alamat, mis. ("npr-detail", 12) → "/npr/12", dan
+ * ("npr-detail", 12, "tt") → "/npr/12?asal=tt".
+ */
+export function keAlamat(
+  page: Page,
+  param?: string | number,
+  asal?: Page,
+): string {
   const dasar = ALAMAT[page];
-  if (page === "npr-detail" || page === "gamas-detail")
-    return `${dasar}/${param ?? ""}`;
+  if (page === "npr-detail" || page === "gamas-detail") {
+    const ekor = asal && ASAL_SAH[page]?.includes(asal) ? `?asal=${asal}` : "";
+    return `${dasar}/${param ?? ""}${ekor}`;
+  }
   const nama = NAMA_PARAM[page];
   if (nama && param !== undefined && param !== "")
     return `${dasar}?${new URLSearchParams({ [nama]: String(param) })}`;
@@ -53,7 +78,12 @@ export function dariAlamat(pathname: string, search: string): Lokasi | null {
     if (utama === "npr" && kedua === "baru") return { page: "npr-baru" };
     const id = idValid(kedua);
     if (id === undefined) return null;
-    if (utama === "npr") return { page: "npr-detail", param: id };
+    if (utama === "npr") {
+      const asal = ASAL_SAH["npr-detail"]?.find((a) => a === q.get("asal"));
+      return asal
+        ? { page: "npr-detail", param: id, asal }
+        : { page: "npr-detail", param: id };
+    }
     if (utama === "gamas") return { page: "gamas-detail", param: id };
     return null;
   }
