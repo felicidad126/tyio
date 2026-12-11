@@ -19,6 +19,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DIALOG_PANJANG,
 } from "@/components/ui/dialog";
 import {
   EmptyState,
@@ -121,15 +122,18 @@ function FormGamas({
         onOpenChange(v);
       }}
     >
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
+      {/* Critique ulang F35: hanya isian yang digulir dan tombol Kirim selalu
+          terlihat. Di HP daftar site tidak punya gulir sendiri (tidak ada
+          gulir di dalam gulir); di laptop tetap setinggi 13 rem. */}
+      <DialogContent className={cn(DIALOG_PANJANG.isi, "sm:max-w-xl")}>
+        <DialogHeader className={DIALOG_PANJANG.kepala}>
           <DialogTitle>TT Gamas Baru</DialogTitle>
           <DialogDescription>
             Untuk gangguan yang mengenai banyak site sekaligus.
           </DialogDescription>
         </DialogHeader>
         <form
-          className="min-w-0 space-y-4"
+          className={cn(DIALOG_PANJANG.form, "min-w-0")}
           onSubmit={async (e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
@@ -152,145 +156,154 @@ function FormGamas({
             }
           }}
         >
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
-            <label>
-              <FieldLabel>Lokasi Penanganan</FieldLabel>
-              <Input
-                name="location"
+          <div className={cn(DIALOG_PANJANG.gulir, "space-y-4")}>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
+              <label>
+                <FieldLabel>Lokasi Penanganan</FieldLabel>
+                <Input
+                  name="location"
+                  required
+                  maxLength={BATAS.lokasiGamas}
+                  placeholder="Mis. HUB Surabaya"
+                />
+              </label>
+              <div>
+                <FieldLabel hint="WIB">Mulai Gangguan</FieldLabel>
+                <WaktuInput
+                  label="Mulai Gangguan"
+                  name="started_at"
+                  defaultValue={sekarangWib()}
+                  required
+                />
+              </div>
+            </div>
+            <label className="block">
+              <FieldLabel>Catatan Problem</FieldLabel>
+              <Textarea
+                name="notes"
+                rows={3}
                 required
-                maxLength={BATAS.lokasiGamas}
-                placeholder="Mis. HUB Surabaya"
+                maxLength={BATAS.catatan}
               />
             </label>
             <div>
-              <FieldLabel hint="WIB">Mulai Gangguan</FieldLabel>
-              <WaktuInput
-                label="Mulai Gangguan"
-                name="started_at"
-                defaultValue={sekarangWib()}
-                required
-              />
-            </div>
-          </div>
-          <label className="block">
-            <FieldLabel>Catatan Problem</FieldLabel>
-            <Textarea
-              name="notes"
-              rows={3}
-              required
-              maxLength={BATAS.catatan}
-            />
-          </label>
-          <div>
-            <FieldLabel
-              hint={`${dipilih.length} dipilih, minimal 1, maks. ${BATAS.siteGamas}`}
-            >
-              Site Terdampak
-            </FieldLabel>
-            <div className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] [&>*]:min-w-0">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-                <Input
-                  value={cari}
-                  onChange={(e) => setCari(e.target.value)}
-                  onKeyDown={(e) => {
-                    // Enter di kotak cari tidak boleh mengirim form.
-                    if (e.key === "Enter") e.preventDefault();
-                  }}
-                  aria-label="Cari remote"
-                  placeholder="Cari Site ID, lokasi, kota"
-                  className="pl-8"
-                />
-              </div>
-              <Select value={customer} onValueChange={setCustomer}>
-                <SelectTrigger aria-label="Customer" className="sm:w-40">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="semua">Semua customer</SelectItem>
-                  {customers.map((c) => (
-                    <SelectItem key={c.id} value={String(c.id)}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select value={jarkom} onValueChange={setJarkom}>
-                <SelectTrigger aria-label="Jarkom" className="sm:w-36">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="semua">Semua jarkom</SelectItem>
-                  {daftarJarkom.map((j) => (
-                    <SelectItem key={j} value={j}>
-                      {j}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <span data-testid="gamas-hasil">
-                {tampil.length} dari {remotes.length} remote tampil
-              </span>
-              <button
-                type="button"
-                className="font-medium text-navy underline underline-offset-2 disabled:no-underline disabled:opacity-50"
-                disabled={tampil.length === 0 || semuaTampilTerpilih}
-                onClick={() =>
-                  setDipilih((d) => [
-                    ...d,
-                    ...tampil.map((r) => r.id).filter((id) => !d.includes(id)),
-                  ])
-                }
+              <FieldLabel
+                hint={`${dipilih.length} dipilih, minimal 1, maks. ${BATAS.siteGamas}`}
               >
-                Pilih semua hasil
-              </button>
-              <button
-                type="button"
-                className="font-medium text-navy underline underline-offset-2 disabled:no-underline disabled:opacity-50"
-                disabled={dipilih.length === 0}
-                onClick={() => setDipilih([])}
-              >
-                Kosongkan
-              </button>
-            </div>
-            <div className="max-h-52 divide-y overflow-y-auto rounded-md border">
-              {!master.data && (
-                <p className="px-3 py-2 text-sm text-muted-foreground">
-                  Memuat daftar remote…
-                </p>
-              )}
-              {master.data && tampil.length === 0 && (
-                <p className="px-3 py-2 text-sm text-muted-foreground">
-                  Tidak ada remote yang cocok dengan saringan.
-                </p>
-              )}
-              {tampil.map((r) => (
-                <label
-                  key={r.id}
-                  className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-muted/50"
-                >
-                  <Checkbox
-                    checked={dipilih.includes(r.id)}
-                    onCheckedChange={(v) =>
-                      setDipilih((d) =>
-                        v === true ? [...d, r.id] : d.filter((x) => x !== r.id),
-                      )
-                    }
+                Site Terdampak
+              </FieldLabel>
+              <div className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] [&>*]:min-w-0">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+                  <Input
+                    value={cari}
+                    onChange={(e) => setCari(e.target.value)}
+                    onKeyDown={(e) => {
+                      // Enter di kotak cari tidak boleh mengirim form.
+                      if (e.key === "Enter") e.preventDefault();
+                    }}
+                    aria-label="Cari remote"
+                    placeholder="Cari Site ID, lokasi, kota"
+                    className="pl-8"
                   />
-                  <span className="shrink-0 font-medium">{r.site_id}</span>
-                  <span className="min-w-0 truncate text-muted-foreground">
-                    {r.location}
-                  </span>
-                  <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                    {r.jarkom}
-                  </span>
-                </label>
-              ))}
+                </div>
+                <Select value={customer} onValueChange={setCustomer}>
+                  <SelectTrigger aria-label="Customer" className="sm:w-40">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="semua">Semua customer</SelectItem>
+                    {customers.map((c) => (
+                      <SelectItem key={c.id} value={String(c.id)}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select value={jarkom} onValueChange={setJarkom}>
+                  <SelectTrigger aria-label="Jarkom" className="sm:w-36">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="semua">Semua jarkom</SelectItem>
+                    {daftarJarkom.map((j) => (
+                      <SelectItem key={j} value={j}>
+                        {j}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <span data-testid="gamas-hasil">
+                  {tampil.length} dari {remotes.length} remote tampil
+                </span>
+                <button
+                  type="button"
+                  className="font-medium text-navy underline underline-offset-2 disabled:no-underline disabled:opacity-50"
+                  disabled={tampil.length === 0 || semuaTampilTerpilih}
+                  onClick={() =>
+                    setDipilih((d) => [
+                      ...d,
+                      ...tampil
+                        .map((r) => r.id)
+                        .filter((id) => !d.includes(id)),
+                    ])
+                  }
+                >
+                  Pilih semua hasil
+                </button>
+                <button
+                  type="button"
+                  className="font-medium text-navy underline underline-offset-2 disabled:no-underline disabled:opacity-50"
+                  disabled={dipilih.length === 0}
+                  onClick={() => setDipilih([])}
+                >
+                  Kosongkan
+                </button>
+              </div>
+              <div
+                data-testid="daftar-site-gamas"
+                className="divide-y rounded-md border sm:max-h-52 sm:overflow-y-auto"
+              >
+                {!master.data && (
+                  <p className="px-3 py-2 text-sm text-muted-foreground">
+                    Memuat daftar remote…
+                  </p>
+                )}
+                {master.data && tampil.length === 0 && (
+                  <p className="px-3 py-2 text-sm text-muted-foreground">
+                    Tidak ada remote yang cocok dengan saringan.
+                  </p>
+                )}
+                {tampil.map((r) => (
+                  <label
+                    key={r.id}
+                    className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-muted/50"
+                  >
+                    <Checkbox
+                      checked={dipilih.includes(r.id)}
+                      onCheckedChange={(v) =>
+                        setDipilih((d) =>
+                          v === true
+                            ? [...d, r.id]
+                            : d.filter((x) => x !== r.id),
+                        )
+                      }
+                    />
+                    <span className="shrink-0 font-medium">{r.site_id}</span>
+                    <span className="min-w-0 truncate text-muted-foreground">
+                      {r.location}
+                    </span>
+                    <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                      {r.jarkom}
+                    </span>
+                  </label>
+                ))}
+              </div>
             </div>
           </div>
-          <DialogFooter className="gap-2 border-t pt-4">
+          <DialogFooter className={DIALOG_PANJANG.kaki}>
             <Button
               type="button"
               variant="outline"

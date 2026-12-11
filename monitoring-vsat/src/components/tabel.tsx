@@ -368,21 +368,24 @@ export function ikutiTautan(
 export function TautanDetail({
   page,
   id,
+  asal,
   className,
   children,
 }: {
   page: Page;
   id: string | number;
+  /** Daftar asal (mis. "tt"): menu dan breadcrumb tetap di daftar itu. */
+  asal?: Page;
   className?: string;
   children: ReactNode;
 }) {
   const { go } = useApp();
   return (
     <a
-      href={keAlamat(page, id)}
+      href={keAlamat(page, id, asal)}
       onClick={(e) => {
         e.stopPropagation();
-        ikutiTautan(e, () => go(page, id));
+        ikutiTautan(e, () => go(page, id, asal));
       }}
       className={className}
     >

@@ -327,7 +327,9 @@ export function Dashboard() {
             label: "TT Menunggu Report",
             value: r.menunggu_report ?? 0,
             hint: "Report teknisi belum masuk",
-            onClick: () => go("npr", "menunggu_report"),
+            // Critique ulang F28: kartu TT membuka daftar TT (NPR aktif yang
+            // TT-nya belum ada report), bukan daftar NPR.
+            onClick: () => go("tt", "menunggu"),
           },
         ]}
       />

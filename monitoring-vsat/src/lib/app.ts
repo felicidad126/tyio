@@ -20,7 +20,8 @@ export type AppState = {
   page: Page;
   /** Parameter halaman: id NPR/Gamas, kondisi filter dari Dashboard, atau id customer. */
   param?: string | number;
-  go: (page: Page, param?: string | number) => void;
+  /** `asal`: daftar asal halaman detail (mis. "tt"), lihat `Lokasi`. */
+  go: (page: Page, param?: string | number, asal?: Page) => void;
   /** Ganti parameter halaman ini (mis. filter) tanpa menambah riwayat Back. */
   gantiParam: (param?: string | number) => void;
   user: User;

@@ -414,7 +414,7 @@ export function TroubleTicket() {
                     return (
                       <tr
                         key={n.id}
-                        onClick={() => go("npr-detail", n.id)}
+                        onClick={() => go("npr-detail", n.id, "tt")}
                         className="cursor-pointer align-top hover:bg-muted/40"
                       >
                         <td className="px-4 py-3">
@@ -422,6 +422,7 @@ export function TroubleTicket() {
                             <TautanDetail
                               page="npr-detail"
                               id={n.id}
+                              asal="tt"
                               className="hover:underline focus-visible:underline"
                             >
                               {t.number}
@@ -503,6 +504,7 @@ export function TroubleTicket() {
                     <TautanDetail
                       page="npr-detail"
                       id={n.id}
+                      asal="tt"
                       className="min-w-0 flex-1 py-3.5 pl-4 pr-2 text-left active:bg-muted/60"
                     >
                       <div className="flex items-center justify-between gap-2">

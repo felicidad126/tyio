@@ -11,14 +11,15 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
   (permintaan pengguna berikutnya, satu commit per kelompok). Lalu, sesuai P-3 (pilihan pengguna
   "c"), **semua baris "perbaikan" di kandidat lanjutan**: perbaikan sedang F16, F17, F41 di sesi
   utama dan perbaikan kecil F21, F29, F22, F44, F12, F27, F36, F37 oleh empat sub-agent paralel
-  (bagian 3). **21 dari 44 temuan critique ulang sudah diperbaiki**; sisanya fitur baru (P-3) atau
-  perlu keputusan pengguna (bagian 8).
-- **Commit kode terakhir:** `03c7f88` (placeholder pendek Customer di HP; CI `223054e` gagal karena
-  kurang 1 px di 360 px). Sebelumnya `223054e` (placeholder 360 px), `1aab63c` (F36,
+  (bagian 3). Lalu (10 Desember 2026, permintaan pengguna) F28, F34, F35, dan S1 dari review
+  27 November. **24 dari 44 temuan critique ulang sudah diperbaiki**; sisanya fitur baru (P-3),
+  perlu keputusan pengguna, atau perbaikan kecil yang belum diminta (bagian 8).
+- **Commit kode terakhir:** `05e5c15` (F28, F34, F35, S1; 10 Desember 2026). Sebelumnya
+  `03c7f88` (placeholder pendek Customer di HP; CI `223054e` gagal karena kurang 1 px di 360 px), `223054e` (placeholder 360 px), `1aab63c` (F36,
   F37), `144ad43` (F12, F27), `e3cc88a` (F22, F44), `c2fe35a` (F21, F29), `e415d8b` dan `dfcf537`
   (F16, F17, F41), `a5c338e` (F5, F10, F11). Status CI dan versi server: lihat `HANDOVER-SESI.md`
-  bagian 0 (saat serah terima `071b34a`). Sesudah `03c7f88` hanya dokumen yang berubah: `9522adc`
-  (dokumen aplikasi untuk pengiriman) dan dokumen di `review/`.
+  bagian 0. Antara `03c7f88` dan `05e5c15` hanya dokumen yang berubah: `9522adc` (dokumen
+  aplikasi untuk pengiriman) dan dokumen di `review/`.
 - **Critique ulang (fase 8, 7 Desember 2026): 28/40 (Good, batas bawah)**, dari 25/40 pada 4 Desember.
   Ringkasan dan kandidat pekerjaan berikutnya di bagian 8, tabel 44 temuan di bagian 11. Laporan
   aslinya di `.impeccable/critique/` (lokal, diabaikan git; hilang bersama container), jadi
@@ -78,8 +79,9 @@ keputusan K-1 sampai K-6, daftar "Selalu dan jangan").
 | F22, F44 (agen C) | Label Report Teknisi Gamas "Diisi saat menutup" (tanpa "(opsional)"). Catatan Cara hitung SLA `max-w-[40em]` (≈80 karakter; `80ch` di huruf ini ≈115) | `e3cc88a` | 183 | 61 |
 | F12, F27 (agen B) | Dashboard: panel Gangguan Massal Aktif naik tepat di bawah kotak angka bila ada Gamas aktif (Pihak yang Ditunggu lalu selebar penuh di 1366); panah kotak angka selalu tampak samar | `144ad43` | 187 | 61 |
 | F36, F37 (agen D) | HP: `Toolbar` prop `placeholderPendek` (< 640 px; `aria-label` tetap lengkap), pola "Cari NPR, Site", muat di 360 px. Kartu Customer HP: tombol Ubah 44 px dengan garis pemisah | `1aab63c`, `223054e`, `03c7f88` | 205 | 61 |
+| F28, F34, F35, S1 (10 Desember) | Kartu Dashboard "TT Menunggu Report" membuka `/tt?report=menunggu` (`NAMA_PARAM.tt`). Dialog Tambah/Ubah Remote dan TT Gamas Baru memakai `DIALOG_PANJANG` (`components/ui/dialog.tsx`): hanya isian yang digulir, tombol selalu terlihat, tinggi `92dvh`; daftar site Gamas tanpa gulir sendiri di bawah 640 px. NPR yang dibuka dari daftar TT memakai `/npr/<id>?asal=tt` (`Lokasi.asal`, `go(page, id, asal)`, `TautanDetail` prop `asal`): menu sidebar dan breadcrumb tetap Trouble Ticket | `05e5c15` | 216 | 61 |
 
-Angka di `CLAUDE.md` dan `HANDOVER-SESI.md` sudah diperbarui (205/205 dan 61/61).
+Angka di `CLAUDE.md` dan `HANDOVER-SESI.md` sudah diperbarui (216/216 dan 61/61).
 
 ## 2. Aturan kerja yang berlaku
 
@@ -161,7 +163,7 @@ npx tsc -b && npm run lint && npx prettier --check src server worker scripts ../
 npm run build && npm run build:server
 ```
 
-Harus lulus: uji browser **205/205** dan `test:api` **61/61** (angka yang sama ada di `CLAUDE.md`).
+Harus lulus: uji browser **216/216** dan `test:api` **61/61** (angka yang sama ada di `CLAUDE.md`).
 
 Server uji dengan **database baru dan data demo** (wajib baru setiap kali; uji browser mengubah
 data):
@@ -266,7 +268,9 @@ di 1366 px), `cekUbahRemote` (laptop dan HP), `cekUbahCustomer`, `cekNprAktifBaw
 konteks baru dengan jam Playwright), `cekJudulTindakanUrut` (F5, F10, F11), `cekPintasan`,
 `cekTtAktifBawaan` (F41), `cekGamasTutupNprSaatIni` (F17), `cekDetailTidakDitemukanDanDurasi`
 (F21, F29), `cekLabelReportDanCatatanSla` (F22, F44), `cekGamasDashboardDanPanah` (F12, F27; tanpa
-Gamas diuji dengan `page.route`), `cekPlaceholderDanKartuHp` (F36, F37; bagian HP, termasuk 360 px). Cek 3.4 untuk detail NPR kini memastikan isian
+Gamas diuji dengan `page.route`), `cekPlaceholderDanKartuHp` (F36, F37; bagian HP, termasuk 360 px), `cekKartuTtMenunggu` (F28),
+`cekAsalTt` (S1; laptop dan HP, HP membuka menu lewat "Buka menu"), `cekDialogPanjang` (F34, F35;
+laptop, HP, dan HP 360×640). Cek 3.4 untuk detail NPR kini memastikan isian
 form tetap, bukan nol permintaan (pemeriksaan latar F4 memang meminta data). Urutannya di dalam skrip penting: versi HP (yang benar-benar menutup NPR dan Gamas)
 dijalankan paling akhir.
 
@@ -274,6 +278,13 @@ Cara filter di alamat bekerja: nilai dibaca dari `window.location.search` setiap
 dengan `replaceState`, jadi Back dan F5 memulihkannya dan riwayat tidak bertambah. Nilai yang sama
 dengan bawaan tidak ditulis. `go()` (pushState) ke halaman yang sama mengosongkan filter. `param` di
 `AppCtx` dan `gantiParam` masih ada tetapi tidak dipakai lagi oleh halaman daftar.
+
+Asal halaman detail (review S1, 10 Desember 2026): `Lokasi.asal` di `lib/alamat.ts`. Hanya asal yang
+terdaftar di `ASAL_SAH` yang diterima (sekarang `"npr-detail": ["tt"]`); nilai lain diabaikan.
+`keAlamat(page, id, asal)` menulis `?asal=…`, `dariAlamat` membacanya, jadi F5, tab baru, dan Back
+mempertahankannya. `Navigasi` menandai menu `asal` sebagai aktif dan `Breadcrumb` memakai `asal`
+sebagai induk. Untuk daftar lain yang membuka detail milik menu lain, tambahkan ke `ASAL_SAH` lalu
+beri `asal` pada `TautanDetail` dan `go()` di daftar itu.
 
 ## 6. Menyimpang dari rencana (sudah disetujui lewat laporan, pengguna tidak keberatan)
 
@@ -315,6 +326,13 @@ dengan bawaan tidak ditulis. `go()` (pushState) ke halaman yang sama mengosongka
 
 ## 7. Belum diuji atau terbuka
 
+- F28, F34, F35, S1 (10 Desember 2026):
+  - S1: empty state "NPR tidak ditemukan" (F21) tetap menawarkan "Kembali ke daftar NPR" walaupun
+    dibuka dari daftar TT. Panel Trouble Ticket di detail tidak digulir ke depan.
+  - F35: daftar site Gamas di HP tanpa batas tinggi hanya diuji dengan 20 remote data demo; dengan
+    ratusan remote isian di atasnya tergulir jauh (tombol Kirim tetap terlihat). Keyboard layar HP
+    sungguhan (`dvh`) belum dicoba.
+  - F34: dialog Customer tidak diubah (pendek, tidak perlu digulir).
 - Teks "Ya (ada TT Maintenance)" di dialog Tutup NPR belum diuji (uji memakai NPR tanpa TT; hanya
   "Tidak" yang tampil). Logikanya `t?.instruction === "Maintenance"`.
 - Cek 3.1 (Back/F5 dengan cari + status + urutan + halaman 2) hanya di laptop; HP memakai kartu
@@ -400,8 +418,10 @@ keputusan D-8 dan K-6 tetap berlaku.
 
 Sesudah F1, pengguna meminta kandidat 1, 2, 3, dan 5 di bawah satu per satu (satu commit per
 kelompok). Lalu semua baris "perbaikan" di kandidat lanjutan (P-3, pilihan pengguna "c").
-**Status temuan critique ulang: 21 dari 44 diperbaiki** (F1, F3, F4, F5, F6, F7, F10, F11, F12,
-F14, F16, F17, F21, F22, F26, F27, F29, F36, F37, F41, F44); P1 yang tersisa hanya F2 (fitur baru,
+**Status temuan critique ulang: 24 dari 44 diperbaiki** (F1, F3, F4, F5, F6, F7, F10, F11, F12,
+F14, F16, F17, F21, F22, F26, F27, F28, F29, F34, F35, F36, F37, F41, F44); F28, F34, F35 dikerjakan
+10 Desember atas permintaan pengguna, bersama S1 dari review 27 November. Temuan P3 yang belum
+digolongkan dan belum diminta: F20, F23, F30, F31, F32, F40, F42, F43. P1 yang tersisa hanya F2 (fitur baru,
 tidak dikerjakan). Critique ulang berikutnya bisa dijalankan untuk mengukur
 hasilnya (cara di bawah).
 
@@ -596,14 +616,14 @@ dengan nomor F di critique 4 Desember yang dipakai `RENCANA-PERBAIKAN-UI.md`.
 | F25 | P3 | H2 | Segmen Tindakan | "Problem" ambigu | (Keputusan D-8: istilah kerja) |
 | F26 | P3 (diperbaiki) | H4 | `/remote` | "NPR aktif" berupa pil, kartu HP tanpa penanda | `Penanda` rose di kedua tampilan |
 | F27 | P3 (diperbaiki) | H6 | Kartu angka Dashboard | Panah hanya saat disorot | Tanda klik selalu tampak |
-| F28 | P3 | H4 | Kartu "TT Menunggu Report" | Membuka daftar NPR, bukan TT | Arahkan ke `/tt` atau ganti label |
+| F28 | P3 (diperbaiki) | H4 | Kartu "TT Menunggu Report" | Membuka daftar NPR, bukan TT | Arahkan ke `/tt` atau ganti label |
 | F29 | P3 (diperbaiki) | H1 | Ringkasan detail NPR | Durasi tidak berwarna | `warnaDurasi` di sel Durasi |
 | F30 | P3 | H8 | `/sla` | Kotak Periode mengulang pemilih; "Sementara:" di tiap baris | Pindahkan ke subjudul / judul kolom |
 | F31 | P3 | H8 | NPR Baru | Customer dan Jarkom tampil dua kali | Tampilkan sekali |
 | F32 | P3 | H7 | Kembali Online (Close) | Tanpa pengisian cepat | Chip "Sama dengan waktu tindakan" |
 | F33 | P3 | H2 | Login | "Chat mimin yaa" | (Disengaja) |
-| F34 | P3 | H8 | Dialog Ubah Remote 1366×820 | Simpan di bawah lipatan modal | Footer sticky |
-| F35 | P3 | H8 | HP: TT Gamas Baru | Scroll di dalam scroll, Kirim tersembunyi | Halaman penuh / footer sticky |
+| F34 | P3 (diperbaiki) | H8 | Dialog Ubah Remote 1366×820 | Simpan di bawah lipatan modal | Footer sticky |
+| F35 | P3 (diperbaiki) | H8 | HP: TT Gamas Baru | Scroll di dalam scroll, Kirim tersembunyi | Halaman penuh / footer sticky |
 | F36 | P3 (diperbaiki) | H8 | HP: kotak cari | Placeholder terpotong | Placeholder lebih pendek |
 | F37 | P3 (diperbaiki) | H5 | HP: kartu Customer | Chevron dan pensil berdempetan | Beri jarak / pindahkan Ubah |
 | F38 | P3 | H7 | Seluruh aplikasi | Tanpa mode redup untuk shift malam | Tema gelap |

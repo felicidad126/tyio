@@ -2776,22 +2776,239 @@ async function cekStatusRemote(page) {
   cek(tersembunyi, "Remote 1920 px: kolom Status ringkas tersembunyi");
 }
 
+// Critique ulang F28: kartu "TT Menunggu Report" di Dashboard membuka daftar
+// TT (bukan daftar NPR) dengan saringan Menunggu Report; jumlah TT di daftar
+// sama dengan angka kartu dan dengan API (TT tanpa report, NPR belum Closed).
+async function cekKartuTtMenunggu(page) {
+  await page.goto(BASE + "/");
+  const kartu = page.getByRole("button", { name: /^TT Menunggu Report/ });
+  await kartu.waitFor();
+  await page.waitForFunction(() => !document.body.innerText.includes("Memuat"));
+  const angka = Number(
+    (await kartu.getByTestId("angka-utama").innerText()).trim(),
+  );
+  await kartu.click();
+  await page.waitForURL(/\/tt\?/, { timeout: 4000 }).catch(() => {});
+  await page.locator("main h1").waitFor();
+  await page.waitForFunction(() => !document.body.innerText.includes("Memuat"));
+  await page.waitForTimeout(400);
+  const judul = (await page.locator("main h1").innerText()).trim();
+  const teks = await page
+    .getByText(/^\d+ TT( sesuai filter)?$/)
+    .first()
+    .innerText()
+    .catch(() => "");
+  const jumlah = Number(teks.match(/^\d+/)?.[0] ?? -1);
+  const chip = await page
+    .getByRole("button", {
+      name: "Hapus filter Report: Menunggu Report",
+      exact: true,
+    })
+    .count();
+  const api = await page.evaluate(async () => {
+    const d = await (await fetch("/api/tickets")).json();
+    return d.rows.filter((t) => !t.report && t.npr_status !== "CLOSED").length;
+  });
+  cek(
+    new URL(page.url()).pathname === "/tt" &&
+      judul === "Trouble Ticket" &&
+      chip === 1 &&
+      angka > 0 &&
+      jumlah === angka &&
+      api === angka,
+    "Dashboard: kartu TT Menunggu Report membuka daftar TT bersaring Menunggu Report, jumlahnya sama dengan kartu",
+    `alamat=${page.url().replace(BASE, "")}; judul "${judul}"; kartu ${angka}, daftar ${jumlah}, API ${api}`,
+  );
+}
+
+// Review S1: NPR yang dibuka dari daftar Trouble Ticket tetap berada di menu
+// Trouble Ticket (sidebar dan breadcrumb), juga setelah F5; breadcrumb kembali
+// ke /tt. NPR yang dibuka dari daftar NPR tetap di menu NPR.
+async function cekAsalTt(page, label, hp) {
+  const menuAktif = async () => {
+    if (hp) {
+      await page.getByRole("button", { name: "Buka menu" }).click();
+      await page.waitForTimeout(400);
+    }
+    const teks = await page
+      .locator('nav[aria-label="Menu utama"] [aria-current=page]')
+      .locator("visible=true")
+      .first()
+      .innerText()
+      .catch(() => "?");
+    if (hp) {
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(300);
+    }
+    return teks.trim();
+  };
+  const keadaan = async () => {
+    await page.locator("main h1").waitFor();
+    await page.waitForTimeout(400);
+    const jejak = page.locator('nav[aria-label="Breadcrumb"]');
+    return {
+      url: page.url().replace(BASE, ""),
+      menu: await menuAktif(),
+      jejak: (await jejak.innerText()).replace(/\s+/g, " ").trim(),
+      induk: await jejak.locator("a").last().getAttribute("href"),
+    };
+  };
+  const tampil = (k) =>
+    `${k.url} | menu ${k.menu} | "${k.jejak}" -> ${k.induk}`;
+
+  await page.goto(BASE + "/tt");
+  const tautan = page
+    .locator(hp ? "main li a[href^='/npr/']" : "tbody a[href^='/npr/']")
+    .locator("visible=true")
+    .first();
+  await tautan.waitFor();
+  await tautan.click();
+  await page.waitForURL(/\/npr\/\d+/, { timeout: 4000 }).catch(() => {});
+  const dariTt = await keadaan();
+  await page.reload();
+  const setelahF5 = await keadaan();
+  const okTt = (k) =>
+    /^\/npr\/\d+\?asal=tt$/.test(k.url) &&
+    k.menu === "Trouble Ticket" &&
+    /Trouble Ticket \/ NPR\//.test(k.jejak) &&
+    k.induk === "/tt";
+  cek(
+    okTt(dariTt) && okTt(setelahF5) && setelahF5.url === dariTt.url,
+    `Trouble Ticket (${label}): NPR yang dibuka dari daftar TT tetap di menu Trouble Ticket, breadcrumb kembali ke /tt, juga setelah F5`,
+    `${tampil(dariTt)}; F5: ${tampil(setelahF5)}`,
+  );
+
+  await page.goto(BASE + "/npr");
+  const tautanNpr = page
+    .locator(hp ? "main li a[href^='/npr/']" : "tbody a[href^='/npr/']")
+    .locator("visible=true")
+    .first();
+  await tautanNpr.waitFor();
+  await tautanNpr.click();
+  await page.waitForURL(/\/npr\/\d+/, { timeout: 4000 }).catch(() => {});
+  const dariNpr = await keadaan();
+  cek(
+    /^\/npr\/\d+$/.test(dariNpr.url) &&
+      dariNpr.menu === "NPR" &&
+      dariNpr.induk === "/npr",
+    `NPR (${label}): detail yang dibuka dari daftar NPR tetap di menu NPR`,
+    tampil(dariNpr),
+  );
+}
+
+// Critique ulang F34, F35: dialog form panjang (Ubah dan Tambah Remote, TT
+// Gamas Baru) hanya menggulir isiannya; tombol simpan terlihat tanpa
+// menggulir. Di HP daftar site Gamas tidak punya gulir sendiri (tidak ada
+// gulir di dalam gulir); di laptop tetap setinggi 13 rem (208 px).
+async function cekDialogPanjang(page, label, hp) {
+  const dialog = page.getByRole("dialog");
+  const tombol = async (nama) => {
+    const u = await dialog
+      .getByRole("button", { name: nama, exact: true })
+      .evaluate((b) => {
+        const r = b.getBoundingClientRect();
+        const d = b.closest("[role=dialog]").getBoundingClientRect();
+        return {
+          atas: Math.round(r.top),
+          bawah: Math.round(r.bottom),
+          dialog: Math.round(d.bottom),
+          layar: innerHeight,
+        };
+      });
+    return {
+      ok: u.atas >= 0 && u.bawah <= u.layar && u.bawah <= u.dialog + 1,
+      info: `${nama} ${u.atas}-${u.bawah}/${u.layar}`,
+    };
+  };
+  const tutup = async () => {
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+  };
+  const ukur = [];
+
+  await page.goto(BASE + "/remote");
+  await page
+    .getByRole("button", { name: /^Ubah / })
+    .locator("visible=true")
+    .first()
+    .click();
+  await dialog.locator("input[name=pic_phone]").waitFor();
+  await page.waitForTimeout(400);
+  ukur.push(["Ubah Remote", await tombol("Simpan")]);
+  await page.screenshot({
+    path: path.join(OUT, `${label}-dialog-ubah-remote.png`),
+  });
+  await tutup();
+  await page
+    .getByRole("button", { name: /Tambah Remote/ })
+    .locator("visible=true")
+    .first()
+    .click();
+  await dialog.locator("input[name=pic_phone]").waitFor();
+  await page.waitForTimeout(400);
+  ukur.push(["Tambah Remote", await tombol("Simpan")]);
+  await tutup();
+
+  await page.goto(BASE + "/gamas");
+  await page
+    .getByRole("button", { name: /TT Gamas Baru/ })
+    .locator("visible=true")
+    .first()
+    .click();
+  await dialog.getByTestId("gamas-hasil").waitFor();
+  await dialog.locator("[role=checkbox]").first().waitFor();
+  await page.waitForTimeout(400);
+  ukur.push(["TT Gamas Baru", await tombol("Kirim TT Gamas")]);
+  // Daftar site = pembungkus baris centang.
+  const daftar = await dialog
+    .locator("[role=checkbox]")
+    .first()
+    .evaluate((c) => {
+      const el = c.closest("label").parentElement;
+      return {
+        gulir: getComputedStyle(el).overflowY,
+        tinggi: el.clientHeight,
+        isi: el.scrollHeight,
+      };
+    });
+  await page.screenshot({
+    path: path.join(OUT, `${label}-dialog-gamas-baru.png`),
+  });
+  await tutup();
+  const okDaftar = hp
+    ? !/auto|scroll/.test(daftar.gulir) && daftar.isi <= daftar.tinggi + 1
+    : /auto|scroll/.test(daftar.gulir) && daftar.tinggi <= 210;
+  cek(
+    ukur.every(([, t]) => t.ok),
+    `Dialog panjang (${label}): tombol Simpan/Kirim terlihat tanpa menggulir (Ubah Remote, Tambah Remote, TT Gamas Baru)`,
+    ukur.map(([n, t]) => `${n}: ${t.info}`).join("; "),
+  );
+  cek(
+    okDaftar,
+    hp
+      ? `TT Gamas Baru (${label}): daftar site tanpa gulir sendiri (tidak ada gulir di dalam gulir)`
+      : `TT Gamas Baru (${label}): daftar site tetap bergulir sendiri, maks. 208 px`,
+    `overflow-y ${daftar.gulir}, tinggi ${daftar.tinggi}, isi ${daftar.isi}`,
+  );
+}
+
 async function cekTautanBaris(page, label, hp) {
+  // TT membuka detail NPR-nya dengan ?asal=tt (review S1, cekAsalTt).
   const daftar = hp
     ? [
         ["NPR", "/npr", "a[href^='/npr/']"],
         ["Gamas", "/gamas", "a[href^='/gamas/']"],
-        ["TT", "/tt", "a[href^='/npr/']"],
+        ["TT", "/tt", "a[href^='/npr/']", /^\/npr\/\d+\?asal=tt$/],
         ["Customer", "/customer", "a[href^='/remote?customer=']"],
       ]
     : [
         ["NPR", "/npr", "tbody a[href^='/npr/']"],
         ["Gamas", "/gamas", "tbody a[href^='/gamas/']"],
-        ["TT", "/tt", "tbody a[href^='/npr/']"],
+        ["TT", "/tt", "tbody a[href^='/npr/']", /^\/npr\/\d+\?asal=tt$/],
         ["Customer", "/customer", "tbody a[href^='/remote?customer=']"],
         ["Dashboard", "/", "tbody a[href^='/npr/']"],
       ];
-  for (const [nama, alamat, pemilih] of daftar) {
+  for (const [nama, alamat, pemilih, pola] of daftar) {
     await page.goto(BASE + alamat);
     const tautan = page.locator(pemilih).locator("visible=true").first();
     await tautan.waitFor();
@@ -2799,7 +3016,8 @@ async function cekTautanBaris(page, label, hp) {
     const awal = page.url();
     let info = `href=${href}`;
     let ok =
-      !!href && /^\/(npr\/\d+|gamas\/\d+|remote\?customer=\d+)$/.test(href);
+      !!href &&
+      (pola ?? /^\/(npr\/\d+|gamas\/\d+|remote\?customer=\d+)$/).test(href);
     if (!hp) {
       // Ctrl+klik membuka tab baru; halaman asal tidak berpindah.
       const [baru] = await Promise.all([
@@ -3402,6 +3620,9 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekFilterAlamat(page, "laptop");
   await cekFilterHalamanLain(page, "laptop");
   await cekTautanBaris(page, "laptop", false);
+  await cekKartuTtMenunggu(page);
+  await cekAsalTt(page, "laptop", false);
+  await cekDialogPanjang(page, "laptop", false);
   await cekMuatUlang(page, "laptop");
   await cekGalatDanDraf(page, urlNprOpen, "laptop");
   await cekGamasBaruCari(page, "laptop");
@@ -3880,6 +4101,12 @@ async function unduhDanCek(page, pemicu, awalan, nama) {
   await cekFilterHalamanLain(p, "hp");
   await cekPlaceholderDanKartuHp(p);
   await cekTautanBaris(p, "hp", true);
+  await cekAsalTt(p, "hp", true);
+  await cekDialogPanjang(p, "hp", true);
+  // HP sempit (360 px, umum di Android).
+  await p.setViewportSize({ width: 360, height: 640 });
+  await cekDialogPanjang(p, "hp-360", true);
+  await p.setViewportSize(devices["Pixel 7"].viewport);
   await cekUbahRemote(p, "hp", 1, "081234500002");
   await cekTandaRemoteHp(p);
   await cekGamasBaruCari(p, "hp");
